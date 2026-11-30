@@ -7,11 +7,32 @@ from .crystal_settings import POLYHEDRA_KEYS
 
 class CrystalActions:
     def _install_crystal_controls(self):
-        from .crystal_panel import CrystalPanel
-        self.crystal_panel = CrystalPanel()
-        self.crystal_window=self._create_settings_window(self.crystal_panel,'Crystal tools',760,650)
         self.crystal_action=self._action(self.edit_menu,'Crystal tools…',lambda:self._show_crystal_tools(0))
         self.crystal_action.setEnabled(False)
+        # Keep internal action handles for capability checks; a single menu
+        # entry opens all crystal tabs rather than three duplicate entrances.
+        self.lattice_planes_action = QAction('Lattice planes / cuts…', self)
+        self.lattice_planes_action.triggered.connect(lambda:self._show_crystal_tools(0))
+        self.polyhedra_action = QAction('Coordination polyhedra…', self)
+        self.polyhedra_action.triggered.connect(lambda:self._show_crystal_tools(1))
+        self.lattice_planes_action.setEnabled(False);self.polyhedra_action.setEnabled(False)
+
+    @property
+    def crystal_panel(self):
+        self._ensure_crystal_panel()
+        return self._crystal_panel
+
+    @property
+    def crystal_window(self):
+        self._ensure_crystal_panel()
+        return self._crystal_window
+
+    def _ensure_crystal_panel(self):
+        if hasattr(self, '_crystal_panel'):
+            return
+        from .crystal_panel import CrystalPanel
+        self._crystal_panel = CrystalPanel()
+        self._crystal_window = self._create_settings_window(self._crystal_panel, 'Crystal tools', 760, 650)
         planes = self.crystal_panel.planes
         planes.applyRequested.connect(self._apply_lattice_planes)
         planes.normalRequested.connect(self._view_lattice_normal)
@@ -20,14 +41,9 @@ class CrystalActions:
         self.crystal_panel.polyhedra.applyRequested.connect(self._apply_polyhedra)
         self.crystal_panel.rules.applyRequested.connect(self._apply_element_pair_rules)
         self.crystal_panel.polyhedra.analyze.clicked.connect(self.show_polyhedron_analysis)
-        # Keep internal action handles for capability checks; a single menu
-        # entry opens all crystal tabs rather than three duplicate entrances.
-        self.lattice_planes_action = QAction('Lattice planes / cuts…', self)
-        self.lattice_planes_action.triggered.connect(lambda:self._show_crystal_tools(0))
-        self.polyhedra_action = QAction('Coordination polyhedra…', self)
-        self.polyhedra_action.triggered.connect(lambda:self._show_crystal_tools(1))
-        self.lattice_planes_action.setEnabled(False);self.polyhedra_action.setEnabled(False)
         self.crystal_panel.set_values(self.render_options)
+        if self.doc is not None:
+            self._refresh_crystal_controls()
 
     def _show_crystal_tools(self, index):
         self.crystal_panel.tabs.setCurrentIndex(index)
@@ -66,12 +82,15 @@ class CrystalActions:
         if has_atoms:
             from .core import valid_lattice
             periodic = valid_lattice(frame)
+        self.crystal_action.setEnabled(has_atoms)
+        self.lattice_planes_action.setEnabled(periodic)
+        self.polyhedra_action.setEnabled(has_atoms)
+        if not hasattr(self, '_crystal_panel'):
+            return
         self.crystal_panel.planes.setEnabled(periodic)
         self.crystal_panel.polyhedra.setEnabled(has_atoms)
         self.crystal_panel.rules.setEnabled(has_atoms)
-        self.crystal_action.setEnabled(has_atoms)
         self.crystal_panel.rules.info.setText(f'{len(self.render_options.element_pair_rules)} applied rules · B ordinary bonds · P polyhedron coordination')
-        self.lattice_planes_action.setEnabled(periodic);self.polyhedra_action.setEnabled(has_atoms)
         self._update_lattice_plane_info()
         if not has_atoms:self.crystal_panel.polyhedra.info.setText('Open a structure to display coordination polyhedra.');return
         if self.render_options.style == 'Polyhedral':

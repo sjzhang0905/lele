@@ -1,4 +1,5 @@
 """Named selections in the current frame, with stable atom-order editing."""
+from .edit_history import frame_snapshot, record_edit
 from .dialog_policy import QDialog, QMessageBox
 
 
@@ -169,11 +170,8 @@ class SelectionActions:
 
     def _record_fragment_metadata_undo(self):
         # Saving a selection does not alter geometry or inferred bonds.
-        frame, volume = self.frame, self.doc.volume
-        geometry = None if volume is None else (volume.origin.copy(), volume.voxel_vectors.copy())
-        self.undo_stack.append((self.current_doc, self.frame_index, frame.clone(),
-                               geometry, list(self.selection), volume, self._active_vibration))
-        self.undo_stack = self.undo_stack[-50:]
+        record_edit(self, frame_snapshot(self.current_doc, self.frame_index, self.frame, self.doc,
+                                         self.selection, self._active_vibration))
 
     def _refresh_selection_panels(self):
         frame = self.frame

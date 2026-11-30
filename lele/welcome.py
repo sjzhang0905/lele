@@ -6,7 +6,7 @@ from pathlib import Path
 
 from PySide6.QtCore import QRectF, QSize, Qt, QTimer
 from PySide6.QtGui import QColor, QGuiApplication, QPainter, QPalette, QPixmap, QTransform
-from PySide6.QtWidgets import (QGridLayout, QLabel,
+from PySide6.QtWidgets import (QGridLayout, QHBoxLayout, QLabel,
                                QScrollArea, QSizePolicy, QVBoxLayout, QWidget)
 
 from . import (APP_CONTACT_EMAIL, APP_CONTACT_EMAIL_SECONDARY, APP_FULL_NAME, APP_MANUAL_URL,
@@ -31,21 +31,24 @@ SHORTCUT_GROUPS = (
         ('Ctrl+Shift+S', 'Export structure'),
         ('Ctrl+S', 'Save PNG'),
         ('Ctrl+Z', 'Undo edit'),
+        ('Ctrl+Shift+Z', 'Redo edit'),
     )),
-    ('Atoms & fragments', (
+    ('Atom selection & editing', (
         ('Ctrl+A', 'Select all atoms'),
         ('Ctrl+I', 'Invert atom selection'),
         ('Ctrl+F', 'Fix selected atoms'),
         ('Ctrl+Shift+F', 'Clear fixed axes on selected atoms'),
         ('Ctrl+Alt+F', 'Select fully fixed atoms'),
         ('Delete', 'Delete selected atoms'),
+        ('Ctrl+Shift+B', 'Toggle box selection (Esc to exit)'),
+    )),
+    ('Fragments & bonds', (
         ('Ctrl+G', 'Select connected fragments'),
         ('1–9', 'Select numbered fragment (canvas)'),
         ('Ctrl+1–9', 'Save / replace numbered fragment (canvas)'),
         ('Shift+1–9', 'Add selected atoms to fragment (canvas)'),
         ('Ctrl+B', 'Toggle selected bonds'),
         ('Ctrl+H', 'Toggle selected hydrogen bond (dashed)'),
-        ('Ctrl+Shift+B', 'Toggle box selection (Esc to exit)'),
         ('Alt + drag', 'Left: rotate fragment; right: roll; middle: move'),
     )),
     ('Mouse & navigation', (
@@ -98,7 +101,10 @@ class ParrotWalk(QWidget):
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         _white(self)
         # The original bird faces left; cached poses face right for travel.
-        self.poses = _parrot_poses()
+        app = QGuiApplication.instance()
+        if not hasattr(app, '_lele_first_pose'):
+            app._lele_first_pose = QPixmap(str(ARTWORK_PATH.with_name('lele_walk_first.png')))
+        self._first_pose = app._lele_first_pose
         self.step_index = 0
         self.setToolTip("乐乐 (Lè Lè) · LELE's little explorer")
         self.setAccessibleName('Parrot 乐乐 walking from left to right')
@@ -112,8 +118,12 @@ class ParrotWalk(QWidget):
         return QSize(700, 192)
 
     @property
+    def poses(self):
+        return _parrot_poses()
+
+    @property
     def pose_index(self):
-        return self.step_index % len(self.poses)
+        return self.step_index % len(POSE_RECTS)
 
     def bird_rect(self):
         width = max(1.0, min(168.0, self.width() - 24.0))
@@ -144,7 +154,7 @@ class ParrotWalk(QWidget):
         painter.fillRect(self.rect(), QColor('#FFFFFF'))
         # Keep the pixel-art edge character while Qt handles display DPI.
         painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform, False)
-        pose = self.poses[self.pose_index]
+        pose = self._first_pose if self.pose_index == 0 else self.poses[self.pose_index]
         painter.drawPixmap(self.bird_rect(), pose, QRectF(pose.rect()))
 
 
@@ -209,7 +219,6 @@ class WelcomePage(QScrollArea):
             Qt.TextInteractionFlag.TextBrowserInteraction | Qt.TextInteractionFlag.TextSelectableByKeyboard)
         self.repository_label.setOpenExternalLinks(True)
         self.repository_label.setAccessibleName('Source repository: ' + APP_REPOSITORY_URL)
-        outer.addWidget(self.repository_label)
         self.manual_label = QLabel(f'<a style="color: #77678F;" href="{APP_MANUAL_URL}">LELE Manual</a>')
         self.manual_label.setObjectName('manualUrl')
         self.manual_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -217,7 +226,12 @@ class WelcomePage(QScrollArea):
         self.manual_label.setOpenExternalLinks(True)
         self.manual_label.setAccessibleName('LELE Manual')
         self.manual_label.setToolTip(APP_MANUAL_URL)
-        outer.addWidget(self.manual_label)
+        links = QHBoxLayout()
+        links.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        links.setSpacing(18)
+        links.addWidget(self.repository_label)
+        links.addWidget(self.manual_label)
+        outer.addLayout(links)
 
         self.parrot_walk = ParrotWalk()
         outer.addWidget(self.parrot_walk)
@@ -264,14 +278,14 @@ class WelcomePage(QScrollArea):
 
     def _reflow_shortcuts(self):
         width = self.viewport().width()
-        columns = 3 if width >= 900 else 2 if width >= 640 else 1
+        columns = 4 if width >= 900 else 2 if width >= 640 else 1
         if columns == self._columns:
             return
         while self.shortcut_grid.count():
             self.shortcut_grid.takeAt(0)
         for i, group in enumerate(self.shortcut_groups):
             self.shortcut_grid.addWidget(group, i // columns, i % columns)
-        for i in range(3):
+        for i in range(len(self.shortcut_groups)):
             self.shortcut_grid.setColumnStretch(i, 1 if i < columns else 0)
         self._columns = columns
 

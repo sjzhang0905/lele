@@ -605,6 +605,7 @@ def read_cp2k_xyz(path,max_frames=None,*,strict=False,store=None):
             if lattice:
                 cell=np.asarray([real(x) for x in lattice[1].split()]).reshape(3,3)
                 info['trajectory_cell']=True
+                pbc=(True,True,True)  # EXTXYZ default when Lattice is present.
                 flags=re.search(r'\bpbc\s*=\s*"([^"]+)"',comment,re.I)
                 if flags:
                     flags=flags[1].lower().split()

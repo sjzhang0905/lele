@@ -41,7 +41,7 @@ def test_negative_tiles_skew_lattice_and_partial_periodicity_keep_full_cell_cont
 
 
 @pytest.mark.parametrize('bounds', [((0, 0), (0, 1), (0, 1)),
-                                   ((0, 1.5), (0, 1), (0, 1)), ((-10, 10),)*3])
+                                   ((0, float("nan")), (0, 1), (0, 1)), ((-10, 10),)*3])
 def test_invalid_or_oversized_cell_ranges_are_rejected(bounds):
     source = Frame(['Si'], [[0, 0, 0]], np.eye(3) * 3, (True,) * 3)
     with pytest.raises(ValueError):

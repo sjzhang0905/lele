@@ -29,7 +29,7 @@ def test_path_and_image_history_navigation_use_distinct_sequences(gui):
     assert w.frame.info['neb_image']==1 and w.frame_spin.maximum()==2
     w._step_next();assert w.frame.info['neb_image']==1 and w.frame.info['neb_iteration']==1
     w.frame_spin.setValue(1);assert w.frame.info['neb_iteration']==0
-    assert dialog.grab().width()>800
+    assert dialog.grab().width() >= min(801, dialog.screen().availableGeometry().width() - 16)
 
 
 def test_stage_curve_never_connects_endpoint_and_ts_steps(gui):
@@ -68,7 +68,7 @@ def test_goat_sorting_keeps_conformer_ids_temperature_and_frame_links(gui,tmp_pa
     assert w.frame.info['goat_conformer']==3 and w.frame_spin.maximum()==4
     old=dialog.rows[-1][5];dialog.temperature.setValue(900)
     assert dialog.rows[-1][5]>old
-    assert dialog.grab().width()>800
+    assert dialog.grab().width() >= min(801, dialog.screen().availableGeometry().width() - 16)
 
 
 def test_soc_complex_components_mixed_states_and_single_csv(gui,tmp_path):
@@ -82,4 +82,4 @@ def test_soc_complex_components_mixed_states_and_single_csv(gui,tmp_path):
         dialog.export_data();assert choose.call_count==1
     rows=list(csv.DictReader(output.open(encoding='utf-8-sig')))
     assert {r['record'] for r in rows}=={'coupling','mixed_state','SOC_absorption'}
-    assert dialog.grab().width()>800
+    assert dialog.grab().width() >= min(801, dialog.screen().availableGeometry().width() - 16)

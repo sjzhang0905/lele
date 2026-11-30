@@ -30,7 +30,8 @@ def selected_images(window):
             or list(dict.fromkeys(item.index for item in records)) != list(window.selection)
             or getattr(window, '_selected_atom_image_bounds', None) != bounds
             or getattr(window, '_selected_atom_image_preserve_origin', None) != preserve_origin
-            or not window.render_options.boundary_enabled or not any(frame.pbc)):
+            or getattr(window, '_selected_atom_image_boundary_enabled', None) != window.render_options.boundary_enabled
+            or not any(frame.pbc)):
         window._selected_atom_images = None
         window._selected_atom_image_frame = None
         return [AtomImage(i) for i in window.selection]
@@ -54,12 +55,41 @@ def toggle_atom_image(window, index, world_position=None):
         records.remove(item)
     else:
         records.append(item)
+    _set_images(window, records)
+    if not window.render_options.boundary_enabled and not any(any(record.shift) for record in records):
+        window._selected_atom_images = None
+    return item
+
+
+def _set_images(window, records):
     window.selection = list(dict.fromkeys(record.index for record in records))
-    window._selected_atom_images = records
-    window._selected_atom_image_frame = frame
+    window._selected_atom_images = list(records)
+    window._selected_atom_image_frame = window.frame
     window._selected_atom_image_bounds = tuple(tuple(pair) for pair in window.render_options.boundary_bounds)
     window._selected_atom_image_preserve_origin = bool(window.render_options.boundary_preserve_origin)
-    return item
+    window._selected_atom_image_boundary_enabled = window.render_options.boundary_enabled
+
+
+def select_bond_images(window, first, second, shift):
+    """Keep the measured displacement, preferring copies already on the canvas."""
+    origin = (0, 0, 0)
+    display = window.renderer.boundary_display
+    if display is not None:
+        indices = (first, second)
+        offsets = np.zeros((2, 3), dtype=int)
+        if not window.render_options.boundary_preserve_origin:
+            from .periodic_geometry import normalized_positions
+            _, floors = normalized_positions(window.frame)
+            offsets = floors[list(indices)]
+        first_tiles = {tuple(t) for t in display.shifts[display.source_indices == first] - offsets[0]}
+        second_tiles = {tuple(t) for t in display.shifts[display.source_indices == second] - offsets[1] - shift}
+        candidates = first_tiles & second_tiles or first_tiles or second_tiles
+        if candidates:
+            origin = min(candidates, key=lambda t: (sum(abs(x) for x in t), t))
+    other = tuple(a + b for a, b in zip(origin, shift))
+    _set_images(window, [AtomImage(first, origin), AtomImage(second, other)])
+    window._sync_selection_to_table(preserve_images=True)
+    window.refresh_scene()
 
 
 def image_measurement(frame, records):

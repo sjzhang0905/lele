@@ -576,9 +576,11 @@ def axis_vectors(frame: Frame, basis='XYZ', length=2.5, *, corner=False):
     XYZ are true Cartesian axes; abc use the actual three cell row vectors.
     The corner overlay preserves lattice angles while normalizing arrow lengths.
     """
-    if basis == 'Auto':basis = 'abc' if valid_lattice(frame) else 'XYZ'
+    lattice = valid_lattice(frame) or (any(frame.info.get('neb_display_pbc', ()))
+                                      and abs(float(np.linalg.det(frame.cell))) > 1.e-9)
+    if basis == 'Auto':basis = 'abc' if lattice else 'XYZ'
     if basis == 'abc':
-        if not valid_lattice(frame):
+        if not lattice:
             return []
         vectors = np.asarray(frame.cell, dtype=float)
         names = ('a', 'b', 'c')

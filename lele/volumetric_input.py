@@ -11,7 +11,7 @@ import numpy as np
 from .core import Document, Volume
 from .grid_memory import AUTO, scalar_limit
 from .output_text import check_load_cancelled, load_progress, open_output_text, LoadCancelled
-from .vasp_volume_detection import is_vasp_volume, named_vasp_volume_kind
+from .vasp_volume_detection import is_vasp_volume, named_vasp_volume_kind, separate_packed_grid_values
 
 MAX_GRID_VALUES = 64_000_000
 VASP_FIELD_NAMES = ('CHGCAR','CHG','ELFCAR','LOCPOT','PARCHG','AECCAR0','AECCAR1','AECCAR2')
@@ -76,6 +76,10 @@ class _FieldStream:
         while text:
             end=text.rfind('\n')+1
             if not end:end=max(text.rfind(c) for c in ' \t\r\v\f')+1
+            if not end:
+                # Long fixed-width rows can consist entirely of negative values.
+                text = separate_packed_grid_values(text)
+                end = text.rfind(' ') + 1
             if end:
                 self.unread(text[end:])
                 return text[:end]
@@ -92,29 +96,36 @@ def _numeric_values(text):
     if 'D' in text or 'd' in text:text=text.replace('D','E').replace('d','e')
     with warnings.catch_warnings():
         warnings.simplefilter('error',DeprecationWarning)
-        values=np.fromstring(text,sep=' ',dtype=np.float64)
+        try:
+            values = np.fromstring(text, sep=' ', dtype=np.float64)
+        except (ValueError, DeprecationWarning):
+            separated = separate_packed_grid_values(text)
+            if separated == text:
+                raise
+            values = np.fromstring(separated, sep=' ', dtype=np.float64)
     with np.errstate(over='ignore'):
         return np.asarray(values,dtype=np.float32)
 
 
 def _array_tail(stream,text,remaining,label):
     """Resolve the final chunk without consuming a later field or PAW header."""
-    count=0;end=0
+    fields = []
+    end = 0
     # This slow path touches at most one bounded chunk per field, except when
     # valid rare numeric spelling needs the Python float compatibility path.
     for line in text.split('\n'):
-        count+=len(line.split());end+=len(line)
+        fields.extend(separate_packed_grid_values(line).split())
+        end += len(line)
         if end<len(text):end+=1  # Include only an actual physical newline.
-        if count>=remaining:break
-    if count>remaining:raise ValueError(f'Too many values in {label}.')
-    selected=text[:end]
+        if len(fields)>=remaining:break
+    if len(fields)>remaining:raise ValueError(f'Too many values in {label}.')
     stream.unread(text[end:])
     try:
         with np.errstate(over='ignore'):
             values=np.asarray([float(x.replace('D','E').replace('d','e'))
-                               for x in selected.split()],dtype=np.float32)
+                               for x in fields],dtype=np.float32)
     except ValueError:raise ValueError(f'Invalid numeric value in {label}.') from None
-    return values,selected.endswith('\n')
+    return values, text.endswith('\n', 0, end)
 
 
 def _finish_numeric_line(stream,label):

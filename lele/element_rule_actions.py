@@ -1,5 +1,6 @@
 """Explicit, undoable application of per-document pair rules."""
 from copy import deepcopy
+from .edit_history import record_edit
 from .dialog_policy import QMessageBox
 
 
@@ -17,18 +18,23 @@ class ElementRuleActions:
         result += [(('cached', key[1]), frame) for key, frame in self._vibration_references.items() if key[0] == index]
         return result
 
+    def _pair_rules_snapshot(self, index, frame_index, vibration, selected):
+        document = self.documents[index]
+        options = self.render_options if document is self.doc else self._document_views[id(document)].options
+        snapshots = [(locator, deepcopy(frame.info.get('element_pair_rules')), frame.info.get('pair_rules_only'),
+                      frame.bond_snapshot, frame.periodic_bond_snapshot)
+                     for locator, frame in self._rule_targets(document, index)]
+        return ('pair_rules', index, deepcopy(options.element_pair_rules), options.pair_rules_only,
+                snapshots, document.modified, frame_index, vibration, list(selected))
+
     def _apply_element_pair_rules(self, values, only=False):
         if self.doc is None or self.frame is None:return False
         from .element_rules import validate_rules, install_rules
         try:rules = validate_rules(values)
         except (ValueError, TypeError) as exc:
             QMessageBox.warning(self, 'Invalid element-pair rules', str(exc));return False
-        snapshots = [(locator, deepcopy(frame.info.get('element_pair_rules')), frame.info.get('pair_rules_only'),
-                      frame.bond_snapshot, frame.periodic_bond_snapshot)
-                     for locator, frame in self._rule_targets(self.doc, self.current_doc)]
-        self.undo_stack.append(('pair_rules', self.current_doc, deepcopy(self.render_options.element_pair_rules),
-                                self.render_options.pair_rules_only, snapshots, self.doc.modified,
-                                self.frame_index, self._active_vibration, list(self.selection)))
+        record_edit(self, self._pair_rules_snapshot(self.current_doc, self.frame_index,
+                                                    self._active_vibration, self.selection))
         self.render_options.element_pair_rules = rules;self.render_options.pair_rules_only = bool(only)
         for _, frame in self._rule_targets(self.doc, self.current_doc):
             install_rules(frame, rules, only);frame.bond_snapshot = frame.periodic_bond_snapshot = None

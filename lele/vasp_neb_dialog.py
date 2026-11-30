@@ -242,7 +242,7 @@ class VaspNebDialog(QDialog):
         self.path_lines = QCheckBox('Connect trajectory positions')
         self.path_lines.setChecked(True)
         self.image_colors = QCheckBox('Color by image')
-        self.image_colors.setChecked(True)
+        self.image_colors.setChecked(False)
         self.image_labels = QCheckBox('Label image numbers')
         for widget in (self.path_lines, self.image_colors, self.image_labels):
             row.addWidget(widget)
@@ -274,6 +274,8 @@ class VaspNebDialog(QDialog):
         _button('Fit view', self.fit_view, buttons)
         _button('Use current main view', self.use_main_view, buttons)
         buttons.addStretch(1)
+        _button('Send to main canvas', self.send_to_main, buttons)
+        _button('Save migration GIF…', self.save_migration_gif, buttons)
         _button('Save caterpillar PNG…', self.save_caterpillar, buttons)
         note = QLabel('Only the selected atoms are repeated through the path. All other atoms remain at the chosen reference image. '
             'Apply and export refresh the surroundings from the current main-canvas appearance; moving atoms keep the path style. '
@@ -376,6 +378,7 @@ class VaspNebDialog(QDialog):
             camera.SetViewAngle(main_camera.GetViewAngle())
         self._has_scene = True
         self.caterpillar_frame = frame
+        self._applied_path_controls = self._path_controls()
         self.scene.ResetCameraClippingRange()
         self.scene_note.setText(f'{len(indices)} migrating atom(s) × {len(self.path.frames)} images; '
             f'surroundings from image {reference}. Atom labels: index (1-based) : image. '
@@ -383,6 +386,83 @@ class VaspNebDialog(QDialog):
         if self._initialized:
             self.canvas.render()
         return True
+
+    def _path_controls(self):
+        return (self.atoms.text(), self.reference.currentIndex(), self.image_colors.isChecked(),
+                self.image_labels.isChecked(), self.path_lines.isChecked())
+
+    def _display_snapshot(self):
+        from .caterpillar_display import CaterpillarDisplay
+        if self._path_controls() != getattr(self, '_applied_path_controls', None):
+            if not self.rebuild_caterpillar():
+                raise ValueError(self.scene_note.text())
+        return CaterpillarDisplay(self)
+
+    def send_to_main(self):
+        from vtkmodules.vtkRenderingCore import vtkCamera
+        try:
+            snapshot = self._display_snapshot()
+            doc = snapshot.document()
+            camera = vtkCamera()
+            camera.DeepCopy(self.scene.GetActiveCamera())
+            window = self.source_window
+            state = window._new_document_view(doc)
+            state.options = snapshot.options
+            state.camera = camera
+            window._document_views[id(doc)] = state
+            window._attach_loaded_document(doc)
+            window.scene.GetActiveCamera().DeepCopy(camera)
+            window.scene.ResetCameraClippingRange()
+            window.vtk.GetRenderWindow().Render()
+            window._remember_document_view()
+            return doc
+        except ValueError as exc:
+            QMessageBox.warning(self, 'Could not transfer caterpillar', str(exc))
+
+    def write_migration_gif(self, filename, settings, *, progress=None, cancelled=None):
+        from .animation_export import export_animation_gif
+        snapshot = self._display_snapshot()
+        return export_animation_gif(filename, snapshot.document(animation=True), settings, snapshot.options,
+                                    camera=self.scene.GetActiveCamera(), source_size=self.canvas.GetRenderWindow().GetSize(),
+                                    progress=progress, cancelled=cancelled)
+
+    def save_migration_gif(self):
+        from .animation_export import ExportCancelled
+        from .gif_dialog import GifExportDialog
+        from .progress_dialog import LeleProgressDialog
+        from PySide6.QtWidgets import QApplication
+        dialog = GifExportDialog(self, total_frames=len(self.path.frames), view_size=self.canvas.GetRenderWindow().GetSize())
+        dialog.setWindowTitle('Export migration GIF')
+        if not dialog.exec():
+            return
+        default = Path(self.path.sources[0]).with_name('neb_migration.gif')
+        filename, _ = QFileDialog.getSaveFileName(self, 'Save migration GIF', str(default), 'GIF (*.gif)')
+        if not filename:
+            return
+        if not filename.lower().endswith('.gif'):
+            filename += '.gif'
+        progress = LeleProgressDialog('Rendering migration…', 'Cancel', 0, len(self.path.frames), self)
+        progress.setWindowModality(Qt.WindowModality.ApplicationModal)
+        progress.setAutoClose(False)
+        progress.setAutoReset(False)
+        progress.show()
+
+        def cancelled():
+            QApplication.processEvents()
+            return progress.wasCanceled()
+
+        def update(value, total):
+            progress.setMaximum(total)
+            progress.setValue(value)
+        try:
+            self.write_migration_gif(filename, dialog.settings(), progress=update, cancelled=cancelled)
+        except ExportCancelled:
+            pass
+        except Exception as exc:
+            QMessageBox.warning(self, 'Could not export migration', str(exc))
+        finally:
+            progress.close()
+            progress.deleteLater()
 
     def fit_view(self):
         self.scene.ResetCamera()

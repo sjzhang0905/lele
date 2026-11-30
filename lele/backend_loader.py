@@ -11,18 +11,20 @@ def load_backend_modules():
     from . import formats, renderer, interaction  # noqa: F401
     from vtkmodules.vtkInteractionWidgets import vtkOrientationMarkerWidget  # noqa: F401
     import vtkmodules.vtkRenderingFreeType  # noqa: F401 - register text before first draw
-    # The file tree, footer, overlays and edit table are also needed for a plain XYZ.
+
+def load_idle_modules(file_requested):
+    """Warm the common first-file UI first, then format-specific readers."""
+    if file_requested():
+        return
+    # These modules can also be loaded by the normal file path on demand.
     from . import (  # noqa: F401
         annotations, atom_constraints, bond_filter, boundary, boundary_selection, camera_views,
         chemical_analysis, energy_units, nmr_input, stm, structure_summary,
-        trajectory_io, trajectory_storage, workflow_ui,
+        trajectory_io, trajectory_storage, workflow_ui, site_occupancy, element_rules,
     )
     from ._cube_native import preload_readers
     preload_readers()
 
-
-def load_idle_modules(file_requested):
-    """Use welcome time for likely readers. A selected file takes priority."""
     if file_requested():
         return
     from scipy import spatial  # noqa: F401

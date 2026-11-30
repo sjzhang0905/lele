@@ -15,7 +15,13 @@ VASP_FIELD_NAMES = ('CHGCAR','CHG','ELFCAR','LOCPOT','PARCHG','AECCAR0','AECCAR1
 _NAMED_FIELD = re.compile(
     r'(?:^|[._ -])(' + '|'.join(VASP_FIELD_NAMES) + r')(?=$|[._ ()-])', re.I)
 _INTEGER = re.compile(r'\+?\d+\Z')
+_PACKED_GRID_BOUNDARY = re.compile(r'(?<=[0-9.])(?=[+-][0-9]*\.)')
 _MAX_LINE = 65536
+
+
+def separate_packed_grid_values(text):
+    """Separate touching signed decimal fields without splitting E/D exponents."""
+    return _PACKED_GRID_BOUNDARY.sub(' ', text)
 
 
 def named_vasp_volume_kind(path):
@@ -53,11 +59,11 @@ def has_vasp_volume_data(path):
             raise ValueError('Missing or excessive header line')
         return raw
 
-    def next_content(stream):
+    def next_content(stream, *, scalar=False):
         for _ in range(64):
             raw = line(stream)
             if raw.strip():
-                return raw.split()
+                return (separate_packed_grid_values(raw) if scalar else raw).split()
         raise ValueError('No nearby content')
 
     def velocity_tail(stream,count):
@@ -68,7 +74,7 @@ def has_vasp_volume_data(path):
                 if index % 512 == 0:
                     check_load_cancelled()
                 try:
-                    row=next_content(stream)
+                    row=next_content(stream, scalar=True)
                 except ValueError:
                     return False  # Not enough triplets for all atom velocities.
                 if len(row)!=3 or _numbers(row) is None:
@@ -134,7 +140,7 @@ def has_vasp_volume_data(path):
             if expected <= 64:
                 seen = 0
                 while seen < expected:
-                    row = next_content(stream)
+                    row = next_content(stream, scalar=True)
                     if _numbers(row) is None:
                         return False
                     seen += len(row)
@@ -147,7 +153,9 @@ def has_vasp_volume_data(path):
                     return False
                 if not sample.strip():
                     continue
-                if len(sample) == 4096 and not sample.endswith('\n'):
+                truncated = len(sample) == 4096 and not sample.endswith('\n')
+                sample = separate_packed_grid_values(sample)
+                if truncated:
                     sample = sample.rsplit(None,1)[0] if any(c.isspace() for c in sample) else ''
                 row = sample.split()
                 return bool(row) and _numbers(row[:16]) is not None

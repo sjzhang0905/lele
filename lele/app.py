@@ -39,7 +39,7 @@ from .panel_controls import (
     PanelComboBox, SIDEBAR_MIN_WIDTH, compact_panel_sliders, compact_panel_editors,
 )
 from .vibration_controls import VibrationControls
-from .style_presets import (BUILTIN_PRESETS, CUSTOM_KEY, STYLE_KEYS, STYLE_MODES,
+from .style_presets import (BUILTIN_PRESETS, CUSTOM_KEY, DEFAULT_PRESET, STYLE_KEYS, STYLE_MODES,
                             ATOM_PALETTES, BOND_PALETTES, SURFACE_FINISHES,
                             apply_preset, snapshot, validate_preset)
 from .welcome import WelcomePage
@@ -48,6 +48,7 @@ from .trajectory_actions import TrajectoryAnalysisActions
 from .document_view import DocumentViewActions
 from .crystal_actions import CrystalActions
 from .element_rule_actions import ElementRuleActions
+from .edit_history import EditHistoryActions, frame_snapshot, record_edit
 from .project_actions import ProjectActions
 from .file_loading import FileLoadActions
 from .field_actions import FieldActions
@@ -85,7 +86,7 @@ class ResultsText(QPlainTextEdit):
         super().keyPressEvent(event)
 
 
-class LELEWindow(LoadedDocumentActions, BatchExportActions, AnnotationActions, SelectionActions, CoordinateUpdateActions, FieldActions, RestoredActions, TrajectoryAnalysisActions, DocumentViewActions, CrystalActions, ElementRuleActions, ProjectActions, FileLoadActions, QMainWindow):
+class LELEWindow(LoadedDocumentActions, BatchExportActions, AnnotationActions, SelectionActions, CoordinateUpdateActions, FieldActions, RestoredActions, TrajectoryAnalysisActions, DocumentViewActions, CrystalActions, ElementRuleActions, EditHistoryActions, ProjectActions, FileLoadActions, QMainWindow):
     def menuBar(self):
         """Keep menu actions in the sidebar without reserving a full-width row."""
         if not hasattr(self, '_sidebar_menu_bar'):
@@ -96,7 +97,6 @@ class LELEWindow(LoadedDocumentActions, BatchExportActions, AnnotationActions, S
     def __init__(self, initial_files=()):
         super().__init__()
         from .wheel_guard import install_wheel_guard
-        install_wheel_guard()
         self.setWindowTitle(APP_TITLE)
         self.setWindowIcon(QIcon(str(ICON_PATH)))
         self.resize(1380, 850)
@@ -105,12 +105,12 @@ class LELEWindow(LoadedDocumentActions, BatchExportActions, AnnotationActions, S
         self.current_doc = -1
         self.frame_index = 0
         self.selection: list[int] = []
-        self.undo_stack: list[tuple] = []
         self._ignore_table = False
         self._ignore_tree = False
         self._fragment_gesture = None
         self._user_style_presets = self._read_user_style_presets()
         self._build_ui()
+        install_wheel_guard()
         from .window_caption import install_caption
         self._caption = install_caption(self)
         self.playback = QTimer(self)
@@ -191,6 +191,16 @@ class LELEWindow(LoadedDocumentActions, BatchExportActions, AnnotationActions, S
             self._graphics_ready()
         else:
             loader.ensure_started()
+        QTimer.singleShot(0, self, self._prepare_welcome_panels)
+
+    def _prepare_welcome_panels(self):
+        if self._closing:
+            return
+        self._ensure_field_panel()
+        if not self._pending_open_paths and self.canvas_stack.currentWidget() is self.welcome_page:
+            self._ensure_crystal_panel()
+            from .welcome import _parrot_poses
+            _parrot_poses()
 
     def _graphics_ready(self):
         if self._closing or self._backend_state != 'loading':
@@ -306,6 +316,8 @@ class LELEWindow(LoadedDocumentActions, BatchExportActions, AnnotationActions, S
     def _build_ui(self):
         # The welcome page and settings do not need scientific libraries or VTK.
         self.render_options = RenderOptions()
+        self.undo_stack = []
+        self.redo_stack = []
         self._analysis_windows = []
         self.vtk = self.scene = self.renderer = self.axes_widget = None
         self._vtk_initialized = False
@@ -343,6 +355,7 @@ class LELEWindow(LoadedDocumentActions, BatchExportActions, AnnotationActions, S
 
         self.edit_menu = self.menuBar().addMenu('&Edit')
         self._action(self.edit_menu, 'Undo edit', self.undo_edit, 'Ctrl+Z')
+        self._action(self.edit_menu, 'Redo edit', self.redo_edit, 'Ctrl+Shift+Z')
         self.edit_menu.addSeparator()
         self.fragment_action = self._action(self.edit_menu, 'Select connected fragment(s)', self.select_connected_fragment, 'Ctrl+G')
         self.select_all_action = self._action(self.edit_menu, 'Select all atoms', self.select_all_atoms, 'Ctrl+A')
@@ -408,6 +421,7 @@ class LELEWindow(LoadedDocumentActions, BatchExportActions, AnnotationActions, S
         self.projection_actions['Orthographic'].setChecked(True)
 
         self.analysis_menu = self.menuBar().addMenu('&Analysis')
+        self._action(self.analysis_menu, 'Bond-length statistics…', self.show_bond_statistics)
         self.esp_action = self._action(self.analysis_menu, 'Electrostatic potential (ESP)…',
             lambda: self.open_field_pair('esp'))
         self.electron_hole_action = self._action(self.analysis_menu, 'Electron–hole distribution…',
@@ -720,7 +734,7 @@ class LELEWindow(LoadedDocumentActions, BatchExportActions, AnnotationActions, S
             self.preset_combo.addItem(name, name)
         for name in self._user_style_presets:
             self.preset_combo.addItem(f'My style: {name}', name)
-        self.preset_combo.setCurrentIndex(self.preset_combo.findData('Classic ball and stick'))
+        self.preset_combo.setCurrentIndex(self.preset_combo.findData(DEFAULT_PRESET))
         self.preset_combo.currentIndexChanged.connect(self._choose_style_preset)
         preset_row = QHBoxLayout()
         preset_row.setSpacing(4)
@@ -883,43 +897,12 @@ class LELEWindow(LoadedDocumentActions, BatchExportActions, AnnotationActions, S
         labels_outer.addStretch(1)
 
         field_outer = control_page('Field')
-        volume_group = QGroupBox('Volumetric fields / orbitals')
-        volume_form = QFormLayout(volume_group)
-        self._build_field_controls(volume_form)
-        self.volume_check = QCheckBox('Show isosurfaces')
-        self.volume_check.setChecked(True)
-        self.volume_check.toggled.connect(lambda v: self._set_option('show_volume', v))
-        self.surface_form.insertRow(0, self.volume_check)
-        self.iso_spin = IsovalueSpinBox()
-        self.iso_spin.setValue(.035)
-        self.iso_spin.valueChanged.connect(lambda v: self._set_option('volume_iso', v))
-        iso_row = QHBoxLayout()
-        iso_row.addWidget(self.iso_spin)
-        self.iso_apply_button = QPushButton('Apply')
-        self.iso_apply_button.setFixedWidth(60)
-        self.iso_apply_button.clicked.connect(self.iso_spin.interpretText)
-        iso_row.addWidget(self.iso_apply_button)
-        iso_row.addStretch(1)
-        self.surface_form.insertRow(1, 'Positive / shared |isovalue|', iso_row)
-        iso_hint = QLabel('Type a value (e.g. 1.25e-5), then Enter or Apply.')
-        iso_hint.setWordWrap(True)
-        self.surface_form.insertRow(2, iso_hint)
-        self.opacity_slider = QSlider(Qt.Orientation.Horizontal)
-        self.opacity_slider.setRange(5, 100)
-        self.opacity_slider.setValue(round(self.render_options.volume_opacity * 100))
-        self.opacity_slider.valueChanged.connect(lambda v: self._set_option('volume_opacity', v / 100))
-        self.surface_form.insertRow(3, 'Positive / shared opacity', self.opacity_slider)
-        field_outer.addWidget(volume_group)
-
-        field_outer.addStretch(1)
-        # Field now lives in the narrow sidebar: stack form labels above
-        # editors, keeping scientific-number input and Apply fully visible.
-        field_body = field_outer.parentWidget()
-        compact_panel_editors(field_body)
-        for field_form in field_body.findChildren(QFormLayout):
-            field_form.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapAllRows)
-        for field_label in field_body.findChildren(QLabel):
-            field_label.setWordWrap(True)
+        self._pending_field_layout = field_outer
+        self.canvas_stack.currentChanged.connect(
+            lambda index: self._ensure_field_panel() if self.canvas_stack.widget(index) is self.structure_page else None)
+        field_index = sidebar_tabs.count() - 1
+        sidebar_tabs.currentChanged.connect(
+            lambda index: self._ensure_field_panel() if index == field_index else None)
 
         edit_outer = control_page('Edit')
         measurements = QWidget()
@@ -949,6 +932,9 @@ class LELEWindow(LoadedDocumentActions, BatchExportActions, AnnotationActions, S
         self.origin_btn = QPushButton('Move selected atom to (0, 0, 0)')
         self.origin_btn.clicked.connect(self.move_selected_to_origin)
         m_layout.addWidget(self.origin_btn)
+        self.add_atom_btn=QPushButton('Add atom…')
+        self.add_atom_btn.clicked.connect(self.choose_atom_to_add)
+        m_layout.addWidget(self.add_atom_btn)
         alignment_row = QHBoxLayout()
         self.align_combo = PanelComboBox()
         for axis in ('X', 'Y', 'Z', 'a', 'b', 'c'):
@@ -1042,8 +1028,54 @@ class LELEWindow(LoadedDocumentActions, BatchExportActions, AnnotationActions, S
         root.setStretchFactor(1, 1)
         root.setSizes([SIDEBAR_MIN_WIDTH, max(1, self.width() - SIDEBAR_MIN_WIDTH - root.handleWidth())])
 
+    def _ensure_field_panel(self):
+        field_outer = getattr(self, '_pending_field_layout', None)
+        if field_outer is None:
+            return
+        self._pending_field_layout = None
+        volume_group = QGroupBox('Volumetric fields / orbitals')
+        volume_form = QFormLayout(volume_group)
+        self._build_field_controls(volume_form)
+        self.volume_check = QCheckBox('Show isosurfaces')
+        self.volume_check.setChecked(True)
+        self.volume_check.toggled.connect(lambda v: self._set_option('show_volume', v))
+        self.surface_form.insertRow(0, self.volume_check)
+        self.iso_spin = IsovalueSpinBox()
+        self.iso_spin.setValue(.035)
+        self.iso_spin.valueChanged.connect(lambda v: self._set_option('volume_iso', v))
+        iso_row = QHBoxLayout()
+        iso_row.addWidget(self.iso_spin)
+        self.iso_apply_button = QPushButton('Apply')
+        self.iso_apply_button.setFixedWidth(60)
+        self.iso_apply_button.clicked.connect(self.iso_spin.interpretText)
+        iso_row.addWidget(self.iso_apply_button)
+        iso_row.addStretch(1)
+        self.surface_form.insertRow(1, 'Positive / shared |isovalue|', iso_row)
+        iso_hint = QLabel('Type a value (e.g. 1.25e-5), then Enter or Apply.')
+        iso_hint.setWordWrap(True)
+        self.surface_form.insertRow(2, iso_hint)
+        self.opacity_slider = QSlider(Qt.Orientation.Horizontal)
+        self.opacity_slider.setRange(5, 100)
+        self.opacity_slider.setValue(round(self.render_options.volume_opacity * 100))
+        self.opacity_slider.valueChanged.connect(lambda v: self._set_option('volume_opacity', v / 100))
+        self.surface_form.insertRow(3, 'Positive / shared opacity', self.opacity_slider)
+        field_outer.addWidget(volume_group)
+
+        field_outer.addStretch(1)
+        # Field now lives in the narrow sidebar: stack form labels above
+        # editors, keeping scientific-number input and Apply fully visible.
+        field_body = field_outer.parentWidget()
+        compact_panel_editors(field_body)
+        for field_form in field_body.findChildren(QFormLayout):
+            field_form.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapAllRows)
+        for field_label in field_body.findChildren(QLabel):
+            field_label.setWordWrap(True)
+
+        compact_panel_sliders(field_body)
+
     def _ensure_3d_view(self):
         """Create the native canvas once on the GUI thread after preloading."""
+        self._ensure_field_panel()
         if self.vtk is not None:
             return
         # Pin the chosen Qt binding before importing VTK's Qt adapter.
@@ -1161,6 +1193,7 @@ class LELEWindow(LoadedDocumentActions, BatchExportActions, AnnotationActions, S
 
     @gui_operation('Preparing structure view')
     def _attach_loaded_document(self, new_doc):
+        self._ensure_field_panel()
         index = len(self.documents)
         self.documents.append(new_doc)
         self._add_document_tree(index, new_doc)
@@ -1292,6 +1325,7 @@ class LELEWindow(LoadedDocumentActions, BatchExportActions, AnnotationActions, S
 
     @gui_operation('Preparing structure frame')
     def change_frame(self, index, *, switch_doc=None, reset_camera=False):
+        if switch_doc not in (None,self.current_doc) or index != self.frame_index:self._end_atom_placement()
         self._pending_paste=None
         self._energy_only_context = None
         target = self.current_doc if switch_doc is None else switch_doc
@@ -1334,7 +1368,7 @@ class LELEWindow(LoadedDocumentActions, BatchExportActions, AnnotationActions, S
         self.frame_count_label.setToolTip(self.frame.info.get('series_label','Current stage / trajectory'))
         self._refresh_element_choices()
         from .core import valid_lattice
-        has_cell = valid_lattice(frame)
+        has_cell = valid_lattice(frame) or any(frame.info.get('neb_display_pbc', ()))
         self.coordinate_axes.basis.buttons['abc'].setEnabled(has_cell)
         if not has_cell and self.render_options.axes_basis == 'abc':
             self.render_options.axes_basis = 'XYZ'
@@ -1711,6 +1745,11 @@ class LELEWindow(LoadedDocumentActions, BatchExportActions, AnnotationActions, S
         if cell_volume > 1e-10:
             lines.append('Unit cell (Å):')
             lines.extend('  ' + '  '.join(f'{v:12.6f}' for v in a) for a in frame.cell)
+            if frame.info.get('cell_from_reference') or frame.info.get('trajectory_cell'):
+                from ase.geometry import cell_to_cellpar
+                a, b, c, alpha, beta, gamma = cell_to_cellpar(frame.cell)
+                lines.append(f'a, b, c (Å): {a:.6f}  {b:.6f}  {c:.6f}')
+                lines.append(f'α, β, γ (°): {alpha:.5f}  {beta:.5f}  {gamma:.5f}')
             if any(frame.pbc):
                 lines.append(f'Cell volume: {cell_volume:.6f} Å³')
         if doc.volume is not None:
@@ -1795,6 +1834,12 @@ class LELEWindow(LoadedDocumentActions, BatchExportActions, AnnotationActions, S
     def resizeEvent(self,event):
         super().resizeEvent(event)
         self._queue_summary_alignment()
+
+    def show_bond_statistics(self):
+        if self.frame is None:return
+        from .bond_statistics_dialog import BondStatistics
+        return self._show_analysis_window(BondStatistics(self.frame,self.render_options.bond_cutoff,
+            f'{self.doc.path.name} · frame {self.frame_index+1}',self))
 
     def show_short_contacts(self):
         if self.frame is None:
@@ -2228,7 +2273,10 @@ class LELEWindow(LoadedDocumentActions, BatchExportActions, AnnotationActions, S
             self._set_option('background', picked.name())
 
     def _pick_from_canvas(self, x: float, y: float):
-        """Handle a *native Qt* click. Convert logical pixels for high-DPI VTK."""
+        """Handle a native Qt click, including placement on the camera focal plane."""
+        if getattr(self,'_adding_element',None):
+            self._place_element(x,y)
+            return
         if self.frame is None:
             return
         if self._pick_annotation_from_canvas(x, y):return
@@ -2440,9 +2488,8 @@ class LELEWindow(LoadedDocumentActions, BatchExportActions, AnnotationActions, S
             self.refresh_scene()
 
     def _record_selection_undo(self):
-        self.undo_stack.append(('selection', self.current_doc, self.frame_index,
-                                list(self.selection), self._active_vibration))
-        self.undo_stack = self.undo_stack[-50:]
+        record_edit(self, ('selection', self.current_doc, self.frame_index,
+                           list(self.selection), self._active_vibration))
 
     def _delete_shortcut(self):
         """Keep Delete available to text and numeric editors while typing."""
@@ -2653,19 +2700,17 @@ class LELEWindow(LoadedDocumentActions, BatchExportActions, AnnotationActions, S
             f'Alt+{kind}: changed {len(state["indices"])} fragment atoms; '
             'other atoms and cell were not moved. Ctrl+Z to undo.', 5000)
 
-    def _record_undo(self):
+    def _prepare_geometry_edit(self):
         frame = self.frame
-        if frame is None:
-            return
-        volume = self.doc.volume
-        volume_geometry = None if volume is None else (
-            volume.origin.copy(), volume.voxel_vectors.copy())
-        self.undo_stack.append((self.current_doc, self.frame_index,
-                                frame.clone(), volume_geometry, list(self.selection), volume,
-                                self._active_vibration))
-        self.undo_stack = self.undo_stack[-50:]
         from .core import freeze_bonds
+        before = frame_snapshot(self.current_doc, self.frame_index, frame, self.doc,
+                                self.selection, self._active_vibration)
         freeze_bonds(frame, self.render_options.bond_cutoff)
+        return before
+
+    def _record_undo(self):
+        if self.frame is not None:
+            record_edit(self, self._prepare_geometry_edit())
 
     def _refresh_frame_tree_label(self):
         item = self._frame_tree_items.get((self.current_doc, self.frame_index))
@@ -2734,14 +2779,15 @@ class LELEWindow(LoadedDocumentActions, BatchExportActions, AnnotationActions, S
             self.statusBar().showMessage('Select at least two atoms to edit bonds', 3000)
             return
         from .core import toggle_selected_bonds
-        self._record_undo()
+        before = self._prepare_geometry_edit()
         try:
             action, count = toggle_selected_bonds(
                 self.frame, self.selection, self.renderer.options.bond_cutoff)
         except (ValueError, IndexError) as ex:
-            self.undo_stack.pop()
+            self.doc.frames[self.frame_index] = before[2]
             QMessageBox.warning(self, 'Bond edit failed', str(ex))
             return
+        record_edit(self, before)
         self.doc.modified = True
         self.renderer.periodic_preview = None
         self.refresh_scene()
@@ -2789,13 +2835,14 @@ class LELEWindow(LoadedDocumentActions, BatchExportActions, AnnotationActions, S
                 'while rotating atoms only. This would invalidate the geometry-to-grid '
                 'relationship, so alignment is disabled for files with attached volume data.')
             return
-        self._record_undo()
+        before = self._prepare_geometry_edit()
         try:
             rotation,pivot,cell_rotated=align_pair_to_axis(self.frame, self.selection[0], self.selection[1], axis)
         except (ValueError, IndexError) as ex:
-            old=self.undo_stack.pop();self.doc.frames[self.frame_index]=old[2]
+            self.doc.frames[self.frame_index] = before[2]
             QMessageBox.warning(self, 'Alignment unavailable', str(ex))
             return
+        record_edit(self, before)
         if self.doc.volume is not None:
             self.doc.volume.origin=(self.doc.volume.origin-pivot)@rotation.T+pivot
             self.doc.volume.voxel_vectors=self.doc.volume.voxel_vectors@rotation.T
@@ -2817,15 +2864,16 @@ class LELEWindow(LoadedDocumentActions, BatchExportActions, AnnotationActions, S
         if not self._geometry_edit_allowed() or self.frame is None:return
         from .coordinate_reorientation import transform_complete_frame
         from .operations import run_data_task
-        self._record_undo()
+        before = self._prepare_geometry_edit()
         source=self.frame.clone()
         def calculate():
             transform_complete_frame(source,rotation,translation,nearest_origin=nearest_origin,details=details)
             return source
         try:transformed=run_data_task(self,'Reorienting complete crystal',calculate)
         except (ValueError,IndexError) as exc:
-            old=self.undo_stack.pop();self.doc.frames[self.frame_index]=old[2]
+            self.doc.frames[self.frame_index] = before[2]
             QMessageBox.warning(self,'Orientation unavailable',str(exc));return
+        record_edit(self, before)
         self.doc.frames[self.frame_index]=transformed
         if self.doc.volume is not None:
             import numpy as np
@@ -2926,47 +2974,14 @@ class LELEWindow(LoadedDocumentActions, BatchExportActions, AnnotationActions, S
         self._refresh_after_geometry_edit()
 
     def undo_edit(self):
-        if self.surface_hide_check.isChecked():
-            if not self._text_editor_active():self._undo_surface_hide()
-            return
-        if not self.undo_stack:
-            return
-        item = self.undo_stack.pop()
-        if self._undo_annotation_item(item):return
-        if item[0] == 'pair_rules':
-            self._undo_element_pair_rules(item)
-            return
-        if item[0] in ('selection', 'appearance'):
-            kind, doc_idx, frame_idx, old_selection, vibration = item[:5]
-            if kind == 'appearance':
-                from .appearance_workflow import restore_appearance
-                restore_appearance(self, doc_idx, item[5])
-            if vibration is not None:
-                self.select_vibration(*vibration, autoplay=False)
-            else:
-                self.change_frame(frame_idx, switch_doc=doc_idx)
-            self.selection = old_selection
-            self._sync_selection_to_table()
-            self.refresh_scene()
-            return
-        doc_idx, frame_idx, old_frame, old_volume_geometry, old_selection, old_volume, vibration = item
-        if vibration is not None:
-            self.select_vibration(*vibration, autoplay=False)
-            self._vibration_reference = old_frame
-            self._vibration_references[vibration[:2]] = old_frame
-            self.selection = old_selection
-            self._refresh_coordinates()
-            self._sync_selection_to_table()
-            self.refresh_scene()
-            return
-        self.documents[doc_idx].frames[frame_idx] = old_frame
-        self.documents[doc_idx].volume = old_volume
-        volume = old_volume
-        if volume is not None and old_volume_geometry is not None:
-            volume.origin = old_volume_geometry[0]
-            volume.voxel_vectors = old_volume_geometry[1]
-        self.selection = old_selection
-        self.change_frame(frame_idx, switch_doc=doc_idx)
+        scoped = self.surface_hide_check.isChecked()
+        if not (scoped and self._text_editor_active()):
+            self._step_edit_history(surfaces_only=scoped)
+
+    def redo_edit(self):
+        scoped = self.surface_hide_check.isChecked()
+        if not (scoped and self._text_editor_active()):
+            self._step_edit_history(redo=True, surfaces_only=scoped)
 
     def show_vasp_neb(self):
         from .vasp_neb_dialog import show_vasp_neb
@@ -3443,7 +3458,7 @@ class LELEWindow(LoadedDocumentActions, BatchExportActions, AnnotationActions, S
             'Select 3+ atoms, then click Fit selected plane in Edit to show a plane.\n'
             'Align plane to XY rotates all atoms and the cell; optional Z translation.\n'
             'Ctrl+A selects all atoms; box selection always adds atoms and Ctrl+Z undoes the last addition.\n'
-            'Ctrl+I inverts selection; Delete removes selected atoms; Ctrl+Z restores them.\n'
+            'Ctrl+I inverts selection; Delete removes selected atoms; Ctrl+Z undoes the last edit. Ctrl+Shift+Z redoes it.\n'
             'Ctrl+F fixes selected atoms on all axes. Ctrl+Shift+F clears their fixed axes. '
             'Ctrl+Alt+F selects fully fixed atoms in the current frame.\n'
             'Edit > Build supercell repeats the current periodic frame and enlarges the unit cell.\n'

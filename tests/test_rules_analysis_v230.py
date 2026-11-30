@@ -99,12 +99,14 @@ def test_apply_rules_all_frames_and_undo_after_geometry_undo(gui):
     assert all(visible_bonds(frame) == [(0, 2)] for frame in w.doc.frames)
 
 
-def test_rule_panel_applies_and_new_documents_inherit_rules(gui, tmp_path):
+def test_rule_panel_applies_only_to_its_document(gui, tmp_path):
     gui.attach(Frame(['C', 'C'], [[0, 0, 0], [3, 0, 0]]));w = gui.window;p = w.crystal_panel.rules
     p.add.click();p.first.setText('C');p.second.setText('C');p.maximum.setValue(4.);p.apply.click()
     assert visible_bonds(w.frame) == [(0, 1)]
     path = tmp_path/'new.xyz';path.write_text('2\nnew\nC 0 0 0\nC 3.5 0 0\n')
     w._open_path_now(path)
+    assert not visible_bonds(w.frame)
+    w.change_frame(0, switch_doc=0)
     assert visible_bonds(w.frame) == [(0, 1)]
 
 

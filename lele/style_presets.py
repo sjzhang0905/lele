@@ -25,6 +25,7 @@ ATOM_PALETTES = ('Default', 'VESTA', 'GaussView style (Chemcraft)', 'Element', '
 BOND_PALETTES = ('Element', 'Neutral gray')
 SURFACE_FINISHES = ('Balanced', 'Glossy', 'Matte')
 CUSTOM_KEY = '__custom__'
+DEFAULT_PRESET = 'Classic ball and stick'
 
 # Final display RGB overrides. Keep the Sibyl reference table intact.
 DEFAULT_ELEMENT_COLORS = {
@@ -55,7 +56,7 @@ def _preset(style='Ball and stick', atom_scale=.45, bond_scale=.05,
 
 
 BUILTIN_PRESETS = OrderedDict([
-    ('Classic ball and stick', _preset()),
+    (DEFAULT_PRESET, _preset()),
     ('Glossy molecule', _preset(atom_scale=.76, bond_scale=.14,
                                background='#FFFFFF', surface_finish='Glossy')),
     ('Crystal (VESTA inspired)', _preset(atom_scale=.48, bond_scale=.075,

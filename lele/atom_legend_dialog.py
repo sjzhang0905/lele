@@ -23,11 +23,35 @@ class AtomLegendDialog(QDialog):
         self.scene=vtkRenderer();self.canvas.GetRenderWindow().AddRenderer(self.scene)
         self.canvas.GetRenderWindow().GetInteractor().SetInteractorStyle(None)
         self.legend=AtomLegend(self.scene)
+        from PySide6.QtWidgets import QDoubleSpinBox
+        settings = (
+            (('Legend center X (%)', 'center_x', 0, 100, 50), ('Legend center Y (%)', 'center_y', 0, 100, 50)),
+            (('Font (%)', 'font_scale', 20, 400, 100), ('Text X offset (%)', 'text_x', -50, 50, 0),
+             ('Text Y in legend (%)', 'text_y', 0, 95, 20)),
+        )
+        for row in settings:
+            controls = QHBoxLayout()
+            layout.addLayout(controls)
+            for label, attr, low, high, value in row:
+                controls.addWidget(QLabel(label))
+                spin = QDoubleSpinBox()
+                spin.setRange(low, high)
+                spin.setDecimals(0)
+                spin.setValue(value)
+                spin.setAccessibleName(label)
+                controls.addWidget(spin)
+                spin.valueChanged.connect(lambda v, a=attr: self._legend_setting(a, v/100))
+            controls.addStretch(1)
         buttons=QHBoxLayout();layout.addLayout(buttons)
         self.refresh_button=QPushButton('Use current structure');self.refresh_button.clicked.connect(self.refresh)
         self.save_button=QPushButton('Save legend PNG…');self.save_button.clicked.connect(self.save_png)
         buttons.addWidget(self.refresh_button);buttons.addStretch(1);buttons.addWidget(self.save_button)
         self.refresh()
+
+    def _legend_setting(self, key, value):
+        setattr(self.legend,key,value)
+        self.legend.layout()
+        if self._initialized:self.canvas.render()
 
     @gui_operation('Preparing atom legend')
     def refresh(self,*_):

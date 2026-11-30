@@ -190,9 +190,11 @@ def _match_frames(results, frames, eligible, cell_reference=None):
             continue
         delta = f.positions - s.geometry.positions
         cell, pbc = s.geometry.cell, s.geometry.pbc
-        if not cell.any() and f.cell.any():
+        if cell_reference and 'cells_by_step' in cell_reference:
             cell, pbc = f.cell, f.pbc
-        if cell_reference:
+        elif not cell.any() and f.cell.any():
+            cell, pbc = f.cell, f.pbc
+        if cell_reference and 'cells_by_step' not in cell_reference:
             if not cell.any():
                 cell = np.asarray(cell_reference['cell'])
             if not any(pbc) and 'trajectory_pbc' not in f.info:
@@ -277,6 +279,9 @@ def link_trajectory(output_path, trajectory_path, *, cell_reference=None):
             frames, truncated = _read_positions(trajectory_path, program, store)
     else:
         frames, truncated = _read_positions(trajectory_path, program)
+    if cell_reference and 'cells_by_step' in cell_reference:
+        from .cell_reference import apply_cell_history
+        apply_cell_history(frames, cell_reference)
     eligible = [i for i, s in enumerate(results.steps) if s.stage_index in stages]
     matches, jobs, order_only = _match_frames(results, frames, eligible, cell_reference)
     if len(matches) < len(frames):

@@ -1,5 +1,6 @@
 """Document-wide display edits with compact, coordinate-independent undo."""
 from dataclasses import replace
+from .edit_history import record_edit
 from .atom_appearance import DEFAULT_APPEARANCE, appearance
 
 
@@ -34,9 +35,8 @@ def apply_appearance(window, indices, values, reset=False):
     if not changes:
         return False
     snapshot = [(kind, key, frame.atom_appearance.copy()) for kind, key, frame, _ in changes]
-    window.undo_stack.append(('appearance', window.current_doc, window.frame_index,
-                              list(window.selection), window._active_vibration, snapshot))
-    window.undo_stack = window.undo_stack[-50:]
+    record_edit(window, ('appearance', window.current_doc, window.frame_index,
+                         list(window.selection), window._active_vibration, snapshot))
     for _, _, frame, updated in changes:
         frame.atom_appearance = updated
     return True
@@ -44,6 +44,7 @@ def apply_appearance(window, indices, values, reset=False):
 
 def restore_appearance(window, document_index, snapshots):
     doc = window.documents[document_index]
+    inverse = []
     for kind, key, styles in snapshots:
         if kind == 'frame':
             frame = doc.frames[key]
@@ -52,4 +53,6 @@ def restore_appearance(window, document_index, snapshots):
         else:
             frame = window._vibration_references.get(key)
         if frame is not None:
+            inverse.append((kind, key, frame.atom_appearance.copy()))
             frame.atom_appearance = styles.copy()
+    return inverse

@@ -118,14 +118,42 @@ def run_data_task(parent, title, function, *, cancellable=False):
     for name in ('playback','vibration_timer'):
         timer=getattr(root,name,None)
         if timer is not None and timer.isActive():timer.stop();timers.append(timer)
-    progress=OperationProgress(parent,title,cancellable)
     outer=_ui_scope.get()
     if outer is not None:outer.timer.stop();outer.hide()
-    worker=DataWorker(function,cancellable);loop=QEventLoop()
-    worker.progress.connect(progress.report,Qt.ConnectionType.QueuedConnection)
+    worker=DataWorker(function,cancellable)
+    loop=QEventLoop()
     worker.finished.connect(loop.quit,Qt.ConnectionType.QueuedConnection)
-    if cancellable:progress.canceled.connect(worker.requestInterruption)
-    guard=InputGuard(progress);app.installEventFilter(guard)
+    # Protect the source immediately. Construct the native dialog only when
+    # a task outlasts the delay, including workers with no progress reports.
+    guard=InputGuard(None)
+    app.installEventFilter(guard)
+    started=monotonic()
+    stage=(title,0,0)
+    progress=None
+    delay=QTimer(guard)
+    delay.setSingleShot(True)
+
+    def report(label,value,total):
+        nonlocal stage
+        stage=(label,value,total)
+        if progress is not None:
+            progress.report(*stage)
+
+    def show_progress():
+        nonlocal progress
+        if worker.isFinished():
+            return
+        progress=OperationProgress(parent,title,cancellable)
+        guard.dialog=progress
+        progress.started=started
+        if cancellable:
+            progress.canceled.connect(worker.requestInterruption)
+        progress.report(*stage)
+        progress.show()
+
+    delay.timeout.connect(show_progress)
+    worker.progress.connect(report,Qt.ConnectionType.QueuedConnection)
+    delay.start(DELAY_MS)
     completed=False
     try:
         worker.start();loop.exec();worker.wait()
@@ -133,7 +161,12 @@ def run_data_task(parent, title, function, *, cancellable=False):
         completed=True
         return worker.value
     finally:
-        app.removeEventFilter(guard);progress.finish(completed);worker.deleteLater()
+        delay.stop()
+        app.removeEventFilter(guard)
+        if progress is not None:
+            progress.finish(completed)
+        guard.deleteLater()
+        worker.deleteLater()
         for timer in timers:timer.start()
         if outer is not None:outer.started=monotonic();outer.timer.start()
 

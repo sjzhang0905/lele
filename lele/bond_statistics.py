@@ -1,0 +1,127 @@
+"""Element-pair distances and unique periodic bonds per reference cell."""
+from itertools import product
+
+import numpy as np
+
+from .output_text import check_load_cancelled
+from .periodic_geometry import normalized_positions, periodic_basis, periodic_bonds
+from .site_occupancy import site_species
+
+
+def _pairs_in_range(frame, left, right, radius):
+    """Search the two selected populations, one periodic image at a time."""
+    from scipy.spatial import cKDTree
+    from .periodic_geometry import _reduced_cell
+
+    cell = periodic_basis(frame)
+    positions = frame.positions
+    if cell is None:
+        basis = np.zeros((0, 3))
+        operation = np.zeros((0, 3), dtype=int)
+        floors = np.zeros((len(positions), 0), dtype=int)
+        ranges = []
+    else:
+        reduced, rotation = _reduced_cell(tuple(cell.ravel()), frame.pbc)
+        active = np.asarray(frame.pbc, dtype=bool)
+        basis, operation = reduced[active], rotation[active]
+        dual = np.linalg.pinv(basis)
+        fractional = positions @ dual
+        floors = np.floor(fractional).astype(int)
+        positions = positions - floors @ basis
+        fractional -= floors
+        # If |r_j + shift - r_i| <= R, its projection on dual_k has
+        # magnitude <= R |dual_k|. This covers triclinic and partial PBC.
+        reach = radius * np.linalg.norm(dual, axis=0)
+        lo = np.ceil(fractional[left].min(0) - fractional[right].max(0) - reach).astype(int)
+        hi = np.floor(fractional[left].max(0) - fractional[right].min(0) + reach).astype(int)
+        ranges = [range(a, b + 1) for a, b in zip(lo, hi)]
+
+    tree = cKDTree(positions[right])
+    for shift in product(*ranges):
+        check_load_cancelled()
+        shift = np.asarray(shift, dtype=int)
+        offset = shift @ basis
+        for start in range(0, len(left), 128):
+            check_load_cancelled()
+            batch = left[start:start+128]
+            neighbors = tree.query_ball_point(positions[batch] - offset, radius)
+            for i, hits in zip(batch, neighbors):
+                if not hits:
+                    continue
+                partners = right[hits]
+                distances = np.linalg.norm(positions[partners] - positions[i] + offset, axis=1)
+                shifts = (shift + floors[i] - floors[partners]) @ operation
+                yield from zip([i]*len(hits), partners, shifts, distances)
+
+
+def _chemical_bonds(frame, cutoff):
+    if periodic_basis(frame) is None:
+        from .core import visible_bonds
+        for i, j in visible_bonds(frame, cutoff):
+            yield i, j, (0, 0, 0), np.linalg.norm(frame.positions[j] - frame.positions[i])
+    else:
+        wrapped, floors = normalized_positions(frame)
+        for i, j, shift in periodic_bonds(frame, cutoff):
+            vector = wrapped[j] - wrapped[i] + np.asarray(shift) @ frame.cell
+            yield i, j, np.asarray(shift) + floors[i] - floors[j], np.linalg.norm(vector)
+
+
+def bond_sample(frame, first, second, low, high, *, bonded=False, cutoff=1.):
+    if not 0 <= low <= high or not np.isfinite([low, high]).all():
+        raise ValueError('Choose a nonnegative range with minimum ≤ maximum.')
+    species = [site_species(frame, i) for i in range(len(frame.symbols))]
+    left = np.array([i for i, site in enumerate(species) if first in site], dtype=int)
+    right = np.array([i for i, site in enumerate(species) if second in site], dtype=int)
+    if not len(left) or not len(right):
+        return []
+    tolerance = 1.e-10
+    candidates = (_chemical_bonds(frame, cutoff) if bonded
+                  else _pairs_in_range(frame, left, right, high + tolerance))
+    rows = {}
+    for i, j, shift, distance in candidates:
+        if not low-tolerance <= distance <= high+tolerance:
+            continue
+        i, j = int(i), int(j)
+        shift = tuple(map(int, shift))
+        if i == j and not any(shift):
+            continue
+        forward = (i, j, shift)
+        reverse = (j, i, tuple(-v for v in shift))
+        matches = first in species[i] and second in species[j]
+        reversed_matches = first in species[j] and second in species[i]
+        if matches and reversed_matches:
+            pair = min(forward, reverse)
+        elif matches:
+            pair = forward
+        elif reversed_matches:
+            pair = reverse
+        else:
+            continue
+        rows[pair] = float(distance)
+    return [(*pair, distance) for pair, distance in sorted(rows.items(), key=lambda item: (item[1], item[0]))]
+
+
+def export_bond_csv(filename, elements, rows):
+    """Write the displayed sample with the source indices and relative lattice shift."""
+    import csv
+    import os
+    from pathlib import Path
+    from tempfile import NamedTemporaryFile
+    from .output_text import progress_items
+
+    path = Path(filename)
+    temporary = None
+    try:
+        with NamedTemporaryFile(mode='w', encoding='utf-8-sig', newline='', dir=path.parent,
+                                prefix='.' + path.name + '.', suffix='.tmp', delete=False) as stream:
+            temporary = Path(stream.name)
+            writer = csv.writer(stream)
+            writer.writerow(('atom_1', 'element_1', 'atom_2', 'element_2',
+                             'image_a', 'image_b', 'image_c', 'length_angstrom'))
+            for i, j, shift, distance in progress_items(rows, 'Writing bond lengths'):
+                writer.writerow((i + 1, elements[0], j + 1, elements[1], *shift, distance))
+        check_load_cancelled()
+        os.replace(temporary, path)
+    finally:
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)

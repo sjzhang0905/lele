@@ -35,6 +35,9 @@ class RenderOptions:
     axes_position: str = 'Corner'  # Off, Corner (overlay), Origin (0,0,0)
     axes_basis: str = 'Auto'      # Auto: periodic abc, molecular XYZ; explicit XYZ / abc
     axes_length: float = 2.5     # Cartesian axis length in Angstrom at origin
+    field_legend_font_size: int = 12
+    field_legend_x: float = .5
+    field_legend_y: float = .02
     volume_iso: float = 0.035
     volume_opacity: float = DEFAULT_SURFACE_OPACITY
     volume_signs: str = "Both"
