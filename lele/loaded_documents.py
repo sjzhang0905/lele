@@ -6,6 +6,7 @@ from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import QMenu
 
 from .dialog_policy import QFileDialog, QInputDialog, QMessageBox
+from .edit_history import history_document
 from .operations import run_data_task, ui_busy
 from .output_text import LoadCancelled
 
@@ -117,7 +118,7 @@ class LoadedDocumentActions:
         if filename is None:
             filename, _ = QFileDialog.getOpenFileName(
                 self, 'Associate unit cell', str(document.path.parent),
-                'Unit cell (CIF or CP2K input) (*.cif *.CIF *.inp *.INP *.restart *.restart-*);;All files (*)')
+                'CP2K cell history or reference cell (*.cell *.CELL *.cif *.CIF *.inp *.INP *.restart *.restart-*);;All files (*)')
         if not filename:
             return False
         try:
@@ -241,9 +242,11 @@ class LoadedDocumentActions:
         if replacement is None:
             self.documents.pop(index)
             self.undo_stack = remap_undo_after_unload(self.undo_stack, index)
+            self.redo_stack = remap_undo_after_unload(self.redo_stack, index)
         else:
             self.documents[index] = replacement
-            self.undo_stack = [u for u in self.undo_stack if u[1 if isinstance(u[0], str) else 0] != index]
+            self.undo_stack = [item for item in self.undo_stack if history_document(item) != index]
+            self.redo_stack = [item for item in self.redo_stack if history_document(item) != index]
             state = self._document_views.get(id(document))
             if state is not None and document.frames:
                 state.document = replacement

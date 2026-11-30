@@ -40,7 +40,7 @@ def test_manual_dashed_bond_never_joins_the_covalent_fragment_graph():
     with patch.object(renderer,'_tube_segments') as draw:
         renderer.set_scene(frame)
     segments = draw.call_args.args[0]
-    assert len(segments) == 6 and {c for _,_,c in segments} == {'#23A9C4'}
+    assert len(segments) >= 2 and {c for _,_,c in segments} == {'#4199AA'}
 
 
 def test_ctrl_h_can_suppress_an_automatic_candidate_without_duplicate_lines():
@@ -91,15 +91,23 @@ def test_manual_dashes_follow_display_alignment_and_boundary_images(boundary):
     renderer.alignment=DisplayAlignment(reference,(0,1,2))
     with patch.object(renderer,'_tube_segments') as draw:renderer.set_scene(source)
     display=boundary_view(source,renderer.options.boundary_bounds,preserve_origin=True).frame if boundary else source
-    expected=[]
-    for link in hydrogen_bond_links(display,False):
-        for k in range(6):
-            f0=.11+k*.145;f1=min(f0+.077,.97)
-            expected.append([link.start+(link.end-link.start)*f0,link.start+(link.end-link.start)*f1])
-    expected=np.asarray(expected)@renderer.display_rotation+renderer.display_translation
+    links = hydrogen_bond_links(display,False)
     actual=np.asarray([[p,q] for call in draw.call_args_list for p,q,_ in call.args[0]])
-    assert len(actual)>0
-    np.testing.assert_allclose(actual,expected,atol=1e-12)
+    assert len(actual) >= 2 * len(links) > 0
+    # Every dash lies inside one transformed H···acceptor segment, with gaps at both ends.
+    covered = set()
+    for segment in actual:
+        for n, link in enumerate(links):
+            a = link.start @ renderer.display_rotation + renderer.display_translation
+            vector = (link.end-link.start) @ renderer.display_rotation
+            along = (segment-a) @ vector / (vector @ vector)
+            if (0 < along[0] < along[1] < 1
+                    and np.allclose(segment, a + along[:,None]*vector, atol=1e-12)):
+                covered.add(n)
+                break
+        else:
+            pytest.fail('Dash outside the transformed hydrogen bond')
+    assert len(covered) == len(links)
 
 
 def test_clipboard_and_deletion_remap_manual_hydrogen_bonds():

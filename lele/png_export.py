@@ -47,11 +47,10 @@ def _objects(items):
             yield item
 
 
-def crop_background(image, background, *, padding=None, tolerance=3):
+def content_box(image, background, *, padding=None, tolerance=3):
     """Trim only empty margins; preserve labels, color bars, and all visible data.
 
-    Return a new image, including when no crop is possible.  The input remains
-    owned by the caller.  A small border protects antialiased edge pixels.
+    Return a padded (left, upper, right, lower) box, or None for a blank image.
     """
     import numpy as np
 
@@ -63,14 +62,18 @@ def crop_background(image, background, *, padding=None, tolerance=3):
     rows = np.flatnonzero(mask.any(axis=1))
     columns = np.flatnonzero(mask.any(axis=0))
     if not len(rows) or not len(columns):
-        return image.copy()
+        return None
     if padding is None:
         padding = max(2, round(min(image.size) * .015))
     width, height = image.size
     box = (max(0, int(columns[0]) - padding), max(0, int(rows[0]) - padding),
            min(width, int(columns[-1]) + 1 + padding),
            min(height, int(rows[-1]) + 1 + padding))
-    return image.crop(box)
+    return box
+
+def crop_background(image, background, *, padding=None, tolerance=3):
+    box = content_box(image, background, padding=padding, tolerance=tolerance)
+    return image.crop(box) if box else image.copy()
 
 
 @contextmanager

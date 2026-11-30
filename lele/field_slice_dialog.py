@@ -36,6 +36,20 @@ class FieldSliceDialog(QDialog):
         ranges.addWidget(QLabel('Min'));ranges.addWidget(self.range_min);ranges.addWidget(QLabel('Max'));ranges.addWidget(self.range_max)
         self.range_min.editingFinished.connect(self.redraw);self.range_max.editingFinished.connect(self.redraw)
         self.manual_range.toggled.connect(self.redraw)
+        from PySide6.QtWidgets import QSpinBox
+        legend_row = QHBoxLayout()
+        layout.addLayout(legend_row)
+        self.legend_side = QComboBox()
+        self.legend_side.addItems(['Right', 'Left', 'Top', 'Bottom'])
+        self.legend_size = QSpinBox()
+        self.legend_size.setRange(6, 72)
+        self.legend_size.setValue(10)
+        for label, control in (('Color bar position', self.legend_side), ('Font (pt)', self.legend_size)):
+            legend_row.addWidget(QLabel(label))
+            legend_row.addWidget(control)
+        legend_row.addStretch(1)
+        self.legend_side.currentIndexChanged.connect(self.redraw)
+        self.legend_size.valueChanged.connect(self.redraw)
         self.figure=Figure(figsize=(8,5),tight_layout=True);self.canvas=FigureCanvasQTAgg(self.figure)
         layout.addWidget(NavigationToolbar2QT(self.canvas,self));layout.addWidget(self.canvas,1)
         self.note=QLabel();self.note.setWordWrap(True);layout.addWidget(self.note)
@@ -76,8 +90,10 @@ class FieldSliceDialog(QDialog):
         ax.set_aspect('equal');ax.set_xlabel('In-plane u (Å)');ax.set_ylabel('In-plane v (Å)')
         ax.set_title(self.volume.label or 'Scalar field')
         length = .5 if is_esp_field(self.volume) else 1.
-        self.figure.colorbar(mesh, ax=ax, label=self.volume.unit or 'source-file units',
-                             shrink=length, aspect=20*length)
+        bar = self.figure.colorbar(mesh, ax=ax, location=self.legend_side.currentText().lower(),
+                                   shrink=length, aspect=20*length)
+        bar.set_label(self.volume.unit or 'source-file units', size=self.legend_size.value())
+        bar.ax.tick_params(labelsize=self.legend_size.value())
         origin=', '.join(f'{x:.5g}' for x in section.origin)
         self.note.setText(f'Slice origin (Å): ({origin}); grid index {section.sample_index:.5g}. '
             f'Sample min {lo:.6g}; max {hi:.6g}; mean {section.mean:.6g}.\n'

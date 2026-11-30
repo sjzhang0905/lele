@@ -276,6 +276,9 @@ class MoleculeRenderer(CrystalRendering):
                 self._periodic_fragment_bonds(frame)
         if self.options.hydrogen_bonds or frame.hbond_added:
             self._hydrogen_bonds(frame, automatic=self.options.hydrogen_bonds)
+        if frame.info.get('neb_path_guides') or frame.info.get('neb_cell_lines'):
+            from .caterpillar_display import draw_guides
+            draw_guides(self, frame)
         self.fragment_geometry_actors.extend(self.dynamic[fragment_start:])
         report(3)
         if self.options.unit_cell:
@@ -560,15 +563,19 @@ class MoleculeRenderer(CrystalRendering):
             if opacity == 0:
                 continue
             start, end = link.start, link.end
-            # Keep a gap next to covalent donor bond and draw 6 short dashes.
-            for k in range(6):
-                f0 = 0.11 + k * .145
-                f1 = min(f0 + .077, .97)
-                groups[opacity].append((start + (end-start)*f0,
-                                         start + (end-start)*f1, '#23A9C4'))
+            length = float(np.linalg.norm(end-start))
+            if length < 1.e-8:
+                continue
+            margin = min(.20, .24/length)
+            count = max(2,min(36,round(length*(1-2*margin)/.29)))
+            stride = (1-2*margin)/count
+            for k in range(count):
+                f0 = margin + (k+.21)*stride
+                f1 = margin + (k+.79)*stride
+                groups[opacity].append((start+(end-start)*f0, start+(end-start)*f1, '#4199AA'))
                 endpoints[opacity].append((link.first, link.second, f0, f1))
         for opacity, segments in groups.items():
-            self._tube_segments(segments, max(.018, self.options.bond_scale * .36), opacity,
+            self._tube_segments(segments, max(.018, min(.061, self.options.bond_scale * .31)), opacity,
                                 endpoints=endpoints[opacity])
 
     def _cell(self, frame):
@@ -875,7 +882,7 @@ class MoleculeRenderer(CrystalRendering):
     def _highlights(self):
         if self.frame is None:
             return
-        if self.boundary_display is not None and self.selected_image_positions is not None:
+        if self.selected_image_positions is not None:
             locations = [(i, np.asarray(p) @ self.display_rotation + self.display_translation)
                          for i, p in self.selected_image_positions if i in self.selected]
         elif self.boundary_display is not None:

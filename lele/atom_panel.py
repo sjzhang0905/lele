@@ -108,7 +108,7 @@ class AtomPanel(QWidget):
         for mode in LABEL_MODES:
             self.label_combo.addItem(mode, mode)
         self.label_combo.addItem('Custom text', 'Custom')
-        self.label_combo.setPlaceholderText('Mixed')
+        self.label_combo.setToolTip('Choose a label mode for all selected atoms.')
         self.label_combo.currentIndexChanged.connect(self._label_mode_changed)
         form.addRow('Label', self.label_combo)
         self.label_text = QLineEdit()
@@ -154,7 +154,8 @@ class AtomPanel(QWidget):
         return [value] if isinstance(value, int) else list(value or ())
 
     def selected_indices(self):
-        return sorted({i for item in self.tree.selectedItems() for i in self._item_indices(item)})
+        rows = self.tree.selectionModel().selectedRows(0)
+        return sorted({i for row in rows for i in self._item_indices(self.tree.itemFromIndex(row))})
 
     def set_frame(self, frame, colors=(), selection=(), *, component_colors=None, document_key=None):
         from .site_occupancy import site_species,description,component_rows
@@ -286,8 +287,12 @@ class AtomPanel(QWidget):
             self._emit_patch({'label_mode': mode})
 
     def _custom_label_changed(self):
-        if self.label_combo.currentData() == 'Custom':
-            self._emit_patch({'label_text': self.label_text.text()})
+        mode = self.label_combo.currentData()
+        text = self.label_text.text()
+        if mode == 'Custom' and (text or self.label_text.isModified()):
+            self._emit_patch({'label_text': text})
+        elif mode is None and self.label_text.isModified():
+            self._emit_patch({'label_mode': 'Custom', 'label_text': text})
 
     def _transparency_changed(self, value):
         with QSignalBlocker(self.transparency_slider):
@@ -347,11 +352,21 @@ class AtomPanel(QWidget):
             self.size_spin.setValue(styles[0].size_scale)
             if len({style.size_scale for style in styles}) > 1:
                 self.size_spin.lineEdit().clear()
-            self.label_combo.setPlaceholderText('Saved label' if modes == {LEGACY_ORCA_LABEL} else 'Mixed')
-            self.label_combo.setCurrentIndex(self.label_combo.findData(styles[0].label_mode) if len(modes) == 1 else -1)
-            self.label_text.setEnabled(modes == {'Custom'})
-            self.label_text.setText(next(iter(texts)) if len(texts) == 1 else '')
-            self.label_text.setPlaceholderText('Custom atom label' if len(texts) == 1 else 'Mixed')
+            mixed = len(modes) > 1
+            prompt = self.label_combo.findData(None)
+            if mixed:
+                if prompt < 0:
+                    self.label_combo.addItem('Choose…')
+                    prompt = self.label_combo.count() - 1
+                self.label_combo.setCurrentIndex(prompt)
+            else:
+                if prompt >= 0:
+                    self.label_combo.removeItem(prompt)
+                self.label_combo.setPlaceholderText('Saved label' if modes == {LEGACY_ORCA_LABEL} else '')
+                self.label_combo.setCurrentIndex(self.label_combo.findData(styles[0].label_mode))
+            self.label_text.setEnabled(mixed or modes == {'Custom'})
+            self.label_text.setText(next(iter(texts)) if not mixed and len(texts) == 1 else '')
+            self.label_text.setPlaceholderText('Text for all selected atoms' if mixed or len(texts) > 1 else 'Custom atom label')
             value = round((1 - styles[0].opacity) * 100)
             self.transparency_spin.setValue(value)
             self.transparency_slider.setValue(value)

@@ -1,5 +1,31 @@
 # 更新记录 / Changelog
 
+## 4.8.0 · 2026-11-30
+
+- 新载入的结构从默认显示样式开始。切回已打开的文件会恢复该文件的标签、外观和视角。Atoms 面板支持对标签设置不同的原子统一选择显示方式或输入自定义文字。
+- 使用 Ctrl+Shift+Z 重做已撤销的编辑。欢迎页将 Repository 与 Manual 放在同一行，宽屏快捷键分为四列。
+- Bond-length statistics 可导出当前筛选的全部键长明细。点击数据行会定位到原文件、原帧，并在画布上选中对应原子和周期像。CSV 包含从 1 开始的原子编号、元素、第二个原子的相对晶格平移和键长（Å）。
+- Newly loaded structures start with default display settings. Mixed atom labels can be edited together. Ctrl+Shift+Z redoes an edit. The welcome page places its links together and displays four shortcut groups. Bond-length statistics exports filtered samples to CSV and selects the measured atom images on the canvas.
+
+## 4.7.1 · 2026-11-28
+
+- 修复 Multiwfn 导出的 CHGCAR 电荷密度差在相邻数值之间没有空格时只显示原子的问题。首次打开 CHGCAR 或 CHG 时，如果默认等值超出整个数据范围，LELE 会从实际范围内选取初始值。手动输入的等值仍可通过 Enter 或 Apply 生效。网格截断时，Field 页显示所需和已读的数值个数。
+- Read adjacent signed grid values in fixed-width CHGCAR files. New CHGCAR and CHG views choose an initial contour within the available range when the default magnitude shows neither sign. The Field panel displays grid read errors.
+
+## 4.7.0 · 2026-11-27
+
+- **NEB 毛毛虫图**默认对同一个迁移原子沿用元素色或自定义颜色。打开 **Color by image** 可按路径着色。**Send to main canvas** 将当前显示的参考结构、周期像、迁移位置及路径引导线复制到独立的可编辑文档。**Save migration GIF…** 按弹窗当前视角逐帧显示迁移原子，周围原子固定在所选参考图像。
+- **CP2K 变胞轨迹**支持将输出及位置轨迹与同一次运行的 `PROJECT-1.cell` 关联。文件树右键使用 **Associate file…** 和 **Associate unit cell…**。程序按 CP2K 步号匹配三条晶矢。Results / Info 显示每帧的晶矢、长度、角度和体积。也可直接关联含逐帧晶格的 EXTXYZ。普通 XYZ 应保留步号。为 CELL_OPT 设置 MOTION / PRINT 下 TRAJECTORY 和 CELL 的 EACH / CELL_OPT 为相同间隔，例如均为 1。相同步号对应不同晶胞的重启段需要分别关联。
+- **WAVECAR** 在 Field 页选择密度、实部或虚部，进入轨道选择窗口，选定自旋及 k 点，用 Ctrl 或 Shift 选择多条能带，点击 **Export selected bands as CUBE…**。每个文件名包含自旋、k 点、带号和分量。导出沿用单态重建和 CUBE 单位换算。
+- **图例**在 Atom legend 中可移动整组图例，也可单独调整元素文字的字号和位置。Field 页的 **Color bar font and position…** 可调整场切片及映射等值面的色标字号和位置。二维切片窗口支持色标方向和字号。
+- **Boundary** 的范围和重复数可输入小数。例如 a 方向从 0 到 1.2 时，只显示第二个晶胞中位于该区间的原子和网格。晶格坐标适用于斜晶胞。
+- **Analysis → Bond-length statistics…** 按两种元素与距离范围统计当前帧的原子对。显示数量、极值、均值、中位数、总体标准差及每对原子和周期平移。勾选 **Only bonds from current bonding rules and edits** 可限定为当前成键规则与手动编辑得到的键。
+- **Edit → Add atom…** 在周期表里选元素，点击画布将原子放在相机焦平面上。可连续点击放置，Esc 结束。
+- **GIF 裁剪**适用于轨迹、振动和迁移动画。所有帧共用裁剪框，裁剪时隐藏坐标轴。氢键使用随距离调整的蓝绿色短虚线。
+- 弹窗按可用屏幕尺寸显示，长表单可滚动到底。欢迎页先绘制第一帧鹦鹉，隐藏的 Field 和 Crystal controls、后续动画图像及文件读取模块利用空闲时间加载。短时后台任务按需创建进度窗口。
+
+NEB paths can be copied into an independent document or animated with a fixed substrate and the current camera. CP2K position trajectories can use a numbered `.cell` history. A selection of WAVECAR bands at one k-point can be exported to separate CUBE files. This release also adds fractional Boundary ranges, element-pair distance statistics, click-to-place atoms, adjustable legends, fixed-frame GIF cropping, revised hydrogen-bond dashes, scrollable dialogs and deferred initialization.
+
 ## 4.6.0 · 2026-11-26
 
 - 支持 VTST dimer 输出。打开 **DIMCAR** 可逐条查看平移步和旋转记录，绘制中心能量、力、旋转力、曲率及转角并导出 CSV。打开 **OUTCAR** 可查看中心结构及其 E0，在曲线或表格上选择记录可跳到相应中心。**CENTCAR** 可独立打开。打开 **NEWMODECAR** 时从同目录的 CENTCAR 读取结构并绘出方向箭头，初始 MODECAR 对应 POSCAR。

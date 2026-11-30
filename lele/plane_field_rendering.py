@@ -154,7 +154,7 @@ def draw_plane_slice(draw,polygon,normal,style,title):
         if existing<4:
             unit = legend_unit(volume.unit)
             caption = f'{title}: {volume.label or "Field"}' + (f' [{unit}]' if unit else '')
-            bar = field_legend(volume, lut, caption, existing, draw.options.background)
+            bar = field_legend(volume, lut, caption, existing, draw.options.background, draw.options)
             draw.renderer.AddViewProp(bar)
             draw.dynamic.append(bar);draw.plane_field_bars.append(bar);draw._keepalive.append(bar)
         else:draw.field_warnings.append('Only the first four field color scales are shown.')

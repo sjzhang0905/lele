@@ -1,5 +1,6 @@
 """Volumetric field selection and explicit molecular-orbital evaluation."""
 from PySide6.QtCore import QSignalBlocker
+from .edit_history import record_edit
 from .panel_controls import PanelComboBox
 from PySide6.QtWidgets import QLabel, QDoubleSpinBox, QPushButton, QHBoxLayout, QVBoxLayout, QGroupBox, QFormLayout, QCheckBox
 from .dialog_policy import QMessageBox, QColorDialog, QDialog
@@ -80,6 +81,37 @@ class FieldActions:
         self._field_document = None
         self._orbital_choice = None
         self._build_wavecar_controls(form)
+        legend = QPushButton('Color bar font and position…')
+        legend.clicked.connect(self._edit_field_legend)
+        form.addRow(legend)
+
+    def _edit_field_legend(self):
+        from PySide6.QtWidgets import QSpinBox, QDialogButtonBox
+        dialog = QDialog(self)
+        dialog.setWindowTitle('Color bar')
+        form = QFormLayout(dialog)
+        options = self.render_options
+        font = QSpinBox()
+        font.setRange(6, 72)
+        font.setValue(options.field_legend_font_size)
+        form.addRow('Font size (px)', font)
+        def percent(label, value, maximum):
+            spin = QDoubleSpinBox()
+            spin.setRange(0, maximum)
+            spin.setValue(100*value)
+            spin.setSuffix(' %')
+            form.addRow(label, spin)
+            return spin
+        x = percent('Horizontal center', options.field_legend_x, 100)
+        y = percent('Height above bottom', options.field_legend_y, 92)
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
+        buttons.accepted.connect(dialog.accept)
+        buttons.rejected.connect(dialog.reject)
+        form.addRow(buttons)
+        if dialog.exec() and options is self.render_options:
+            options.field_legend_x = x.value()/100
+            options.field_legend_y = y.value()/100
+            self._set_option('field_legend_font_size', font.value())
 
     def _build_isosurface_style_controls(self, form):
         from .numeric_controls import IsovalueSpinBox
@@ -170,17 +202,18 @@ class FieldActions:
             regions=validate_hidden_regions([*getattr(self.render_options,'volume_hidden_regions',[]),region])
         except ValueError as exc:
             QMessageBox.warning(self,'Cannot hide isosurface region',str(exc));return True
+        record_edit(self, ('surface_hide', self.current_doc, self.render_options.volume_hidden_regions))
         self._set_option('volume_hidden_regions',regions)
         if hasattr(self,'statusBar'):
             self.statusBar().showMessage('Isosurface region hidden through depth. Ctrl+Z or Undo last surface hide restores it.',6000)
         return True
 
     def _undo_surface_hide(self):
-        regions=getattr(self.render_options,'volume_hidden_regions',[])
-        if regions:self._set_option('volume_hidden_regions',regions[:-1])
+        self._step_edit_history(surfaces_only=True)
 
     def _restore_surfaces(self):
-        if getattr(self.render_options,'volume_hidden_regions',[]):
+        if self.doc is not None and self.render_options.volume_hidden_regions:
+            record_edit(self, ('surface_hide', self.current_doc, self.render_options.volume_hidden_regions))
             self._set_option('volume_hidden_regions',[])
 
     def _pick_surface_color(self, option):
@@ -340,8 +373,13 @@ class FieldActions:
         with QSignalBlocker(self.field_signs):
             self.field_signs.setCurrentText(self.render_options.volume_signs)
         if volume is None:
-            self.field_note.setText('No volumetric field attached.' if not fields else
-                                    'Fields detached by a structure edit. Undo or reopen to restore.')
+            if fields:
+                message = 'Fields detached by a structure edit. Undo or reopen to restore.'
+            elif doc is not None and 'volumetric field unavailable:' in (doc.note or ''):
+                message = doc.note
+            else:
+                message = 'No volumetric field attached.'
+            self.field_note.setText(message)
         else:
             lo, hi = float(volume.data.min()), float(volume.data.max())
             unit = volume.unit or 'source-file units'

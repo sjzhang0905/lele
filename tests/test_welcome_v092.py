@@ -157,7 +157,8 @@ class WelcomeTests(unittest.TestCase):
         expected = 'https://sjzhang0905.dpdns.org/lele/manual/'
         self.assertTrue(link.openExternalLinks())
         self.assertEqual(link.toolTip(), expected)
-        self.assertLess(page.repository_label.geometry().bottom(), link.geometry().top())
+        self.assertEqual(page.repository_label.geometry().center().y(), link.geometry().center().y())
+        self.assertLess(page.repository_label.geometry().right(), link.geometry().left())
         self.assertLess(link.geometry().bottom(), page.parrot_walk.geometry().top())
         opened = []
         class Handler(QObject):
@@ -208,7 +209,7 @@ class WelcomeTests(unittest.TestCase):
         self.assertIs(empty.canvas_stack.currentWidget(), empty.welcome_page)
         self.wait_for(lambda: empty.vtk.initialize_count == 1)
 
-    def test_style_edits_before_first_file_are_kept_and_backend_is_reused(self):
+    def test_first_file_opens_with_default_style_and_backend_is_reused(self):
         loader = ControlledLoader(auto_finish=False)
         window = self.window(loader=loader, wait_ready=False)
         self.wait_for(lambda: loader.start_count == 1)
@@ -222,9 +223,11 @@ class WelcomeTests(unittest.TestCase):
         self.assert_loaded(window)
         canvas, renderer = window.vtk, window.renderer
         self.assertIs(renderer.options, window.render_options)
-        self.assertEqual(renderer.options.atom_palette, 'Pastel')
-        self.assertEqual(renderer.options.background, '#eeeeee')
-        self.assertEqual(renderer.options.bond_cutoff, 1.3)
+        from lele.render_options import RenderOptions
+        defaults = RenderOptions()
+        self.assertEqual(renderer.options.atom_palette, defaults.atom_palette)
+        self.assertEqual(renderer.options.background, defaults.background)
+        self.assertEqual(renderer.options.bond_cutoff, defaults.bond_cutoff)
         window.open_path(self.path)
         self.assertIs(window.vtk, canvas)
         self.assertIs(window.renderer, renderer)
@@ -391,10 +394,15 @@ class WelcomeTests(unittest.TestCase):
         self.assertEqual(walk.step_index, 0)
         self.assertEqual(walk.bird_rect().x(), positions[0])
         walk.step_index = WALK_STEP_COUNT - 1
-        for width, columns in ((760, 2), (510, 1), (1020, 3)):
+        for width, columns in ((760, 2), (510, 1), (1020, 4)):
             page.resize(width, 600)
             self.app.processEvents()
             self.assertEqual(page._columns, columns)
+            if columns == 4:
+                from lele.welcome import SHORTCUT_GROUPS
+                self.assertEqual([len(rows) for _, rows in SHORTCUT_GROUPS[1:3]], [7, 7])
+                for column, group in enumerate(page.shortcut_groups):
+                    self.assertIs(page.shortcut_grid.itemAtPosition(0, column).widget(), group)
             self.assertLessEqual(walk.bird_rect().right(), walk.width())
             self.assertEqual(page.horizontalScrollBar().maximum(), 0)
             self.assertLessEqual(page.body.minimumSizeHint().width(), page.viewport().width())

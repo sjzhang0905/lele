@@ -151,6 +151,14 @@ def from_ase(atoms):
 def subset_info(info,indices):
     indices=list(map(int,indices))
     out=dict(info)
+    if info.get('neb_display_only') and ('neb_path_guides' in info or 'neb_caterpillar_atoms' in info):
+        mapping = {old: new for new, old in enumerate(indices)}
+        if 'neb_path_guides' in info:
+            out['neb_path_guides'] = [[mapping[i], mapping[j]] for i, j in info['neb_path_guides']
+                                      if i in mapping and j in mapping]
+        out['neb_caterpillar_atoms'] = [dict(record, index=mapping[record['index']])
+                                        for record in info.get('neb_caterpillar_atoms', ())
+                                        if record['index'] in mapping]
     for key in ('site_occupancies','atom_source_order','vasp_fixed_axes','fixed_axes','poscar_block_ids','qe_masses_amu'):
         if key in info:out[key]=[deepcopy(info[key][i]) for i in indices]
     if 'qe_forces_ev_ang' in info:

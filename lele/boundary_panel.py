@@ -1,9 +1,23 @@
-"""Integer whole-cell display ranges; no scientific startup import."""
+"""Fractional lattice display ranges; no scientific startup import."""
 from PySide6.QtCore import Qt, Signal, QSignalBlocker
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QGridLayout, QHBoxLayout,
-                               QLabel, QPushButton, QSpinBox, QVBoxLayout, QWidget)
+                               QLabel, QPushButton, QDoubleSpinBox, QVBoxLayout, QWidget)
 
 from .lattice_tiles import ONE_CELL, repeat_bounds
+
+
+def display_bounds(repeats):
+    from math import floor
+    result=[]
+    for length in repeats:
+        whole=floor(length)
+        if whole==0:
+            result.append((0.,length))
+            continue
+        lo,hi = repeat_bounds((whole,))[0]
+        extra = length-whole
+        result.append((lo,hi+extra) if whole%2 else (lo-extra,hi))
+    return tuple(result)
 
 
 class BoundaryPanel(QWidget):
@@ -22,8 +36,8 @@ class BoundaryPanel(QWidget):
         row.addWidget(self.growth)
         self.repeat_spins = []
         for axis in ('a/x', 'b/y', 'c/z'):
-            spin = QSpinBox()
-            spin.setRange(1, 100)
+            spin = QDoubleSpinBox()
+            spin.setDecimals(3);spin.setRange(.001, 100);spin.setSingleStep(.1);spin.setValue(1)
             spin.setPrefix(axis + ' ')
             spin.setAccessibleName(axis + ' cell count')
             spin.setKeyboardTracking(False)
@@ -43,8 +57,8 @@ class BoundaryPanel(QWidget):
             grid.addWidget(QLabel(name), axis + 1, 0)
             pair = []
             for column, value in enumerate((0, 1)):
-                spin = QSpinBox()
-                spin.setRange(-100, 101)
+                spin = QDoubleSpinBox()
+                spin.setDecimals(3);spin.setRange(-100, 101);spin.setSingleStep(.1)
                 spin.setValue(value)
                 spin.setKeyboardTracking(False)
                 grid.addWidget(spin, axis + 1, column + 1)
@@ -78,7 +92,7 @@ class BoundaryPanel(QWidget):
             for spin in pair:
                 spin.setEnabled(not alternating)
         if alternating:
-            for pair, values in zip(self.spins, repeat_bounds(tuple(s.value() for s in self.repeat_spins))):
+            for pair, values in zip(self.spins, display_bounds(tuple(s.value() for s in self.repeat_spins))):
                 for spin, value in zip(pair, values):
                     spin.setValue(value)
 
@@ -93,9 +107,9 @@ class BoundaryPanel(QWidget):
         if preserve_origin is not None:
             with QSignalBlocker(self.preserve):
                 self.preserve.setChecked(preserve_origin)
-        repeats = tuple(max(1, int(hi)-int(lo)) for lo, hi in bounds)
+        repeats = tuple(round(hi-lo, 3) for lo, hi in bounds)
         alternating = (all(n <= spin.maximum() for n, spin in zip(repeats, self.repeat_spins))
-                       and tuple(tuple(int(v) for v in pair) for pair in bounds) == repeat_bounds(repeats))
+                       and all(abs(v-w)<1.e-8 for p,q in zip(bounds,display_bounds(repeats)) for v,w in zip(p,q)))
         with QSignalBlocker(self.growth):
             self.growth.setCurrentIndex(0 if alternating else 1)
         for spin, value in zip(self.repeat_spins, repeats):
@@ -104,6 +118,6 @@ class BoundaryPanel(QWidget):
         for pair, values in zip(self.spins, bounds):
             for spin, value in zip(pair, values):
                 with QSignalBlocker(spin):
-                    spin.setRange(min(spin.minimum(), int(value)), max(spin.maximum(), int(value)))
-                    spin.setValue(int(value))
+                    spin.setRange(min(spin.minimum(), value), max(spin.maximum(), value))
+                    spin.setValue(value)
         self._growth_changed()

@@ -29,6 +29,7 @@ class GifSettings:
     supersample: int = 2
     dither: bool = True
     white_background: bool = True
+    cropped: bool = False
 
     def __post_init__(self):
         if self.source not in ('trajectory', 'vibration'):
@@ -156,6 +157,8 @@ class _OffscreenScene:
         self.window.AddRenderer(self.scene)
         self.draw = MoleculeRenderer(self.scene)
         self.draw.options = deepcopy(options)
+        if settings.cropped:
+            self.draw.options.axes_position = "Off"
         if settings.white_background:
             from .render_options import WHITE_BACKGROUND
             self.draw.options.background = WHITE_BACKGROUND
@@ -278,11 +281,23 @@ def export_animation_gif(path, document, settings, options, *, camera=None,
         import numpy as np
         samples=np.unique(np.linspace(0,count-1,min(8,count),dtype=int))
         sheet=Image.new('RGB',(256,144*len(samples)))
-        for j,i in enumerate(samples):
+        crop_box = None
+        from .renderer import rgb
+        background = tuple(round(255*c) for c in rgb(renderer.draw.options.background)) if settings.cropped else None
+        sample_rows = {int(i): j for j,i in enumerate(samples)}
+        for i in (range(count) if settings.cropped else samples):
             if progress is not None:progress(0,count)
             if cancelled is not None and cancelled():raise ExportCancelled()
-            sample=renderer.render(frame_at(int(i)),volume);sample.thumbnail((256,144),Image.Resampling.LANCZOS)
-            sheet.paste(sample,(0,j*144));sample.close()
+            with renderer.render(frame_at(int(i)),volume) as sample:
+                if settings.cropped:
+                    from .png_export import content_box
+                    box = content_box(sample, background)
+                    if box:
+                        crop_box = box if crop_box is None else (min(box[0],crop_box[0]), min(box[1],crop_box[1]),
+                            max(box[2],crop_box[2]), max(box[3],crop_box[3]))
+                if i in sample_rows:
+                    sample.thumbnail((256,144),Image.Resampling.LANCZOS)
+                    sheet.paste(sample,(0,sample_rows[i]*144))
         white_index = None
         palette = sheet.quantize(colors=255 if settings.white_background else 256, method=Image.Quantize.MEDIANCUT)
         sheet.close()
@@ -295,7 +310,12 @@ def export_animation_gif(path, document, settings, options, *, camera=None,
                 if cancelled is not None and cancelled():
                     raise ExportCancelled()
                 image=renderer.render(frame_at(i), volume)
-                try:yield image
+                try:
+                    if crop_box:
+                        with image.crop(crop_box) as cropped:
+                            yield cropped
+                    else:
+                        yield image
                 finally:image.close()
 
         try:write_gif(path, images(), delays, loop=settings.loop, progress=progress, cancelled=cancelled,

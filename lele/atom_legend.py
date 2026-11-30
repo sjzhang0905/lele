@@ -30,6 +30,8 @@ def legend_samples(owner):
 class AtomLegend:
     """A complete standalone VTK scene: spheres and element labels only."""
     def __init__(self,renderer):
+        self.font_scale=1.;self.text_x=0.;self.text_y=.20
+        self.center_x=.5;self.center_y=.5
         self.renderer=renderer;self.samples=[];self.actors=[];self.labels=[];self.spheres=[]
         from .lighting import create_lights
         self._lights = create_lights(renderer)
@@ -69,7 +71,8 @@ class AtomLegend:
         scale=min(.62,spacing*.32)/maximum
         for k,(sample,actor,label,sphere) in enumerate(zip(self.samples,self.actors,self.labels,self.spheres)):
             x=(k-(len(self.samples)-1)/2)*spacing
-            actor.SetPosition(x,.35,0);sphere.SetRadius(sample['radius']*scale)
-            label.SetPosition(.5+x/span,.20)
-            label.GetTextProperty().SetFontSize(max(6,min(24,int(height*.075),int(width/len(self.samples)/3))))
+            actor.SetPosition(x + (self.center_x - .5)*span, .35 + 4*(self.center_y - .5), 0)
+            sphere.SetRadius(sample['radius']*scale)
+            label.SetPosition(self.center_x + x/span + self.text_x, self.text_y + self.center_y - .5)
+            label.GetTextProperty().SetFontSize(max(1,round(self.font_scale*max(6,min(24,height*.075,width/len(self.samples)/3)))))
         self.renderer.ResetCameraClippingRange()

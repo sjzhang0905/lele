@@ -10,6 +10,7 @@ class RestoredActions:
         from .dipole_panel import DipolePanel
         from .boundary_panel import BoundaryPanel
         self._pending_paste=None
+        self._adding_element=None
         self.copy_action=self._action(self.edit_menu,'Copy selected atoms',self.copy_selected_atoms,'Ctrl+C')
         self.paste_action=self._action(self.edit_menu,'Paste atoms at next click',self.begin_paste_atoms,'Ctrl+V')
         self.box_select_action=self._action(self,'Box select atoms',lambda:None,'Ctrl+Shift+B')
@@ -115,6 +116,7 @@ class RestoredActions:
         self.statusBar().showMessage(f'Copied {len(self.selection)} atoms',4000)
 
     def begin_paste_atoms(self):
+        self._end_atom_placement()
         if self.frame is None or self._text_editor_active() or not self._geometry_edit_allowed():return
         from .atom_clipboard import read_atoms,MIME
         mime=QApplication.clipboard().mimeData()
@@ -126,11 +128,45 @@ class RestoredActions:
         if hasattr(self,'surface_hide_check'):self.surface_hide_check.setChecked(False)
         self.statusBar().showMessage('Click in the view to paste on the camera focal plane. Esc to cancel.',10000)
 
-    def _paste_at_click(self,x,y):
-        if self._pending_paste is None:return False
-        if not self._geometry_edit_allowed():return True
-        from .interaction import vtk_display_from_qt
+    def choose_atom_to_add(self):
+        from .element_picker import ElementPicker
+        from .dialog_policy import QDialog
+        if self.doc is not None and (self.frame is None or not self._geometry_edit_allowed()):return
+        dialog=ElementPicker(self)
+        if dialog.exec()==QDialog.DialogCode.Accepted:
+            self._start_element_placement(dialog.symbol)
+
+    def _start_element_placement(self,symbol):
+        self.cancel_pointer_action()
+        self._show_structure_canvas()
+        self._adding_element=(symbol,self.doc,self.frame)
+        self.vtk.setCursor(Qt.CursorShape.CrossCursor)
+        self.statusBar().showMessage(f'Click to add {symbol} on the camera focal plane. Esc ends placement.')
+
+    def _place_element(self,x,y):
+        from .core import Frame,Document
         from .atom_clipboard import paste_atoms
+        symbol,doc,source=self._adding_element
+        if doc is not self.doc or source is not self.frame:
+            self.cancel_pointer_action();return
+        point=self._placement_point(x,y)
+        if point is None:return
+        if doc is None:
+            frame=Frame([symbol],[point])
+            new=Document(Path('Untitled.xyz'),'Built structure',[frame])
+            new.modified=True
+            self._attach_loaded_document(new)
+        else:
+            if not self._geometry_edit_allowed():return
+            self._record_undo()
+            self.selection=paste_atoms(source,Frame([symbol],[[0.,0.,0.]]),point,self.render_options.bond_cutoff)
+            doc.volume=None;doc.modified=True;self._refresh_after_geometry_edit()
+        self._adding_element=(symbol,self.doc,self.frame)
+        self.vtk.setCursor(Qt.CursorShape.CrossCursor)
+        self.statusBar().showMessage(f'Added {symbol}. Click to add another atom; Esc ends placement.')
+
+    def _placement_point(self,x,y):
+        from .interaction import vtk_display_from_qt
         import numpy as np
         width,height=self.vtk.GetRenderWindow().GetSize()
         dx,dy=vtk_display_from_qt(x,y,self.vtk.width(),self.vtk.height(),width,height)
@@ -139,8 +175,16 @@ class RestoredActions:
             self.scene.SetDisplayPoint(dx,dy,depth);self.scene.DisplayToWorld();p=np.array(self.scene.GetWorldPoint());points.append(p[:3]/p[3])
         camera=self.scene.GetActiveCamera();normal=np.asarray(camera.GetDirectionOfProjection());ray=points[1]-points[0]
         denominator=np.dot(normal,ray)
-        if abs(denominator)<1e-12:return True
+        if abs(denominator)<1e-12:return None
         point=points[0]+ray*np.dot(normal,np.asarray(camera.GetFocalPoint())-points[0])/denominator
+        return (point-self.renderer.display_translation) @ self.renderer.display_rotation.T
+
+    def _paste_at_click(self,x,y):
+        if self._pending_paste is None:return False
+        if not self._geometry_edit_allowed():return True
+        from .atom_clipboard import paste_atoms
+        point=self._placement_point(x,y)
+        if point is None:return True
         self._record_undo()
         had_volume = self.doc.volume is not None
         self.selection=paste_atoms(self.frame,self._pending_paste,point,self.render_options.bond_cutoff)
@@ -155,13 +199,21 @@ class RestoredActions:
 
     def _set_box_select(self,enabled):
         if enabled:
+            self._end_atom_placement()
             self._pending_paste=None
             if hasattr(self,'surface_hide_check'):self.surface_hide_check.setChecked(False)
         with QSignalBlocker(self.box_select_button):self.box_select_button.setChecked(enabled)
         hide = hasattr(self,'surface_hide_check') and self.surface_hide_check.isChecked()
         if self.vtk is not None and hasattr(self.vtk,'set_box_selection'):self.vtk.set_box_selection(enabled or hide)
 
+    def _end_atom_placement(self):
+        if getattr(self,'_adding_element',None):
+            self._adding_element=None
+            if self.vtk is not None:self.vtk.unsetCursor()
+            if self.doc is None:self.canvas_stack.setCurrentWidget(self.welcome_page)
+
     def cancel_pointer_action(self):
+        self._end_atom_placement()
         if hasattr(self, '_pending_annotation'):
             self._cancel_annotation_placement()
         self._pending_paste=None;self.box_select_action.setChecked(False)

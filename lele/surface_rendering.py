@@ -167,8 +167,8 @@ def draw_volume(draw, volume, specs, fields=()):
                 # Boundary parallelepiped in Cartesian coordinates.
                 offset=np.floor(fractional_origin+1e-8).astype(int)
                 extra=(fractional_origin-offset>1e-8).astype(int)
-                bounds=np.asarray(draw.options.boundary_bounds,dtype=int)
-                ranges=[range(int(lo-off-e),int(hi-off)) for (lo,hi),off,e in zip(bounds,offset,extra)]
+                bounds=np.asarray(draw.options.boundary_bounds,dtype=float)
+                ranges=[range(int(np.floor(lo-off-e)),int(np.ceil(hi-off))) for (lo,hi),off,e in zip(bounds,offset,extra)]
                 tiles=[np.asarray(t)@draw.frame.cell for t in product(*ranges)]
                 for axis,(lo,hi) in enumerate(bounds):
                     for edge,sign in ((lo,1.),(hi,-1.)):
@@ -179,6 +179,14 @@ def draw_volume(draw, volume, specs, fields=()):
                 # Repeat the existing finite box with the displayed cells.
                 # Values at opposite faces may differ.
                 tiles=[np.asarray(t)@draw.frame.cell for t in boundary.tiles]
+                bounds=np.asarray(draw.options.boundary_bounds,float)
+                if np.any(bounds!=np.rint(bounds)) and full_cell(draw.frame.cell):
+                    inverse=np.linalg.inv(draw.frame.cell)
+                    for axis,(lo,hi) in enumerate(bounds):
+                        for edge,sign in ((lo,1.),(hi,-1.)):
+                            plane=vtkPlane();plane.SetNormal(*(sign*inverse[:,axis]))
+                            plane.SetOrigin(*(draw.display_translation+box_origin+edge*draw.frame.cell[axis]))
+                            boundary_clips.append(plane)
         elif volume.periodic and same_box:
             draw.field_warnings.append('Periodic grid repetition requires a full cell.')
         elif volume.periodic:
@@ -311,7 +319,7 @@ def draw_volume(draw, volume, specs, fields=()):
                 continue
             source=fields[map_index]
             bar = field_legend(source, lut, legend_unit(source.unit),
-                               len(draw.field_scalar_bars), draw.options.background)
+                               len(draw.field_scalar_bars), draw.options.background, draw.options)
             bar._lele_layer_number=spec.get('_layer_number',1)
             draw.renderer.AddViewProp(bar);draw.dynamic.append(bar);draw.field_scalar_bars.append(bar)
             draw._keepalive.append((bar,lut))

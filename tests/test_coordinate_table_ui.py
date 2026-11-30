@@ -195,7 +195,10 @@ class CoordinateUIRegressionTests(unittest.TestCase):
         for name in ('move_selected_to_origin', 'align_selected_pair', '_coordinate_edited'):
             calls = [n for n in ast.walk(functions[name]) if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute)]
             self.assertIn('_refresh_after_geometry_edit', [n.func.attr for n in calls])
-        self.assertIn('self.change_frame(frame_idx, switch_doc=doc_idx)', ast.get_source_segment(APP_PATH.read_text(encoding='utf-8'), functions['undo_edit']))
+        for name in ('undo_edit', 'redo_edit'):
+            calls = [node.func.attr for node in ast.walk(functions[name])
+                     if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)]
+            self.assertIn('_step_edit_history', calls)
 
     def test_layout_has_one_sidebar_with_six_tabs_and_no_right_panel(self):
         tree = ast.parse(APP_PATH.read_text(encoding='utf-8'))

@@ -8,6 +8,7 @@ from PySide6.QtWidgets import (QComboBox, QDialogButtonBox, QFormLayout, QHBoxLa
                                QLineEdit, QPlainTextEdit, QPushButton, QVBoxLayout)
 from .dialog_policy import QDialog, QFileDialog, QMessageBox
 
+from .edit_history import history_document
 from .operations import run_data_task
 
 
@@ -164,7 +165,8 @@ class CoordinateUpdateActions:
             self._trajectory_alignments.pop(id(document), None)
             self._aligned_documents.discard(id(document))
             self._geometry_parameters.pop(id(document), None)
-            self.undo_stack = [item for item in self.undo_stack if not self._undo_for_document(item, index)]
+            self.undo_stack = [item for item in self.undo_stack if history_document(item) != index]
+            self.redo_stack = [item for item in self.redo_stack if history_document(item) != index]
             with QSignalBlocker(self.files_tree):
                 self.files_tree.takeTopLevelItem(index)
                 self._add_document_tree(index, document)
@@ -174,11 +176,3 @@ class CoordinateUpdateActions:
             self.change_frame(self.frame_index)
         self.statusBar().showMessage(f'Applied new coordinates to {Path(path).name}; original input backed up.', 8000)
         return True
-
-    @staticmethod
-    def _undo_for_document(item, index):
-        if isinstance(item[0], int):
-            return item[0] == index
-        if item[0] in ('selection', 'appearance'):
-            return item[1] == index
-        return False

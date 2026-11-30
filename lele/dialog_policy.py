@@ -234,7 +234,44 @@ def _wait(dialog, *, guard=True):
         _live_dialogs.pop(id(dialog),None)
 
 
+def fit_dialog_to_screen(dialog):
+    from PySide6.QtWidgets import QLayout, QScrollArea, QVBoxLayout
+    screen = QWidget.screen(dialog)
+    if screen is None or dialog.layout() is None:
+        return
+    area = screen.availableGeometry().adjusted(8, 8, -8, -38)
+    if area.width() <= 0 or area.height() <= 0:
+        return
+    size = dialog.size().expandedTo(dialog.minimumSizeHint()).expandedTo(dialog.minimumSize())
+    if size.width() <= area.width() and size.height() <= area.height():
+        return
+    minimum = dialog.minimumSizeHint().expandedTo(dialog.minimumSize())
+    if ((minimum.width() > area.width() or minimum.height() > area.height())
+            and not hasattr(dialog, '_lele_scroll_area')):
+        original = dialog.layout()
+        body = QWidget()
+        body.setLayout(original)
+        body.setMinimumSize(original.minimumSize().expandedTo(dialog.minimumSize()))
+        outer = QVBoxLayout(dialog)
+        outer.setContentsMargins(0,0,0,0)
+        outer.setSizeConstraint(QLayout.SizeConstraint.SetNoConstraint)
+        scroll = QScrollArea(dialog)
+        scroll.setWidgetResizable(True)
+        scroll.setWidget(body)
+        outer.addWidget(scroll)
+        dialog._lele_scroll_area = scroll
+        dialog.setMinimumSize(1,1)
+    dialog.resize(min(size.width(),area.width()),min(size.height(),area.height()))
+    dialog.move(max(area.left(),min(dialog.x(),area.right()-QWidget.width(dialog)+1)),
+                max(area.top(),min(dialog.y(),area.bottom()-QWidget.height(dialog)+1)))
+
+
 class QDialog(_QtDialog):
+    def setVisible(self, visible):
+        if visible:
+            fit_dialog_to_screen(self)
+        super().setVisible(visible)
+
     def __init__(self,*args,**kwargs):
         super().__init__(*args,**kwargs);configure_dialog(self)
     def accept(self):

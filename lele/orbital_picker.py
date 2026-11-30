@@ -73,6 +73,7 @@ class OrbitalTable(QAbstractTableModel):
 class OrbitalPicker(QDialog):
     def __init__(self, document, current, parent=None):
         super().__init__(parent)
+        self.document = document
         self.wave = document.wavecar
         self.molecular_rows = {}
         if self.wave is None:
@@ -101,12 +102,19 @@ class OrbitalPicker(QDialog):
         self.model = OrbitalTable(self.wave is not None, self)
         self.table = QTableView()
         self.table.setModel(self.model)
-        self.table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
+        self.table.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection if self.wave else QAbstractItemView.SelectionMode.SingleSelection)
         self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
         self.table.verticalHeader().hide()
         layout.addWidget(self.table, 1)
         self.buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
+        if self.wave is not None:
+            self.batch_button = self.buttons.addButton('Export selected bands as CUBE…', QDialogButtonBox.ButtonRole.ActionRole)
+            self.batch_button.setToolTip('Ctrl / Shift selects bands of the current spin and k-point. Each band is written separately using the Field component.')
+            self.batch_button.setEnabled(bool(document.frames and not document.modified and self.wave.reconstruction_supported and self.wave.path.is_file()))
+            if not self.batch_button.isEnabled():
+                self.batch_button.setToolTip('Requires a verified scalar WAVECAR and an unmodified matching structure (for example POSCAR in the same folder).')
+            self.batch_button.clicked.connect(self._export_bands)
         self.buttons.accepted.connect(self.accept)
         self.buttons.rejected.connect(self.reject)
         self.table.doubleClicked.connect(self.accept)
@@ -167,6 +175,28 @@ class OrbitalPicker(QDialog):
         if index.isValid():
             with QSignalBlocker(self.number):
                 self.number.setValue(self.model.columns[0][index.row()])
+
+    def _export_bands(self):
+        from .dialog_policy import QFileDialog, QMessageBox, ensure_source_current
+        from .operations import run_data_task
+        from .output_text import LoadCancelled
+        from .wavecar_export import export_bands
+        rows = sorted(i.row() for i in self.table.selectionModel().selectedRows())
+        if not rows:return
+        directory = QFileDialog.getExistingDirectory(self,'Folder for selected band CUBEs',str(self.document.path.parent))
+        if not directory or not ensure_source_current(self):return
+        owner = self.parentWidget()
+        field = getattr(owner,'wavecar_kind',None)
+        kind = field.currentData() if field is not None else 'density'
+        spin, k = self._spin(), self.kpoints.currentData()
+        frame = self.document.frames[0].clone()
+        try:
+            paths = run_data_task(self,'Exporting selected WAVECAR bands',lambda: export_bands(
+                self.wave, frame, directory, spin, k, rows, kind), cancellable=True)
+        except LoadCancelled:return
+        except (OSError,ValueError,IndexError) as exc:
+            QMessageBox.warning(self,'Could not export bands',str(exc));return
+        if hasattr(owner,'statusBar'):owner.statusBar().showMessage(f'Saved {len(paths)} CUBE files in {directory}',8000)
 
     def choice(self):
         row = self.table.currentIndex().row()

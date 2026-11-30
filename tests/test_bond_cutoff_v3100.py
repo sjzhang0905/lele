@@ -100,8 +100,7 @@ def test_document_switch_restores_each_explicit_cutoff(gui, tmp_path):
     other = tmp_path / 'other.xyz'
     other.write_text('2\nCC\nC 0 0 0\nC 1.85 0 0\n')
     w._open_path_now(other)
-    # Newly opened documents continue to inherit the current user setting.
-    assert w.render_options.bond_cutoff == 1.31
+    assert w.render_options.bond_cutoff == RenderOptions().bond_cutoff
     w.cutoff_spin.setValue(.97)
     w.change_frame(0, switch_doc=0)
     assert w.render_options.bond_cutoff == 1.31 and w.cutoff_slider.value() == 131

@@ -50,19 +50,17 @@ class ProjectActions:
         return self.save_project_to(path)
 
     def _project_state(self):
-        from .style_presets import CUSTOM_KEY, snapshot
         self._remember_document_view()
         entries = []
         for index, document in enumerate(self.documents):
             if document.project_original_path is None:document.project_original_path = str(document.path)
             view = self._document_views.get(id(document))
-            options = self.render_options if view is None else view.options
-            entries.append(dict(document=document, options=options,
+            if view is None:
+                view = self._new_document_view(document)
+            entries.append(dict(document=document, options=view.options,
                 display_name=self._document_labels.get(id(document), ''),
-                custom_style=snapshot(options) if view is None else view.custom_style,
-                preset=CUSTOM_KEY if view is None else view.preset,
-                camera=camera_data(None if view is None else view.camera),
-                frame_index=(self.frame_index if document is self.doc else getattr(view, 'frame_index', 0)),
+                custom_style=view.custom_style, preset=view.preset, camera=camera_data(view.camera),
+                frame_index=self.frame_index if document is self.doc else view.frame_index,
                 alignment=self._trajectory_alignments.get(id(document)),
                 alignment_enabled=id(document) in self._aligned_documents,
                 geometry_parameters=self._geometry_parameters.get(id(document), []),

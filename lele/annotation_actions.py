@@ -2,6 +2,7 @@
 from copy import deepcopy
 from PySide6.QtCore import QPoint
 from PySide6.QtWidgets import QMenu
+from .edit_history import record_edit
 from .dialog_policy import QDialog, QInputDialog
 
 
@@ -82,9 +83,8 @@ class AnnotationActions:
         return (point[:3] / point[3]).tolist()
 
     def _record_annotation_undo(self):
-        self.undo_stack.append(('annotation', self.current_doc, self.frame_index,
-                                deepcopy(self.doc.annotations), self._selected_annotation))
-        self.undo_stack = self.undo_stack[-50:]
+        record_edit(self, ('annotation', self.current_doc, self.frame_index,
+                           deepcopy(self.doc.annotations), self._selected_annotation))
 
     def _undo_annotation_item(self, item):
         if item[0] != 'annotation':

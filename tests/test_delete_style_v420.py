@@ -2,7 +2,7 @@ import json
 
 from lele.core import Document, Frame
 from lele.settings import read_style_presets, update_style_preset
-from lele.style_presets import BUILTIN_PRESETS, CUSTOM_KEY, snapshot
+from lele.style_presets import BUILTIN_PRESETS, CUSTOM_KEY, DEFAULT_PRESET, snapshot
 from test_periodic_fragment_ui_v171 import gui
 
 
@@ -18,6 +18,8 @@ def test_delete_preset_keeps_document_appearance_and_persists(gui, tmp_path, mon
     first = w.doc
     opts = snapshot(w.render_options)
     w._attach_loaded_document(Document(tmp_path/'b.xyz', 'XYZ', [Frame(['H'], [[0,0,0]])]))
+    assert w.preset_combo.currentData() == DEFAULT_PRESET
+    w.preset_combo.setCurrentIndex(w.preset_combo.findData(name))
     assert w.preset_combo.currentData() == name
     assert w.delete_style_button.isEnabled()
     # Another instance saved a different style after this window opened.

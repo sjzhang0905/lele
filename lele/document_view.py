@@ -16,6 +16,8 @@ class DocumentView:
     camera: object = None
     frame_index: int = 0
     field_orbital: tuple | None = None
+    selection: tuple = ()
+    selected_annotation: int | None = None
 
 
 class DocumentViewActions:
@@ -35,6 +37,8 @@ class DocumentViewActions:
         state.custom_style = deepcopy(self._custom_style_state)
         state.preset = self.preset_combo.currentData()
         state.frame_index = self.frame_index
+        state.selection = tuple(self.selection)
+        state.selected_annotation = self._selected_annotation
         # A results-only page may still have another file's canvas behind it.
         if self.scene is not None and self._scene_document is self._view_document:
             from vtkmodules.vtkRenderingCore import vtkCamera
@@ -46,23 +50,13 @@ class DocumentViewActions:
         return state is not None and state.camera is not None
 
     def _new_document_view(self, document, surface_layers=None):
-        # Appearance can carry over, but every new file starts with its
-        # own enabled one-cell Boundary rather than another file's range.
         from .render_options import RenderOptions
-        options = deepcopy(self.render_options)
-        defaults = RenderOptions()
-        options.boundary_enabled = defaults.boundary_enabled
-        options.boundary_bounds = defaults.boundary_bounds
-        options.boundary_preserve_origin = False if document.cell_reference else defaults.boundary_preserve_origin
-        options.volume_hidden_regions = []
-        # Dataset references belong to one document. Retain them when
-        # switching back, but never bind them to unrelated newly opened grids.
-        if any(layer.get('dataset', -1) >= 0 or layer.get('map_dataset', -1) >= 0
-               for layer in options.volume_surfaces):
-            options.volume_surfaces = []
-        if (document.format_name == 'XCrySDen XSF' and document.volume is not None
-                and options.volume_iso == defaults.volume_iso and options.volume_signs == 'Both'
-                and not options.volume_surfaces and not options.volume_independent_negative):
+        from .style_presets import DEFAULT_PRESET, snapshot
+        options = RenderOptions()
+        if document.cell_reference:
+            options.boundary_preserve_origin = False
+        if (document.format_name in ('XCrySDen XSF', 'VASP CHGCAR', 'VASP CHG')
+                and document.volume is not None):
             from .field_mapping import suggested_isovalue
             from .render_options import MIN_ISOVALUE
             data = document.volume.data
@@ -70,8 +64,7 @@ class DocumentViewActions:
             level = options.volume_iso
             if low < high and not (low < level < high or low < -level < high):
                 options.volume_iso = max(MIN_ISOVALUE, abs(suggested_isovalue([low, high], level)))
-        state = DocumentView(document, options,
-                             deepcopy(self._custom_style_state), self.preset_combo.currentData())
+        state = DocumentView(document, options, snapshot(options), DEFAULT_PRESET)
         self._initialize_document_pair_rules(document, state.options)
         if surface_layers is not None:
             options.show_volume = True
@@ -116,6 +109,7 @@ class DocumentViewActions:
         return True
 
     def _sync_document_view_widgets(self, preset):
+        self._ensure_field_panel()
         opts = self.render_options
         for index, action in enumerate(self.light_actions):
             with QSignalBlocker(action):
@@ -148,7 +142,8 @@ class DocumentViewActions:
             del blockers
         self.coordinate_axes.set_values(opts)
         self.boundary_panel.set_values(opts.boundary_bounds, opts.boundary_preserve_origin)
-        self.crystal_panel.set_values(opts)
+        if hasattr(self, '_crystal_panel'):
+            self.crystal_panel.set_values(opts)
         self.fitted_plane_controls.set_values(opts.fitted_plane_style)
 
     def _apply_document_camera(self, reset_camera):

@@ -83,6 +83,8 @@ class GifExportDialog(QDialog):
         self.white_background_check.setChecked(True)
         self.white_background_check.setToolTip('Clear this to export the current background color.')
         layout.addWidget(self.white_background_check)
+        self.crop_check = QCheckBox('Crop empty margins across all frames (hide axes)')
+        layout.addWidget(self.crop_check)
         self.details_label = QLabel()
         self.details_label.setWordWrap(True)
         layout.addWidget(self.details_label)
@@ -107,7 +109,7 @@ class GifExportDialog(QDialog):
                            ping_pong=self.ping_pong.isChecked(), cycle_seconds=self.period_spin.value(),
                            amplitude=self.amplitude_spin.value(), loop=self.loop_check.isChecked(),
                            supersample=2 if self.quality_check.isChecked() else 1,dither=self.dither_check.isChecked(),
-                           white_background=self.white_background_check.isChecked())
+                           white_background=self.white_background_check.isChecked(), cropped=self.crop_check.isChecked())
 
     def _update(self, *_):
         vibration = self.source_combo.currentData() == 'vibration'
