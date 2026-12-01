@@ -109,10 +109,11 @@ def make_supercell(frame: Frame, repeats, *, wrap=None, growth='forward', max_at
     # POSCAR groups describe consecutive blocks, including intentionally
     # repeated species headers. Tile-major ordering repeats those same blocks.
     if 'poscar_groups' in info:
-        info['poscar_groups'] = info['poscar_groups'] * factor
-        info.pop('poscar_block_ids',None)
         from .poscar_labels import block_ids
-        info['poscar_block_ids']=block_ids(info,frame.symbols*factor)
+        membership = block_ids(frame.info, frame.symbols)
+        stride = max(membership, default=-1) + 1
+        info['poscar_block_ids'] = [block + tile * stride for tile in range(factor) for block in membership]
+        info['poscar_groups'] = info['poscar_groups'] * factor
     from .chemical_analysis import known_net_charge
     charge = known_net_charge(frame)
     if charge is not None:

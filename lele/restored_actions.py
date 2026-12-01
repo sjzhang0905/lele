@@ -130,23 +130,41 @@ class RestoredActions:
 
     def choose_atom_to_add(self):
         from .element_picker import ElementPicker
-        from .dialog_policy import QDialog
-        if self.doc is not None and (self.frame is None or not self._geometry_edit_allowed()):return
-        dialog=ElementPicker(self)
-        if dialog.exec()==QDialog.DialogCode.Accepted:
-            self._start_element_placement(dialog.symbol)
+        from .dialog_policy import show_dialog
+        dialog = getattr(self, '_element_picker', None)
+        if dialog is None:
+            if self.doc is not None and (self.frame is None or not self._geometry_edit_allowed()):
+                return
+            dialog = self._element_picker = ElementPicker(self)
+            dialog.elementChosen.connect(self._start_element_placement)
+            dialog.finished.connect(self._close_element_picker)
+            dialog.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        show_dialog(dialog)
 
-    def _start_element_placement(self,symbol):
+    def _close_element_picker(self, _result):
+        self._element_picker = None
+        self._end_atom_placement()
+
+    def _start_element_placement(self, symbol):
         self.cancel_pointer_action()
+        picker = getattr(self, '_element_picker', None)
+        if self.doc is not None and (self.frame is None or not self._geometry_edit_allowed()):
+            if picker is not None:
+                picker.set_symbol(None)
+            return
         self._show_structure_canvas()
-        self._adding_element=(symbol,self.doc,self.frame)
+        self._adding_element = (symbol, self.doc, self.frame)
+        if picker is not None:
+            picker.set_symbol(symbol)
         self.vtk.setCursor(Qt.CursorShape.CrossCursor)
         self.statusBar().showMessage(f'Click to add {symbol} on the camera focal plane. Esc ends placement.')
 
     def _place_element(self,x,y):
         from .core import Frame,Document
         from .atom_clipboard import paste_atoms
-        symbol,doc,source=self._adding_element
+        placement = self._adding_element
+        symbol, doc, source = placement
+        picker = getattr(self, '_element_picker', None)
         if doc is not self.doc or source is not self.frame:
             self.cancel_pointer_action();return
         point=self._placement_point(x,y)
@@ -156,12 +174,19 @@ class RestoredActions:
             new=Document(Path('Untitled.xyz'),'Built structure',[frame])
             new.modified=True
             self._attach_loaded_document(new)
+            if (self.doc is not new or (picker is not None and picker is not self._element_picker)
+                    or (self._adding_element is not None and self._adding_element is not placement)):
+                return
+            self._adding_element = (symbol, new, frame)
+            if picker is not None:
+                picker.set_symbol(symbol)
         else:
             if not self._geometry_edit_allowed():return
             self._record_undo()
             self.selection=paste_atoms(source,Frame([symbol],[[0.,0.,0.]]),point,self.render_options.bond_cutoff)
             doc.volume=None;doc.modified=True;self._refresh_after_geometry_edit()
-        self._adding_element=(symbol,self.doc,self.frame)
+            if self._adding_element is not placement or self.doc is not doc or self.frame is not source:
+                return
         self.vtk.setCursor(Qt.CursorShape.CrossCursor)
         self.statusBar().showMessage(f'Added {symbol}. Click to add another atom; Esc ends placement.')
 
@@ -209,6 +234,9 @@ class RestoredActions:
     def _end_atom_placement(self):
         if getattr(self,'_adding_element',None):
             self._adding_element=None
+            picker = getattr(self, '_element_picker', None)
+            if picker is not None:
+                picker.set_symbol(None)
             if self.vtk is not None:self.vtk.unsetCursor()
             if self.doc is None:self.canvas_stack.setCurrentWidget(self.welcome_page)
 

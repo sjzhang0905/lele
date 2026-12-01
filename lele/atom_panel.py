@@ -8,7 +8,7 @@ from .dialog_policy import QColorDialog
 
 from .panel_controls import PanelComboBox
 from .color_controls import set_color_swatch
-from .atom_appearance import LABEL_MODES, LEGACY_ORCA_LABEL, ATOM_REPRESENTATIONS, appearance
+from .atom_appearance import LABEL_MODES, LEGACY_ORCA_LABEL, ATOM_REPRESENTATIONS, DEFAULT_APPEARANCE, appearance
 
 COMPONENT_ROLE = int(Qt.ItemDataRole.UserRole) + 1
 
@@ -326,23 +326,22 @@ class AtomPanel(QWidget):
         self.editor.setEnabled(bool(indices))
         if not indices or self._frame is None:
             self.target_label.setText('Select one or more atoms')
-            set_color_swatch(self.color_button, None, 'Selected atoms color')
-            return
-        component=self._current_component(indices)
-        symbol=component[1] if component is not None else self._frame.symbols[indices[0]]
-        self.target_label.setText(
-            f'Atom #{indices[0] + 1} · {symbol}' if len(indices) == 1
-            else f'{len(indices)} atoms selected')
-        if len(indices)==1:
-            from .site_occupancy import description,site_is_disordered
-            if site_is_disordered(self._frame,indices[0]):
-                self.target_label.setText(self.target_label.text()+'\nOccupancy: '+description(self._frame,indices[0]))
-        styles = [appearance(self._frame, i) for i in indices]
+            styles, colors = [DEFAULT_APPEARANCE], set()
+        else:
+            component = self._current_component(indices)
+            symbol = component[1] if component is not None else self._frame.symbols[indices[0]]
+            self.target_label.setText(f'Atom #{indices[0] + 1} · {symbol}' if len(indices) == 1
+                                     else f'{len(indices)} atoms selected')
+            if len(indices) == 1:
+                from .site_occupancy import description, site_is_disordered
+                if site_is_disordered(self._frame, indices[0]):
+                    self.target_label.setText(self.target_label.text() + '\n' + description(self._frame, indices[0]))
+            styles = [appearance(self._frame, i) for i in indices]
+            active_symbol = component[1] if component is not None else None
+            colors = {self._component_colors.get((i, active_symbol), self._colors[i]) for i in indices}
         modes = {style.label_mode for style in styles}
         texts = {style.label_text for style in styles}
         values = {round((1 - style.opacity) * 100) for style in styles}
-        active_symbol=component[1] if component is not None else None
-        colors = {self._component_colors.get((i,active_symbol),self._colors[i]) for i in indices}
         blockers = [QSignalBlocker(widget) for widget in
                     (self.label_combo, self.label_text, self.transparency_spin, self.transparency_slider,self.representation_combo,self.size_spin)]
         try:

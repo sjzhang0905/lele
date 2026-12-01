@@ -10,10 +10,15 @@ def choose_poscar_grouping(parent):
         'How should the original atoms be grouped?\n\n'
         'Merge all combines every occurrence of an element in order of first appearance.\n'
         'Merge adjacent combines only consecutive atoms of the same element.\n\n'
-        'Added atoms follow in both modes. Only consecutive added atoms of the same element share a block.',
+        'Match input groups preserves the species blocks declared by VASP, including repeated elements.\n\n'
+        'New atoms go into separate blocks at the end. Consecutive new atoms of one element share a block.',
         parent=parent)
     merge_all = message.addButton('Merge all', QMessageBox.ButtonRole.AcceptRole)
     adjacent = message.addButton('Merge adjacent', QMessageBox.ButtonRole.ActionRole)
+    match_input = message.addButton('Match input groups', QMessageBox.ButtonRole.ActionRole)
+    frame = getattr(parent, 'frame', None)
+    match_input.setEnabled(frame is not None and 'poscar_groups' in frame.info)
+    match_input.setToolTip('Available when the input declares VASP species blocks.')
     cancel = message.addButton(QMessageBox.StandardButton.Cancel)
     message.setDefaultButton(adjacent)
     message.setEscapeButton(cancel)
@@ -25,6 +30,8 @@ def choose_poscar_grouping(parent):
             return True
         if message.clickedButton() is adjacent:
             return False
+        if message.clickedButton() is match_input:
+            return 'input'
         return None
     finally:
         message.deleteLater()

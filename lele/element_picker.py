@@ -1,5 +1,6 @@
 """A compact periodic table for placing atoms on the canvas."""
-from PySide6.QtWidgets import QGridLayout, QToolButton
+from PySide6.QtCore import Signal
+from PySide6.QtWidgets import QButtonGroup, QDialogButtonBox, QGridLayout, QLabel, QToolButton
 from .dialog_policy import QDialog
 
 PERIODS = (
@@ -14,19 +15,46 @@ PERIODS = (
     '. . . Th Pa U Np Pu Am Cm Bk Cf Es Fm Md No Lr')
 
 class ElementPicker(QDialog):
-    def __init__(self,parent):
+    elementChosen = Signal(str)
+
+    def __init__(self, parent):
         super().__init__(parent)
         self.setWindowTitle('Add atom — choose an element')
         self.symbol = None
-        layout=QGridLayout(self);layout.setSpacing(2)
-        for row,period in enumerate(PERIODS):
-            for col,symbol in enumerate(period.split()):
-                if symbol=='.':continue
-                button=QToolButton();button.setText(symbol)
-                button.setMinimumWidth(max(26,button.fontMetrics().horizontalAdvance('Mg')+6))
-                button.clicked.connect(lambda checked=False,s=symbol:self.choose(s))
-                layout.addWidget(button,row,col)
+        self.buttons = {}
+        self.group = QButtonGroup(self)
+        layout = QGridLayout(self)
+        layout.setSpacing(2)
+        layout.addWidget(QLabel('Choose an element, then click the canvas to place atoms.'), 0, 0, 1, 18)
+        for row, period in enumerate(PERIODS, 1):
+            for col, symbol in enumerate(period.split()):
+                if symbol == '.':
+                    continue
+                button = QToolButton(self)
+                button.setText(symbol)
+                button.setCheckable(True)
+                button.setMinimumWidth(max(26, button.fontMetrics().horizontalAdvance('Mg') + 6))
+                self.group.addButton(button)
+                self.buttons[symbol] = button
+                layout.addWidget(button, row, col)
+        self.group.buttonClicked.connect(lambda button: self.choose(button.text()))
+        close = QDialogButtonBox(QDialogButtonBox.StandardButton.Close, self)
+        close.rejected.connect(self.close)
+        layout.addWidget(close, len(PERIODS) + 1, 0, 1, 18)
 
-    def choose(self,symbol):
-        self.symbol=symbol
-        self.accept()
+    def set_symbol(self, symbol):
+        if self.symbol == symbol:
+            return
+        self.symbol = symbol
+        if symbol is None:
+            self.group.setExclusive(False)
+            checked = self.group.checkedButton()
+            if checked is not None:
+                checked.setChecked(False)
+            self.group.setExclusive(True)
+        else:
+            self.buttons[symbol].setChecked(True)
+
+    def choose(self, symbol):
+        self.set_symbol(symbol)
+        self.elementChosen.emit(symbol)
