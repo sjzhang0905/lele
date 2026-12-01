@@ -5,13 +5,6 @@ from .dialog_policy import QMessageBox
 
 
 class ElementRuleActions:
-    def _initialize_document_pair_rules(self, document, options):
-        from .element_rules import install_rules
-        frames = list(document.frames)+[a.reference for a in document.vibrations]
-        for frame in frames:
-            frame.info.setdefault('bond_model', options.bond_model)
-            if 'element_pair_rules' not in frame.info:install_rules(frame, options.element_pair_rules, options.pair_rules_only)
-
     def _rule_targets(self, document, index):
         result = [(('frame', i), frame) for i, frame in enumerate(document.frames)]
         result += [(('vibration', i), a.reference) for i, a in enumerate(document.vibrations)]

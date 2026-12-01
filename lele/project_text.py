@@ -68,10 +68,13 @@ def write_project_text(stream, header, nodes, arrays):
     stream.write('\n]\n')
 
 
-def _records(stream):
+def _records(stream, byte_limit):
     """Read a standard JSON array incrementally, including after reformatting."""
     decoder = json.JSONDecoder()
     buffer, pos = '', 0
+    chunk = min(65536, byte_limit)
+    if chunk < 1:
+        raise ValueError('Insufficient memory for project JSON records.')
 
     def peek():
         nonlocal buffer, pos
@@ -79,7 +82,7 @@ def _records(stream):
             pos = WHITESPACE.match(buffer, pos).end()
             if pos < len(buffer):
                 return buffer[pos]
-            buffer, pos = stream.read(65536), 0
+            buffer, pos = stream.read(chunk), 0
             if not buffer:
                 return ''
 
@@ -91,15 +94,26 @@ def _records(stream):
             raise ValueError('Expected a LELE project record.')
         while True:
             try:
+                start = pos
                 record, pos = decoder.raw_decode(buffer, pos)
                 break
             except json.JSONDecodeError:
                 buffer = buffer[pos:]
                 pos = 0
-                more = stream.read(max(65536, len(buffer)))
+                room = byte_limit - len(buffer)
+                if room <= 0:
+                    raise ValueError('Project JSON record exceeds the size limit.') from None
+                check_load_cancelled()
+                more = stream.read(min(room, max(chunk, len(buffer))))
                 if not more:
                     raise
                 buffer += more
+        # Even multi-byte UTF-8 records must fit the byte limit. Typical
+        # coordinate blocks are ASCII and need no extra encoding or copy.
+        size = pos - start
+        if size > byte_limit or (size > byte_limit // 4 and not buffer.isascii()
+                                and len(buffer[start:pos].encode('utf-8')) > byte_limit):
+            raise ValueError('Project JSON record exceeds the size limit.')
         yield record
         delimiter = peek()
         pos += 1
@@ -114,10 +128,11 @@ def _records(stream):
 def _fill_values(target, rows):
     if not isinstance(rows, list) or not all(isinstance(row, list) for row in rows):
         raise ValueError('Expected rows of project array values.')
-    values = [value for row in rows for value in row]
-    if not 0 < len(values) <= target.size:
+    count = sum(map(len, rows))
+    if not 0 < count <= target.size:
         raise ValueError('Incorrect number of project array values.')
-    part = target[:len(values)]
+    values = [value for row in rows for value in row]
+    part = target[:count]
     if part.dtype.kind == 'c':
         pairs = np.asarray(values, dtype=part.real.dtype)
         if pairs.shape != (len(values), 2):
@@ -146,11 +161,15 @@ def _field_descriptor(descriptor):
     return fields
 
 
-def read_project_text(stream, file_size, expected_format, schema):
-    records = _records(stream)
+def read_project_text(stream, file_size, expected_format, schema, budget=None):
+    if budget is None:
+        from .project_limits import ProjectLoadBudget
+        budget = ProjectLoadBudget()
+    records = _records(stream, budget.record_limit)
     header = next(records)
     if header.get('format') != expected_format or header.get('schema') != schema:
         raise ValueError('Unsupported LELE project format/version.')
+    budget.retain_json(header)
     nodes, arrays = [], {}
     target, offset = None, 0
     progress = None
@@ -168,13 +187,13 @@ def read_project_text(stream, file_size, expected_format, schema):
         index = len(nodes)
         if record.get('id') != index or 'kind' not in record:
             raise ValueError('Invalid project node identifier.')
+        budget.retain_json(record)
         nodes.append(record)
         target, offset, progress = None, 0, None
         if record['kind'] == 'array':
             dtype = np.lib.format.descr_to_dtype(_field_descriptor(record['dtype']))
             shape = record['shape']
-            if dtype.hasobject or not isinstance(shape, list) or any(type(n) is not int or n < 0 for n in shape):
-                raise ValueError('Invalid project array dtype or shape.')
+            budget.array(shape, dtype)
             if math.prod(shape) > file_size:
                 raise ValueError('Project array shape exceeds the available data.')
             array = np.empty(tuple(shape), dtype=dtype)

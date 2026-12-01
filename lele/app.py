@@ -357,6 +357,7 @@ class LELEWindow(LoadedDocumentActions, BatchExportActions, AnnotationActions, S
         self._action(self.edit_menu, 'Undo edit', self.undo_edit, 'Ctrl+Z')
         self._action(self.edit_menu, 'Redo edit', self.redo_edit, 'Ctrl+Shift+Z')
         self.edit_menu.addSeparator()
+        self.add_atom_action = self._action(self.edit_menu, 'Add atom…', self.choose_atom_to_add)
         self.fragment_action = self._action(self.edit_menu, 'Select connected fragment(s)', self.select_connected_fragment, 'Ctrl+G')
         self.select_all_action = self._action(self.edit_menu, 'Select all atoms', self.select_all_atoms, 'Ctrl+A')
         self.invert_action = self._action(
@@ -932,9 +933,6 @@ class LELEWindow(LoadedDocumentActions, BatchExportActions, AnnotationActions, S
         self.origin_btn = QPushButton('Move selected atom to (0, 0, 0)')
         self.origin_btn.clicked.connect(self.move_selected_to_origin)
         m_layout.addWidget(self.origin_btn)
-        self.add_atom_btn=QPushButton('Add atom…')
-        self.add_atom_btn.clicked.connect(self.choose_atom_to_add)
-        m_layout.addWidget(self.add_atom_btn)
         alignment_row = QHBoxLayout()
         self.align_combo = PanelComboBox()
         for axis in ('X', 'Y', 'Z', 'a', 'b', 'c'):
@@ -1195,6 +1193,8 @@ class LELEWindow(LoadedDocumentActions, BatchExportActions, AnnotationActions, S
     def _attach_loaded_document(self, new_doc):
         self._ensure_field_panel()
         index = len(self.documents)
+        if id(new_doc) not in self._document_views:
+            self._document_views[id(new_doc)] = self._new_document_view(new_doc)
         self.documents.append(new_doc)
         self._add_document_tree(index, new_doc)
         self.change_frame(max(0, len(new_doc.frames) - 1), switch_doc=index, reset_camera=True)
@@ -1909,7 +1909,7 @@ class LELEWindow(LoadedDocumentActions, BatchExportActions, AnnotationActions, S
         from .periodic_geometry import periodic_basis
         self.supercell_action.setEnabled(bool(self.frame.symbols) and periodic_basis(self.frame) is not None
             and self._active_vibration is None)
-        self.render_options.show_volume = bool(self.volume_check.isChecked())
+        self.renderer.options = self.render_options
         self._refresh_properties()
         self.renderer.selected = list(self.selection)
         from .boundary_selection import selected_images
@@ -2213,7 +2213,9 @@ class LELEWindow(LoadedDocumentActions, BatchExportActions, AnnotationActions, S
         self.statusBar().showMessage(f'Deleted display preset: {name}', 3500)
 
     def _set_option(self, option, value):
-        previous=getattr(self.render_options,option)
+        if option in ('bond_cutoff', 'bond_model'):
+            self._change_bond_search(option, value)
+            return
         setattr(self.render_options, option, value)
         if option == 'style':
             self._sync_style_widgets()
@@ -2228,30 +2230,29 @@ class LELEWindow(LoadedDocumentActions, BatchExportActions, AnnotationActions, S
                 self.renderer.refresh_surface_finish()
                 self.vtk.GetRenderWindow().Render()
             return
-        if option in ('bond_cutoff', 'bond_model'):
-            if option == 'bond_model':
-                value = RenderOptions().bond_cutoff if value == 'Chemcraft pair ranges' else 1.18
-                self.render_options.bond_cutoff = value
-            with QSignalBlocker(self.cutoff_slider):
-                self.cutoff_slider.setCenter(118 if self.render_options.bond_model == 'Covalent radii' else 88)
-                self.cutoff_slider.setValue(round(value * 100))
-            with QSignalBlocker(self.cutoff_spin):self.cutoff_spin.setValue(value)
-            if (value!=previous or option == 'bond_model') and self.doc is not None:
-                # An explicit cutoff change is an explicit graph rebuild.
-                # Ordinary geometry edits continue to preserve frozen bonds.
-                frames = [*self.doc.frames,*[a.reference for a in self.doc.vibrations],
-                          *[f for (di,_),f in self._vibration_references.items() if di==self.current_doc]]
-                with ui_operation(self, 'Rebuilding automatic bonds'):
-                    for index, frame in enumerate(frames):
-                        frame.info['bond_model'] = self.render_options.bond_model
-                        frame.bond_snapshot=frame.periodic_bond_snapshot=None
-                        if index % 256 == 0:ui_checkpoint('Rebuilding automatic bonds', value=index, total=len(frames))
-                note='Automatic bonds rebuilt for the new cutoff; manual bonds retained.'
-                if self.render_options.element_pair_rules:
-                    note+=' Explicit element-pair rules keep their own distance ranges.'
-                self.statusBar().showMessage(note,6500)
-            if self.renderer is not None:
-                self.renderer.periodic_preview = None;self.renderer.fixed_bonds=None
+        if self.frame is not None:
+            self.refresh_scene()
+
+    def _change_bond_search(self, option, value):
+        from .document_display import change_bond_search
+        frames = [frame for _, frame in self._rule_targets(self.doc, self.current_doc)] if self.doc else []
+        def report(index, total):
+            ui_checkpoint('Rebuilding automatic bonds', value=index, total=total)
+        with ui_operation(self, 'Rebuilding automatic bonds'):
+            changed = change_bond_search(self.render_options, option, value, frames, report)
+        cutoff = self.render_options.bond_cutoff
+        with QSignalBlocker(self.cutoff_slider):
+            self.cutoff_slider.setCenter(118 if self.render_options.bond_model == 'Covalent radii' else 88)
+            self.cutoff_slider.setValue(round(cutoff * 100))
+        with QSignalBlocker(self.cutoff_spin):
+            self.cutoff_spin.setValue(cutoff)
+        if changed and self.doc is not None:
+            note = 'Automatic bonds rebuilt for the new cutoff; manual bonds retained.'
+            if self.render_options.element_pair_rules:
+                note += ' Explicit element-pair rules keep their own distance ranges.'
+            self.statusBar().showMessage(note, 6500)
+        if self.renderer is not None:
+            self.renderer.periodic_preview = self.renderer.fixed_bonds = None
         if self.frame is not None:
             self.refresh_scene()
 
@@ -3399,7 +3400,10 @@ class LELEWindow(LoadedDocumentActions, BatchExportActions, AnnotationActions, S
             merge = choose_poscar_grouping(self)
             if merge is None:
                 return
-            export_options['merge_same_elements'] = merge
+            if merge == 'input':
+                export_options['grouping'] = merge
+            else:
+                export_options['merge_same_elements'] = merge
         try:
             from .formats import export_frame
             frame=self.frame

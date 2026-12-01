@@ -14,6 +14,7 @@ import zipfile
 import numpy as np
 from . import __version__
 from .output_text import load_progress,check_load_cancelled
+from .project_limits import ProjectLoadBudget, open_member, read_archive_array
 from .project_text import read_project_text, write_project_text
 
 FORMAT = 'LELE_PROJECT'
@@ -141,9 +142,22 @@ class Decoder:
         self.memo[index] = result;self.pending.remove(index)
         return result
 
-    def validate_objects(self):
+    def validate_objects(self, budget):
         priority = {'AtomAppearance':0, 'Frame':1, 'Volume':1, 'NormalMode':2, 'VibrationalAnalysis':3, 'Document':4}
         for obj in sorted(self.objects, key=lambda o:priority.get(type(o).__name__, 2)):
+            kind = type(obj).__name__
+            if kind == 'Frame':
+                budget.conversion(obj.positions, np.dtype(float))
+                budget.conversion(obj.cell, np.dtype(float))
+            elif kind == 'Volume':
+                budget.conversion(obj.data, np.dtype(np.float32))
+                for name in ('origin', 'voxel_vectors', 'reference_origin', 'reference_voxel_vectors'):
+                    budget.conversion(getattr(obj, name), np.dtype(float))
+            elif kind in ('NormalMode', 'PhononMode'):
+                budget.conversion(obj.displacements, np.dtype(float), copy=True)
+                budget.conversion(getattr(obj, 'imaginary_displacements', None), np.dtype(float), copy=True)
+            elif kind == 'NMRNucleus':
+                budget.conversion(obj.tensor, np.dtype(float))
             post = getattr(type(obj), '__post_init__', None)
             if post is not None:post(obj)
 
@@ -161,9 +175,13 @@ def save_project(path, state):
     return path
 
 
-def _load_archive(path):
-    with zipfile.ZipFile(path) as archive:
-        manifest = json.loads(archive.read('manifest.json'))
+def _load_archive(source, budget):
+    budget.archive_directory(source)
+    with zipfile.ZipFile(source) as archive:
+        member = budget.archive_members(archive)
+        with open_member(archive, member) as stream:
+            manifest = json.loads(stream.read(member.file_size + 1))
+        budget.retain_json(manifest)
         if manifest.get('format') != FORMAT or manifest.get('schema') != 1:
             raise ValueError('Unsupported LELE project format/version.')
         nodes = manifest['nodes']
@@ -172,29 +190,28 @@ def _load_archive(path):
             name = nodes[index]['path']
             if not name.startswith('arrays/') or not name.endswith('.npy'):
                 raise ValueError('Invalid project array path.')
-            with archive.open(name) as stream:
-                result = np.load(stream, allow_pickle=False)
-            if not isinstance(result, np.ndarray) or result.dtype.hasobject:
-                raise ValueError('Invalid project array.')
-            return result
+            member = archive.getinfo(name)
+            with open_member(archive, member) as stream:
+                return read_archive_array(stream, member.file_size, budget)
 
         decoder = Decoder(nodes, read_array)
         return decoder.decode(manifest['root']), decoder
 
 
-def load_project(path):
+def load_project(path, *, memory_budget=None):
     path = Path(path)
+    budget = ProjectLoadBudget(memory_budget)
     try:
         with path.open('rb') as source:
             legacy = source.read(2) == b'PK'
-        if legacy:
-            state, decoder = _load_archive(path)
-        else:
+            if legacy:
+                state, decoder = _load_archive(source, budget)
+        if not legacy:
             with path.open(encoding='utf-8-sig') as stream:
-                root, nodes, arrays = read_project_text(stream, path.stat().st_size, FORMAT, SCHEMA)
+                root, nodes, arrays = read_project_text(stream, path.stat().st_size, FORMAT, SCHEMA, budget)
             decoder = Decoder(nodes, arrays.__getitem__)
             state = decoder.decode(root)
-        decoder.validate_objects()
+        decoder.validate_objects(budget)
         from .vasp_results import normalize_document_e0
         from .orca_scan import refresh_scan_display_labels
         for entry in state.get('documents', []):
@@ -206,7 +223,10 @@ def load_project(path):
             for frame in frames:frame.info.setdefault('bond_model', entry['options'].bond_model)
         validate_state(state)
         return state
-    except (KeyError, TypeError, IndexError, AttributeError, OverflowError, zipfile.BadZipFile, json.JSONDecodeError) as exc:
+    except MemoryError as exc:
+        raise ValueError('Insufficient memory to open this project.') from exc
+    except (KeyError, TypeError, IndexError, AttributeError, OverflowError, RecursionError, SyntaxError,
+            EOFError, zipfile.BadZipFile, json.JSONDecodeError) as exc:
         raise ValueError('Invalid or incomplete LELE project: '+str(exc)) from exc
 
 
@@ -271,10 +291,18 @@ def validate_state(state):
         if not 0 <= di < len(state['documents']):raise ValueError('Invalid results document.')
         results = state['documents'][di]['document'].calculation_results
         if results is None or not 0 <= si < len(results.steps):raise ValueError('Invalid results step.')
-    controls = state.get('vibration_controls', {})
-    for key, lo, hi in (('amplitude', .01, 2.), ('speed', .1, 5.), ('arrow_length', .05, 5.)):
-        if key in controls and (not np.isfinite(controls[key]) or not lo <= controls[key] <= hi):
-            raise ValueError('Invalid vibration display control.')
+    controls = [state.get('vibration_controls', {})] + [entry.get('view_controls', {}) for entry in state['documents']]
+    for settings in controls:
+        if not isinstance(settings, dict):
+            raise ValueError('Invalid project display controls.')
+        for key, lo, hi in (('amplitude', .01, 2.), ('speed', .1, 5.), ('arrow_length', .05, 5.), ('fps', 1, 30)):
+            if key in settings and (type(settings[key]) not in (float, int) or not lo <= settings[key] <= hi):
+                raise ValueError('Invalid project display control: ' + key)
+        if 'fps' in settings and type(settings['fps']) is not int:
+            raise ValueError('Invalid project playback FPS.')
+        for key in ('arrows', 'selected_arrows', 'show_plane', 'nearest_images'):
+            if key in settings and type(settings[key]) is not bool:
+                raise ValueError('Invalid project display control: ' + key)
     sequence = state.get('result_sequence')
     if sequence is not None:
         document, indices, label = sequence

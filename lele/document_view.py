@@ -3,21 +3,9 @@
 This module stays Qt-only until a camera is actually available after preload.
 """
 from copy import deepcopy
-from dataclasses import dataclass
+from .document_display import DocumentView, new_document_view
 from PySide6.QtCore import QSignalBlocker
-
-
-@dataclass
-class DocumentView:
-    document: object
-    options: object
-    custom_style: dict
-    preset: str
-    camera: object = None
-    frame_index: int = 0
-    field_orbital: tuple | None = None
-    selection: tuple = ()
-    selected_annotation: int | None = None
+from PySide6.QtWidgets import QAbstractButton
 
 
 class DocumentViewActions:
@@ -29,6 +17,18 @@ class DocumentViewActions:
         self._pending_view_camera = None
         self._view_fit_pending = False
 
+        vibration = self.vibration_controls
+        self._view_controls = {
+            'amplitude': vibration.amplitude, 'speed': vibration.speed, 'arrow_length': vibration.arrow_length,
+            'arrows': vibration.arrows_check, 'selected_arrows': vibration.selected_arrows_check,
+            'fps': self.fps_spin, 'show_plane': self.show_plane_check, 'nearest_images': self.plane_images_check,
+        }
+        self._default_view_controls = self._capture_view_controls()
+
+    def _capture_view_controls(self):
+        return {name: widget.isChecked() if isinstance(widget, QAbstractButton) else widget.value()
+                for name, widget in self._view_controls.items()}
+
     def _remember_document_view(self):
         if self._view_document is None:
             return
@@ -37,6 +37,7 @@ class DocumentViewActions:
         state.custom_style = deepcopy(self._custom_style_state)
         state.preset = self.preset_combo.currentData()
         state.frame_index = self.frame_index
+        state.controls = self._capture_view_controls()
         state.selection = tuple(self.selection)
         state.selected_annotation = self._selected_annotation
         # A results-only page may still have another file's canvas behind it.
@@ -49,29 +50,7 @@ class DocumentViewActions:
         state = self._document_views.get(id(document))
         return state is not None and state.camera is not None
 
-    def _new_document_view(self, document, surface_layers=None):
-        from .render_options import RenderOptions
-        from .style_presets import DEFAULT_PRESET, snapshot
-        options = RenderOptions()
-        if document.cell_reference:
-            options.boundary_preserve_origin = False
-        if (document.format_name in ('XCrySDen XSF', 'VASP CHGCAR', 'VASP CHG')
-                and document.volume is not None):
-            from .field_mapping import suggested_isovalue
-            from .render_options import MIN_ISOVALUE
-            data = document.volume.data
-            low, high = float(data.min()), float(data.max())
-            level = options.volume_iso
-            if low < high and not (low < level < high or low < -level < high):
-                options.volume_iso = max(MIN_ISOVALUE, abs(suggested_isovalue([low, high], level)))
-        state = DocumentView(document, options, snapshot(options), DEFAULT_PRESET)
-        self._initialize_document_pair_rules(document, state.options)
-        if surface_layers is not None:
-            options.show_volume = True
-            options.volume_signs = "Both"
-            options.volume_surfaces = surface_layers
-            options.lattice_planes = []
-        return state
+    _new_document_view = staticmethod(new_document_view)
 
     def _activate_document(self, index):
         document = self.documents[index]
@@ -98,22 +77,24 @@ class DocumentViewActions:
         self._pending_view_camera = state.camera
         self._view_fit_pending = state.camera is None
         if self.renderer is not None:
-            self.renderer.options = self.render_options
+            self.renderer.begin_document(self.render_options)
         self.selection.clear()
+        self._selected_atom_images = None
         self._fragment_gesture = None
         self._pending_paste = None
         self.cancel_pointer_action()
         self.playback.stop()
         self.play_btn.setText('Play')
-        self._sync_document_view_widgets(state.preset)
+        self._sync_document_view_widgets(state)
         return True
 
-    def _sync_document_view_widgets(self, preset):
+    def _sync_document_view_widgets(self, state):
         self._ensure_field_panel()
         opts = self.render_options
         for index, action in enumerate(self.light_actions):
             with QSignalBlocker(action):
                 action.setChecked(opts.light_enabled[index])
+        preset = state.preset
         if preset == 'Space filling (CPK)':preset = 'Space filling (VESTA)'
         self._sync_style_widgets()
         controls = [
@@ -133,6 +114,9 @@ class DocumentViewActions:
             (self.dipole_panel.mode, 'setCurrentText', opts.dipole_mode),
             (self.dipole_panel.scale, 'setValue', opts.dipole_scale),
         ]
+        for name, widget in self._view_controls.items():
+            method = 'setChecked' if isinstance(widget, QAbstractButton) else 'setValue'
+            controls.append((widget, method, state.controls.get(name, self._default_view_controls[name])))
         blockers = [QSignalBlocker(widget) for widget, _, _ in controls]
         try:
             self.cutoff_slider.setCenter(118 if opts.bond_model == 'Covalent radii' else 88)
@@ -158,7 +142,15 @@ class DocumentViewActions:
             # its render caches explicitly while keeping the camera identity.
             camera.Modified()
             self._pending_view_camera = None
-        elif reset_camera or self._view_fit_pending:
+        elif self._view_fit_pending:
+            # Reset properties that fitting bounds alone leaves behind, including
+            # a previous project's off-centre projection or custom view angle.
+            from vtkmodules.vtkRenderingCore import vtkCamera
+            camera = self.scene.GetActiveCamera()
+            camera.DeepCopy(vtkCamera())
+            camera.Modified()
+            self._set_projection_mode('Isometry')
+        elif reset_camera:
             self._set_projection_mode('Isometry')
         elif (self._active_vibration is not None or self.render_options.dipole_mode != 'Off'
               or (self.doc.volume is not None and self.render_options.show_volume)

@@ -1,5 +1,15 @@
 # 更新记录 / Changelog
 
+## 4.9.0 · 2026-11-30
+
+- 导出 Direct 或 Cartesian POSCAR 时可选 **Match input groups**。POSCAR、CONTCAR、OUTCAR、XDATCAR、CHGCAR 等结构均保留输入物种块，包括相邻的同名元素块。vasprun.xml 使用文件中的原子类型。编辑原子顺序后仍可按原分组导出，新增原子另列在末尾。
+- 新打开的结构使用默认 Ball and stick；Atoms 页的局部表示、尺寸和标签也随文件切换。振动箭头、播放速度、拟合平面控件和相机设置也按文件保存。
+- 文本及旧 ZIP 项目加载共用内存预算，默认为打开时可用内存的一半，无法估算时采用 512 MiB。读取前检查数组尺寸和累计字节数。单条 UTF-8 JSON 记录上限为 16 MiB，ZIP 清单上限为 128 MiB，两者也受预算的 1/32 限制。旧版 LELE 写出的 Store / Deflate ZIP 同时检查解压总量。
+- **Edit → Add atom…** 打开可常驻的元素周期表。选元素后连续点击画布即可放置，再点另一元素即可切换。关闭周期表结束放置。
+- 文档默认显示和成键搜索更新已独立于主窗口，可在不启动 Qt 或 VTK 的情况下调用和测试。
+
+Direct and Cartesian POSCAR export can match the original VASP species blocks. New structures start with independent display settings. Both project formats check memory requirements during loading. The Edit menu's element palette stays open for repeated placements.
+
 ## 4.8.0 · 2026-11-30
 
 - 新载入的结构从默认显示样式开始。切回已打开的文件会恢复该文件的标签、外观和视角。Atoms 面板支持对标签设置不同的原子统一选择显示方式或输入自定义文字。

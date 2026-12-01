@@ -147,6 +147,13 @@ class MoleculeRenderer(CrystalRendering):
         # screen space, but in front of the ball surface so they stay visible.
         self.renderer.AddObserver('StartEvent', self._place_labels)
 
+    def begin_document(self, options):
+        """Bind a view and discard display geometry derived from the preceding file."""
+        self.options = options
+        self._boundary_cache = None
+        self.periodic_preview = self.fixed_bonds = None
+        self.alignment = None
+
     def apply_lighting(self):
         """Apply current document lighting without rebuilding any geometry."""
         from .lighting import update_lights

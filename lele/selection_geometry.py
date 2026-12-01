@@ -108,17 +108,12 @@ def delete_selected_atoms(frame: Frame, selection) -> int:
     if frame.periodic_bond_snapshot is not None:
         frame.periodic_bond_snapshot = tuple((new_index[i], new_index[j], shift)
             for i, j, shift in frame.periodic_bond_snapshot if i in new_index and j in new_index)
-    groups = frame.info.get('poscar_groups')
-    if groups is not None:
-        updated = []
-        offset = 0
-        for symbol, count in groups:
-            count = int(count)
-            remaining = sum(i not in removed for i in range(offset, offset + count))
-            if remaining:
-                updated.append((symbol, remaining))
-            offset += count
-        frame.info['poscar_groups'] = updated
+    if 'poscar_groups' in frame.info:
+        from .poscar_labels import block_ids, groups_from_ids
+        membership = block_ids(frame.info, frame.symbols)
+        frame.info['poscar_block_ids'] = membership
+        frame.info['poscar_groups'] = groups_from_ids(
+            (frame.symbols[i] for i in kept), (membership[i] for i in kept))
     frame.symbols = [frame.symbols[i] for i in kept]
     frame.positions = frame.positions[kept].copy()
     from .site_occupancy import subset_info

@@ -320,6 +320,15 @@ def _load_document(filename: str | Path, max_frames: int | None = MAX_FRAMES) ->
             frames = [_frame_from_ase(final_atoms)]
             note = f'Only last geometry loaded (multi-frame reader: {str(ex)[:150]})'
         if frames:
+            if ase_format == 'vasp-xml':
+                from .poscar_labels import vasprun_groups
+                groups = vasprun_groups(path)
+                expected = [symbol for symbol, count in groups for _ in range(count)] if (
+                    groups and all(count >= 0 for _, count in groups) and
+                    sum(count for _, count in groups) == len(frames[0].symbols)) else []
+                for frame in frames:
+                    if expected and frame.symbols == expected:
+                        frame.info['poscar_groups'] = list(groups)
             return _with_output_vibrations(Document(path, detection.label, frames, volume, note), kind)
 
     if kind=='cif':
@@ -397,7 +406,7 @@ def _load_complete_document(filename, max_frames):
     return document
 
 
-def export_frame(frame: Frame, filename: str | Path, target: str, box_size: float = 30.0, *, occupancy_policy='error', merge_same_elements=False):
+def export_frame(frame: Frame, filename: str | Path, target: str, box_size: float = 30.0, *, occupancy_policy='error', merge_same_elements=False, grouping=None):
     """Write one structure; optional POSCAR grouping never changes the source.
 
     For POSCAR, merge all original atoms of each element or only adjacent
@@ -419,7 +428,7 @@ def export_frame(frame: Frame, filename: str | Path, target: str, box_size: floa
                                  f'{original_count-len(frame.symbols)} completely vacant site(s) omitted. Source occupancies unchanged.')
     if target in ('poscar-direct','poscar-cartesian'):
         from .poscar_export import grouped_poscar_frame
-        frame = grouped_poscar_frame(frame, merge_same_elements=merge_same_elements)
+        frame = grouped_poscar_frame(frame, merge_same_elements=merge_same_elements, grouping=grouping)
     atoms = Atoms(symbols=frame.symbols, positions=frame.positions.copy(),
                   cell=frame.cell.copy(), pbc=frame.pbc)
     if 'site_occupancies' in frame.info:

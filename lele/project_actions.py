@@ -1,7 +1,6 @@
 """Project save/open actions with complete in-memory scientific snapshots."""
 from copy import deepcopy
 from pathlib import Path
-from PySide6.QtCore import QSignalBlocker
 from .dialog_policy import QFileDialog, QMessageBox
 from .operations import run_data_task,gui_operation
 from .output_text import LoadCancelled
@@ -60,6 +59,7 @@ class ProjectActions:
             entries.append(dict(document=document, options=view.options,
                 display_name=self._document_labels.get(id(document), ''),
                 custom_style=view.custom_style, preset=view.preset, camera=camera_data(view.camera),
+                view_controls=view.controls,
                 frame_index=self.frame_index if document is self.doc else view.frame_index,
                 alignment=self._trajectory_alignments.get(id(document)),
                 alignment_enabled=id(document) in self._aligned_documents,
@@ -115,7 +115,8 @@ class ProjectActions:
                 from .style_presets import snapshot
                 preset, custom = CUSTOM_KEY, snapshot(entry['options'])
             view = DocumentView(document, entry['options'], custom, preset,
-                camera_from_data(entry.get('camera')), entry.get('frame_index', 0))
+                camera_from_data(entry.get('camera')), entry.get('frame_index', 0),
+                controls=entry.get('view_controls', state.get('vibration_controls', {})))
             self._document_views[id(document)] = view
             display_name = entry.get('display_name', '')
             if isinstance(display_name, str) and display_name.strip():
@@ -128,14 +129,6 @@ class ProjectActions:
             for ai, frame in entry.get('vibration_references', {}).items():self._vibration_references[offset+i, ai] = frame
         active = offset+state.get('current_document', 0)
         self._result_sequence = state.get('result_sequence')
-        controls = self.vibration_controls
-        for key, widget, method in (
-                ('amplitude', controls.amplitude, 'setValue'), ('speed', controls.speed, 'setValue'),
-                ('arrow_length', controls.arrow_length, 'setValue'),
-                ('arrows', controls.arrows_check, 'setChecked'),
-                ('selected_arrows', controls.selected_arrows_check, 'setChecked')):
-            if key in state.get('vibration_controls', {}):
-                with QSignalBlocker(widget):getattr(widget, method)(state['vibration_controls'][key])
         self.change_frame(state['documents'][active-offset].get('frame_index', 0), switch_doc=active)
         vibration = state.get('active_vibration')
         if vibration is not None:self.select_vibration(offset+vibration[0], vibration[1], vibration[2], autoplay=False)
