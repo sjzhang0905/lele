@@ -89,7 +89,8 @@ def write_gif(path, images, delays, *, loop=True, progress=None, cancelled=None,
     """
     from PIL import GifImagePlugin, Image
 
-    path = Path(path)
+    from .export_paths import image_export_path
+    path = image_export_path(path, 'GIF (*.gif)')
     if not delays:
         raise ValueError('No GIF frames to save')
     temporary = None

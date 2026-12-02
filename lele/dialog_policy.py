@@ -355,6 +355,9 @@ class QFileDialog(_QtFileDialog):
         try:
             if dialog.exec()==_QtDialog.DialogCode.Accepted:
                 paths=dialog.selectedFiles();chosen=dialog.selectedNameFilter()
+                if save and paths:
+                    from .export_paths import image_export_path
+                    paths[0] = str(image_export_path(paths[0], chosen, offered_filters=filter))
                 if save and paths and Path(paths[0]).exists():
                     answer=QMessageBox.question(parent,'Replace file?',f'{Path(paths[0]).name} already exists. Replace it?',
                         QMessageBox.StandardButton.Yes|QMessageBox.StandardButton.No,QMessageBox.StandardButton.No)

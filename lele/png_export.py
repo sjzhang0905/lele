@@ -54,17 +54,26 @@ def content_box(image, background, *, padding=None, tolerance=3):
     """
     import numpy as np
 
-    values = np.asarray(image.convert('RGB'), dtype=np.int16)
     color = np.asarray(background, dtype=np.int16)
     if color.shape != (3,):
         raise ValueError('The image background needs three RGB components.')
+    if 'A' in image.getbands() or 'transparency' in image.info:
+        from PIL import Image
+        with image.convert('RGBA') as rgba:
+            composed = Image.new('RGB', image.size, tuple(map(int, color)))
+            composed.paste(rgba, mask=rgba.getchannel('A'))
+            values = np.asarray(composed, dtype=np.int16)
+            composed.close()
+    else:
+        values = np.asarray(image.convert('RGB'), dtype=np.int16)
     mask = np.any(np.abs(values - color) > tolerance, axis=2)
     rows = np.flatnonzero(mask.any(axis=1))
     columns = np.flatnonzero(mask.any(axis=0))
     if not len(rows) or not len(columns):
         return None
     if padding is None:
-        padding = max(2, round(min(image.size) * .015))
+        extent = min(columns[-1] - columns[0] + 1, rows[-1] - rows[0] + 1)
+        padding = max(2, round(extent * .015))
     width, height = image.size
     box = (max(0, int(columns[0]) - padding), max(0, int(rows[0]) - padding),
            min(width, int(columns[-1]) + 1 + padding),
@@ -180,7 +189,8 @@ def frozen_overlays(window):
             for field in ('Visibility', 'Pickable', 'UseBounds'):
                 getattr(duplicate, 'Set' + field)(getattr(prop, 'Get' + field)())
             for part in prop.GetParts():
-                duplicate.AddPart(copy_prop(part))
+                if part.GetVisibility():
+                    duplicate.AddPart(copy_prop(part))
         else:
             duplicate.ShallowCopy(prop)
         if hasattr(prop, 'GetTextProperty'):
@@ -209,7 +219,8 @@ def frozen_overlays(window):
             for prop in original.GetViewProps():
                 # Billboard actors retain renderer-specific text geometry.
                 # Use independent actors so capture cannot poison live caches.
-                clone.AddViewProp(copy_prop(prop))
+                if prop.GetVisibility():
+                    clone.AddViewProp(copy_prop(prop))
             for light in original.GetLights():
                 clone.AddLight(light)
             changed.append((original, clone, original.GetViewport()))
@@ -309,7 +320,8 @@ def export_png(path, window, settings, *, mesh_items=(), progress=None):
     from vtkmodules.util.numpy_support import vtk_to_numpy
 
     scale = settings.capture_scale(window.GetSize())
-    path = Path(path)
+    from .export_paths import image_export_path
+    path = image_export_path(path, 'PNG (*.png)')
     tile_scale = window.GetTileScale()
     tile_viewport = window.GetTileViewport()
     cameras = []
@@ -336,9 +348,12 @@ def export_png(path, window, settings, *, mesh_items=(), progress=None):
             report('Rendering high-resolution PNG')
             capture = vtkWindowToImageFilter()
             capture.SetInput(window)
+            capture.ShouldRerenderOn()
             capture.SetInputBufferTypeToRGB()
             capture.SetScale(scale)
-            capture.FixBoundaryOn()
+            # Overlapping VTK tiles can introduce dark scanlines on a blank
+            # background. Capture contiguous tiles and downsample the result.
+            capture.FixBoundaryOff()
             capture.ReadFrontBufferOff()
             capture.AddObserver('ProgressEvent', lambda obj, _: report('Rendering PNG', obj.GetProgress()))
             capture.Update()

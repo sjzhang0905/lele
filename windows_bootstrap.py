@@ -25,11 +25,11 @@ CHECK_CMD = (
     "import sys,struct; "
     "print(f'{sys.version_info.major}.{sys.version_info.minor}|{struct.calcsize(\"P\")*8}')"
 )
-IMPORT_CMD = ("import ase, numpy, scipy, PySide6, vtkmodules, matplotlib, PIL; "
+IMPORT_CMD = ("import ase, numpy, scipy, PySide6, vtkmodules, matplotlib, PIL, packaging, spglib; "
               "from PIL import Image, GifImagePlugin; "
               "assert 10 <= int(PIL.__version__.split('.')[0]) < 13")
 VERIFICATION_CACHE = VENV / '.lele_dependencies_verified.json'
-REQUIRED_PACKAGES = ('ase', 'numpy', 'scipy', 'PySide6', 'vtkmodules', 'matplotlib', 'PIL')
+REQUIRED_PACKAGES = ('ase', 'numpy', 'scipy', 'PySide6', 'vtkmodules', 'matplotlib', 'PIL', 'packaging', 'spglib')
 
 
 def dependency_fingerprint():

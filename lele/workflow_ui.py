@@ -2,6 +2,7 @@
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor
 from .files_tree import FileItem
+from .frame_navigation import TrajectoryNavigation
 
 
 def populate_energy_steps(window, index, doc, head):
@@ -42,6 +43,7 @@ def populate_energy_steps(window, index, doc, head):
         title = f'{label} · other force evaluations ({len(indices)})' if trial else label+' · energies without coordinates'
         parent=FileItem([title])
         parent.setData(0,Qt.ItemDataRole.UserRole,(index,0));head.addChild(parent);parent.setExpanded(not trial)
+        parent.energy_indices = indices
         if len(indices) > EAGER_ROWS:
             parent.add_virtual_rows(len(indices), lambda k, role, ids=indices: record_data(ids[k], role))
         else:
@@ -52,73 +54,42 @@ def populate_energy_steps(window, index, doc, head):
                 parent.addChild(child)
 
 
-class FrameSequence:
-    """One shared sequence with constant-time membership and frame lookup."""
-    def __init__(self, values):
-        self.values=values if isinstance(values,range) else tuple(values)
-        self.positions=None if isinstance(self.values,range) else {v:i for i,v in enumerate(self.values)}
-        self.key=id(self)
-
-    def __len__(self):return len(self.values)
-    def __iter__(self):return iter(self.values)
-    def __getitem__(self, key):return self.values[key]
-    def __contains__(self, value):return value in (self.values if self.positions is None else self.positions)
-    def __eq__(self, other):return list(self.values)==list(other)
-    def index(self, value):
-        if self.positions is None:return self.values.index(value)
-        try:return self.positions[value]
-        except KeyError:raise ValueError(value) from None
+def energy_tree_item(head, step):
+    from bisect import bisect_left
+    for group in head.branches():
+        indices = getattr(group, 'energy_indices', ())
+        row = bisect_left(indices, step)
+        if row < len(indices) and indices[row] == step:
+            return group.child(row)
+    return None
 
 
-def _sequence_state(window,doc):
-    if not hasattr(window,'_sequence_cache'):window._sequence_cache={}
-    key=id(doc);state=window._sequence_cache.get(key)
-    if state is not None and state['frames'] is doc.frames and state['count']==len(doc.frames):return state
-    all_frames=FrameSequence(range(len(doc.frames)))
-    stages={};series={};other=[]
-    for i,f in enumerate(doc.frames):
-        if 'stage_index' in f.info:stages.setdefault(f.info['stage_index'],[]).append(i)
-        if 'series_key' in f.info:series.setdefault(f.info['series_key'],[]).append(i)
-        if 'stage_index' not in f.info and 'series_key' not in f.info:other.append(i)
-    make=lambda ids:all_frames if len(ids)==len(doc.frames) else FrameSequence(ids)
-    state=dict(frames=doc.frames,count=len(doc.frames),all=all_frames,
-        stages={k:make(v) for k,v in stages.items()},series={k:make(v) for k,v in series.items()},
-        other=make(other),custom={},context=None)
-    window._sequence_cache[key]=state
-    return state
+def navigation_for(window, doc):
+    if not hasattr(window, '_sequence_cache'):
+        window._sequence_cache = {}
+    navigation = window._sequence_cache.get(id(doc))
+    if (navigation is None or navigation.frames is not doc.frames
+            or len(navigation.all_frames) != len(doc.frames)):
+        navigation = TrajectoryNavigation(doc.frames)
+        window._sequence_cache[id(doc)] = navigation
+    return navigation
 
 
-def shared_sequence(window,doc,values):
-    if isinstance(values,FrameSequence):return values
-    state=_sequence_state(window,doc)
-    if isinstance(values, range) and values == state['all'].values:
-        return state['all']
-    values=tuple(values)
-    if not values:return FrameSequence(())
-    info=doc.frames[values[0]].info
-    candidates=[state['all'],state['stages'].get(info.get('stage_index')),state['series'].get(info.get('series_key')),state['other']]
-    for candidate in candidates:
-        if candidate is not None and len(candidate)==len(values) and all(a==b for a,b in zip(candidate,values)):
-            return candidate
-    if values not in state['custom']:state['custom'][values]=FrameSequence(values)
-    return state['custom'][values]
+def shared_sequence(window, doc, values):
+    return navigation_for(window, doc).shared_sequence(values)
 
 
 def sequence_for(window, index=None):
-    doc=window.doc
-    if doc is None or not doc.frames or window.frame is None:return []
-    index=window.frame_index if index is None else index
-    state=_sequence_state(window,doc)
-    context=getattr(window,'_result_sequence',None)
-    if context is not None and context[0] is doc:
-        if state['context'] is not context:
-            state['context']=context;state['context_sequence']=shared_sequence(window,doc,context[1])
-        sequence=state['context_sequence']
-        if index in sequence:return sequence
-    info=doc.frames[index].info
-    if 'series_key' in info:return state['series'][info['series_key']]
-    if 'stage_index' in info:return state['stages'][info['stage_index']]
-    return state['other'] if doc.neb_runs or doc.conformer_ensembles else state['all']
+    doc = window.doc
+    if doc is None or not doc.frames or window.frame is None:
+        return []
+    navigation = navigation_for(window, doc)
+    context = getattr(window, '_result_sequence', None)
+    selected = (navigation.shared_sequence(context[1])
+                if context is not None and context[0] is doc else None)
+    return navigation.sequence_for(window.frame_index if index is None else index,
+                                   selected=selected,
+                                   grouped_results=bool(doc.neb_runs or doc.conformer_ensembles))
 
 
 EAGER_ROWS=256
@@ -224,7 +195,7 @@ def populate_tree(window,index,doc,head):
         covered.update(indices)
         return group
 
-    state=_sequence_state(window,doc)
+    navigation = navigation_for(window, doc)
     scan_parents = {}
     for run in scans:
         completed = sum(p.converged for p in run.points)
@@ -246,7 +217,7 @@ def populate_tree(window,index,doc,head):
         for point in run.points:scan_parents[point.stage_index] = history
         root.setExpanded(True)
     for s in stages:
-        ids=state['stages'].get(s.index,())
+        ids = navigation.stages.get(s.index, ())
         if s.kind=='neb':continue
         stage_parent=scan_parents.get(s.index,head)
         # Selecting a scan-step heading displays its completed optimization,

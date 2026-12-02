@@ -266,6 +266,9 @@ def validate_state(state):
         if not math.isfinite(options.bond_cutoff) or not .1 <= options.bond_cutoff <= 5.:
             raise ValueError('Invalid bond distance multiplier.')
         if not 0 <= entry.get('frame_index', 0) < max(1, len(document.frames)):raise ValueError('Invalid project frame index.')
+        if entry.get('view_location') is not None:
+            from .view_location import ViewLocation
+            ViewLocation.from_record(entry['view_location'], document)
         camera = entry.get('camera')
         if camera is not None:
             for key in ('position', 'focal_point', 'view_up'):
