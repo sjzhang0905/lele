@@ -17,6 +17,24 @@ class CrystalActions:
         self.polyhedra_action.triggered.connect(lambda:self._show_crystal_tools(1))
         self.lattice_planes_action.setEnabled(False);self.polyhedra_action.setEnabled(False)
 
+    def convert_crystal_cell(self):
+        if self.frame is None:
+            return
+        from .cell_conversion_dialog import CellConversionDialog
+        from .dialog_policy import QDialog
+        from .core import Document
+        source = self.doc
+        frame = self.frame
+        dialog = CellConversionDialog(frame, self)
+        if dialog.exec() != QDialog.DialogCode.Accepted or dialog.conversion is None:
+            return
+        result = dialog.conversion
+        suffix = result.mode.lower().replace(' ', '_')
+        path = source.path.with_name(source.path.stem + '_' + suffix + '.cif')
+        derived = Document(path, result.mode, [result.frame], modified=True)
+        self._attach_loaded_document(derived)
+        return derived
+
     @property
     def crystal_panel(self):
         self._ensure_crystal_panel()

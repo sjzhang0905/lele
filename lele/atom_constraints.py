@@ -137,7 +137,7 @@ def _indices(text, count, *, zero=False, symbols=None):
     result = set()
     for value in re.split(r'[\s,]+', text.strip()):
         if not value:continue
-        if value in ('*', 'all'):result.update(range(count));continue
+        if value.lower() in ('*', 'all'):result.update(range(count));continue
         if symbols is not None and value.capitalize() in symbols:
             result.update(i for i, symbol in enumerate(symbols) if symbol == value.capitalize());continue
         match = re.fullmatch(r'(\d+)(?:[:-](\d+))?', value)
@@ -336,7 +336,7 @@ def _gaussian(lines, frame):
 def _siesta(lines, frame):
     blocks=[];active=False
     for raw in lines:
-        line=raw.split('#',1)[0].strip()
+        line=re.split(r'[#!;]',raw,maxsplit=1)[0].strip()
         normalized=re.sub(r'[._-]','',line.lower())
         if re.match(r'%block\s+geometryconstraints\b',normalized):active=True;continue
         if active and normalized.startswith('%endblock'):active=False;continue
@@ -347,9 +347,13 @@ def _siesta(lines, frame):
     n=len(frame.symbols);counts=np.zeros((n,3),np.int64);seen=False;notes=[];contributions=[]
     for line in blocks:
         words=line.split();kind=words.pop(0).lower();direction=None
-        if len(words)>=3 and all(re.fullmatch(r'[-+]?(?:\d*\.\d*|\d+[EeDd][-+]?\d+)',w) for w in words[-3:]):
-            direction=np.array([float(w.replace('D','E').replace('d','e')) for w in words[-3:]])
-            words=words[:-3]
+        # SIESTA requires decimal points for direction components. Bare
+        # integers after "atom" are additional atom indices.
+        real = r'[-+]?(?:\d+\.\d*|\.\d+)(?:[eEdD][-+]?\d+)?'
+        if (kind in ('atom', 'position', 'z', 'species-i') and len(words) >= 4
+                and all(re.fullmatch(real, word) for word in words[-3:])):
+            direction = np.array([float(v.lower().replace('d', 'e')) for v in words[-3:]])
+            words = words[:-3]
         if kind not in ('atom','position','z','species-i','clear','clear-prev'):
             notes.append('SIESTA non-atom constraint: '+line);continue
         if direction is not None and np.count_nonzero(direction)!=1:
@@ -360,7 +364,7 @@ def _siesta(lines, frame):
         elif kind=='species-i':
             source=[];in_coordinates=False
             for raw in lines:
-                clean=raw.split('#',1)[0].strip();normalized=re.sub(r'[._-]','',clean.lower())
+                clean=re.split(r'[#!;]',raw,maxsplit=1)[0].strip();normalized=re.sub(r'[._-]','',clean.lower())
                 if re.match(r'%block\s+atomiccoordinatesandatomicspecies\b',normalized):in_coordinates=True;continue
                 if in_coordinates and normalized.startswith('%endblock'):break
                 if in_coordinates and clean:source.append(int(clean.split()[3]))

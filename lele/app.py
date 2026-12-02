@@ -381,6 +381,8 @@ class LELEWindow(LoadedDocumentActions, BatchExportActions, AnnotationActions, S
         self.edit_menu.addSeparator()
         self.supercell_action = self._action(self.edit_menu, 'Build supercell…', self.build_supercell)
         self.supercell_action.setEnabled(False)
+        self.cell_conversion_action = self._action(self.edit_menu, 'Convert crystal cell…', self.convert_crystal_cell)
+        self.cell_conversion_action.setEnabled(False)
 
         self.view_menu = self.menuBar().addMenu('&View')
         lighting_menu = self.view_menu.addMenu('Lighting')
@@ -447,6 +449,7 @@ class LELEWindow(LoadedDocumentActions, BatchExportActions, AnnotationActions, S
         self.help_menu = self.menuBar().addMenu('&Help')
         self._action(self.help_menu, 'Help and shortcuts…', self.help_dialog)
         self._action(self.help_menu, 'Atom selection syntax…', self.show_selection_expression_help)
+        self._action(self.help_menu, 'Licenses and acknowledgements…', self.show_licenses)
 
         root = QSplitter(Qt.Orientation.Horizontal)
         self.setCentralWidget(root)
@@ -497,6 +500,11 @@ class LELEWindow(LoadedDocumentActions, BatchExportActions, AnnotationActions, S
         self.play_btn.clicked.connect(self.toggle_play)
         control.addWidget(self.play_btn)
         left.addLayout(control)
+        from .frame_slider import FrameSlider
+        self.frame_slider = FrameSlider()
+        self.frame_slider.scrubStarted.connect(self._pause_frame_playback)
+        self.frame_slider.frameRequested.connect(self._frame_number_changed)
+        left.addWidget(self.frame_slider)
         fps_line = QHBoxLayout()
         fps_line.addWidget(QLabel('FPS'))
         self.fps_spin = QSpinBox()
@@ -1127,6 +1135,8 @@ class LELEWindow(LoadedDocumentActions, BatchExportActions, AnnotationActions, S
         return doc.frames[self.frame_index] if doc is not None and doc.frames else None
 
     def _set_frame_controls_enabled(self, value):
+        if not value:
+            self.frame_slider.sync()
         for widget in (self.prev_btn, self.next_btn, self.play_btn, self.frame_spin):
             widget.setEnabled(value)
 
@@ -1272,11 +1282,7 @@ class LELEWindow(LoadedDocumentActions, BatchExportActions, AnnotationActions, S
         if data:
             if len(data) > 1 and data[1] == 'energy':
                 doc_index, _, step_index = data
-                self._activate_document(doc_index)
-                self._leave_vibration()
-                self._energy_only_context = (doc_index, step_index)
-                self._show_results_only()
-                with QSignalBlocker(self.files_tree): self.files_tree.setCurrentItem(item)
+                self._show_energy_step(doc_index, step_index, item)
                 return
             if len(data)>1 and data[1]=='series':
                 doc_index,_,indices,position,label=data
@@ -1294,25 +1300,30 @@ class LELEWindow(LoadedDocumentActions, BatchExportActions, AnnotationActions, S
                 return
             doc_index, frame_index = data
             if item.parent() is None:
-                # The file heading returns to its last viewed frame. A child
-                # geometry node still requests that explicit frame.
-                state = self._document_views.get(id(self.documents[doc_index]))
-                if doc_index == self.current_doc:
-                    frame_index = self.frame_index
-                elif state is not None:
-                    frame_index = state.frame_index
+                self._return_to_document(doc_index)
+                return
             self.change_frame(frame_index, switch_doc=doc_index)
 
-    def _show_results_only(self):
+    def _show_energy_step(self, index, step, item=None):
+        from .workflow_ui import energy_tree_item
+        self._activate_document(index)
+        self._leave_vibration()
+        self._energy_only_context = (index, step)
+        if item is None:
+            item = energy_tree_item(self.files_tree.topLevelItem(index), step)
+        self._show_results_only(item)
+
+    def _show_results_only(self, item=None):
         self.frame_index=0;self.selection.clear();self.playback.stop();self.play_btn.setText('Play')
         self._set_frame_controls_enabled(False);self.fps_spin.setEnabled(False)
         with QSignalBlocker(self.frame_spin):self.frame_spin.setRange(0,0)
         self.frame_count_label.setText('No structure')
         self.charge_spin.setEnabled(False)
         self.canvas_stack.setCurrentWidget(self.results_only_page)
-        head=self.files_tree.topLevelItem(self.current_doc)
-        if head is not None:
-            with QSignalBlocker(self.files_tree):self.files_tree.setCurrentItem(head)
+        if item is None:
+            item = self.files_tree.topLevelItem(self.current_doc)
+        if item is not None:
+            with QSignalBlocker(self.files_tree):self.files_tree.setCurrentItem(item)
         self._refresh_coordinates();self._refresh_element_choices();self._refresh_measurement()
         self.refresh_scene();self._refresh_info();self._update_gif_action()
 
@@ -1327,10 +1338,10 @@ class LELEWindow(LoadedDocumentActions, BatchExportActions, AnnotationActions, S
     def change_frame(self, index, *, switch_doc=None, reset_camera=False):
         if switch_doc not in (None,self.current_doc) or index != self.frame_index:self._end_atom_placement()
         self._pending_paste=None
-        self._energy_only_context = None
         target = self.current_doc if switch_doc is None else switch_doc
         if target >= 0:
             self._activate_document(target)
+        self._energy_only_context = None
         self._leave_vibration()
         doc = self.doc
         if doc is None:
@@ -1343,9 +1354,9 @@ class LELEWindow(LoadedDocumentActions, BatchExportActions, AnnotationActions, S
         self.frame_index = max(0, min(int(index), len(doc.frames) - 1))
         self.renderer.periodic_preview = None
         # Keep keyboard navigation, playback, spinbox and mouse clicks in sync.
+        sequence = self._navigation_indices()
         head = self.files_tree.topLevelItem(self.current_doc)
         if head is not None:
-            sequence=self._navigation_indices()
             from .workflow_ui import frame_tree_item
             target=frame_tree_item(self,self.current_doc,sequence,self.frame_index,head)
             if target is not None and self.files_tree.currentItem() is not target:
@@ -1359,12 +1370,12 @@ class LELEWindow(LoadedDocumentActions, BatchExportActions, AnnotationActions, S
             self.charge_spin.setValue(known_net_charge(frame) or 0)
         self.charge_spin.setEnabled(True)
         self.selection = [i for i in self.selection if i < len(frame.symbols)]
-        self.frame_spin.blockSignals(True)
-        sequence=self._navigation_indices()
-        self.frame_spin.setRange(1, len(sequence))
-        self.frame_spin.setValue(sequence.index(self.frame_index)+1)
-        self.frame_spin.blockSignals(False)
-        self.frame_count_label.setText(f'{sequence.index(self.frame_index)+1} / {len(sequence)}')
+        number = sequence.index(self.frame_index) + 1
+        with QSignalBlocker(self.frame_spin):
+            self.frame_spin.setRange(1, len(sequence))
+            self.frame_spin.setValue(number)
+        self.frame_slider.sync(sequence, number)
+        self.frame_count_label.setText(f'{number} / {len(sequence)}')
         self.frame_count_label.setToolTip(self.frame.info.get('series_label','Current stage / trajectory'))
         self._refresh_element_choices()
         from .core import valid_lattice
@@ -1402,7 +1413,7 @@ class LELEWindow(LoadedDocumentActions, BatchExportActions, AnnotationActions, S
         reference = self._vibration_references.get((doc_index, analysis_index))
         entering_reference = previous is None or previous[:2] != (doc_index, analysis_index)
         switching_doc = doc_index != self.current_doc
-        restoring_view = switching_doc and self._has_document_camera(self.documents[doc_index])
+        restoring_view = (switching_doc or self._pending_view_camera is not None) and self._has_document_camera(source_doc)
         self.playback.stop()
         self.play_btn.setText('Play')
         reference_index=len(source_doc.frames)-1
@@ -1902,11 +1913,15 @@ class LELEWindow(LoadedDocumentActions, BatchExportActions, AnnotationActions, S
             action.setEnabled(bool(available))
         if self.frame is None:
             self.supercell_action.setEnabled(False)
+            self.cell_conversion_action.setEnabled(False)
             self._refresh_atom_panel()
             self._refresh_crystal_controls()
             self._sync_annotations()
             return
         from .periodic_geometry import periodic_basis
+        from .periodic_geometry import full_cell
+        self.cell_conversion_action.setEnabled(bool(self.frame.symbols) and any(self.frame.pbc)
+                                              and full_cell(self.frame.cell) and self._active_vibration is None)
         self.supercell_action.setEnabled(bool(self.frame.symbols) and periodic_basis(self.frame) is not None
             and self._active_vibration is None)
         self.renderer.options = self.render_options
@@ -2990,14 +3005,14 @@ class LELEWindow(LoadedDocumentActions, BatchExportActions, AnnotationActions, S
 
     def _step_previous(self):
         sequence=self._navigation_indices()
-        if sequence:self.change_frame(sequence[max(0,sequence.index(self.frame_index)-1)])
+        if sequence:self.change_frame(sequence.step(self.frame_index, -1))
 
     def _step_next(self):
         if ui_busy():return
         doc = self.doc
         if doc is not None:
             sequence=self._navigation_indices()
-            if sequence:self.change_frame(sequence[(sequence.index(self.frame_index)+1)%len(sequence)])
+            if sequence:self.change_frame(sequence.step(self.frame_index, 1, wrap=True))
 
     def _navigation_indices(self):
         from .workflow_ui import sequence_for
@@ -3005,11 +3020,14 @@ class LELEWindow(LoadedDocumentActions, BatchExportActions, AnnotationActions, S
 
     def _frame_number_changed(self,n):
         sequence=self._navigation_indices()
-        if sequence:self.change_frame(sequence[max(0,min(n-1,len(sequence)-1))])
+        if sequence:self.change_frame(sequence.frame_at(n - 1))
 
     def _jump_to_result_sequence(self,document,index,sequence=(),label=''):
         if index is None or not any(doc is document for doc in self.documents):return
-        self._result_sequence=(document,tuple(sequence),label) if sequence else None
+        if self.doc is not document:
+            self._activate_document(next(i for i, doc in enumerate(self.documents) if doc is document))
+        from .workflow_ui import shared_sequence
+        self._result_sequence = (document, shared_sequence(self, document, sequence), label) if sequence else None
         self._jump_to_result_frame(document,index)
 
     def _orca_dialog(self,kind):
@@ -3056,13 +3074,16 @@ class LELEWindow(LoadedDocumentActions, BatchExportActions, AnnotationActions, S
         if self.playback.isActive():
             self.playback.start(1000 // self.fps_spin.value())
 
+    def _pause_frame_playback(self):
+        self.playback.stop()
+        self.play_btn.setText('Play')
+
     def toggle_play(self):
         if self.frame is None:return
         if self._active_vibration is not None:
             return
         if self.playback.isActive():
-            self.playback.stop()
-            self.play_btn.setText('Play')
+            self._pause_frame_playback()
         else:
             self.playback.start(1000 // self.fps_spin.value())
             self.play_btn.setText('Pause')
@@ -3232,7 +3253,7 @@ class LELEWindow(LoadedDocumentActions, BatchExportActions, AnnotationActions, S
                 return
             settings = dialog.settings()
             with ui_operation(self, 'Saving high-resolution PNG'):
-                export_png(path, window, settings, mesh_items=self.renderer._keepalive, progress=ui_checkpoint)
+                path = export_png(path, window, settings, mesh_items=self.renderer._keepalive, progress=ui_checkpoint)
             self.statusBar().showMessage(f'Saved image: {path} · {settings.width} × {settings.height} px', 5000)
         except Exception as ex:
             QMessageBox.warning(self, 'Export failed', str(ex))
@@ -3436,6 +3457,15 @@ class LELEWindow(LoadedDocumentActions, BatchExportActions, AnnotationActions, S
         dialog = XrdDialog(self.frame.clone(), source_path=self.doc.path, parent=self)
         return self._show_analysis_window(dialog)
 
+    def show_licenses(self):
+        from .licenses_dialog import LicensesDialog
+        dialog = getattr(self, '_licenses_window', None)
+        if dialog is None:
+            dialog = self._licenses_window = LicensesDialog(self)
+            dialog.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+            dialog.finished.connect(lambda _: setattr(self, '_licenses_window', None))
+        return show_dialog(dialog)
+
     def help_dialog(self):
         existing = getattr(self, '_help_window', None)
         if existing is not None:
@@ -3453,7 +3483,7 @@ class LELEWindow(LoadedDocumentActions, BatchExportActions, AnnotationActions, S
             'Switching files restores each file\'s camera, colors and display settings for this session.\n'
             'Ctrl+Shift+B toggles box selection; drag its unfilled dashed outline; Esc exits.\n'
             'One atom -> Move to origin; two ordered atoms -> Align to XYZ or lattice abc.\n'
-            'Use Up/Down in frame tree to change frames.\n'
+            'Use Up/Down in the frame tree or drag the Frame slider to browse a trajectory.\n'
             'Expand Frequencies in Files and select a mode to animate it; negative frequencies are imaginary.\n'
             'Pause or reset vibration, and adjust its visual amplitude and speed below the file tree.\n'
             'Select 2/3/4 atoms to measure distance/angle/dihedral.\n'

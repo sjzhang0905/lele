@@ -20,12 +20,8 @@ FILTERS = 'SVG vector (*.svg);;PDF vector (*.pdf);;PNG image (*.png);;JPEG image
 
 def figure_output_path(filename, selected_filter='SVG vector (*.svg)'):
     """Honor an explicit supported suffix; otherwise append the selected one."""
-    path = Path(filename)
-    if path.suffix.lower() in VECTOR_FORMATS | RASTER_FORMATS:
-        return path
-    suffix = next((ext for label, ext in (('PDF', '.pdf'), ('PNG', '.png'),
-        ('JPEG', '.jpg'), ('TIFF', '.tif')) if selected_filter.startswith(label)), '.svg')
-    return path.with_name(path.name + suffix)
+    from .export_paths import image_export_path
+    return image_export_path(filename, selected_filter, offered_filters=FILTERS, default='.svg')
 
 
 def default_figure_path(parent, default_stem=None):
@@ -93,6 +89,8 @@ def export_figure(path, figure, settings=None):
     from matplotlib import rc_context
     from PIL import Image
     path = Path(path)
+    if not path.suffix:
+        path = figure_output_path(path)
     suffix = path.suffix.lower()
     if suffix not in VECTOR_FORMATS | RASTER_FORMATS:
         raise ValueError('Choose SVG, PDF, PNG, JPEG or TIFF.')

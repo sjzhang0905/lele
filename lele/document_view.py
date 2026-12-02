@@ -3,6 +3,7 @@
 This module stays Qt-only until a camera is actually available after preload.
 """
 from copy import deepcopy
+from .view_location import ViewLocation
 from .document_display import DocumentView, new_document_view
 from PySide6.QtCore import QSignalBlocker
 from PySide6.QtWidgets import QAbstractButton
@@ -29,6 +30,42 @@ class DocumentViewActions:
         return {name: widget.isChecked() if isinstance(widget, QAbstractButton) else widget.value()
                 for name, widget in self._view_controls.items()}
 
+    def _current_location(self):
+        return ViewLocation.capture(self.doc, self.current_doc, self.frame_index,
+                                    getattr(self, '_result_sequence', None),
+                                    self._active_vibration, self._energy_only_context)
+
+    def _open_document_location(self, index, location):
+        """Restore the same content mode for a file, a saved project or a batch export."""
+        self._activate_document(index)
+        doc = self.documents[index]
+        if location.sequence:
+            from .workflow_ui import shared_sequence
+            self._result_sequence = (doc, shared_sequence(self, doc, location.sequence), location.label)
+        else:
+            self._result_sequence = None
+        if location.vibration is not None:
+            self.select_vibration(index, *location.vibration, autoplay=False)
+        elif location.energy_step is not None:
+            self._show_energy_step(index, location.energy_step)
+        else:
+            self.change_frame(location.frame, switch_doc=index)
+
+    def _return_to_document(self, index):
+        from dataclasses import replace
+        state = self._document_views.get(id(self.documents[index]))
+        if index == self.current_doc:
+            location = self._current_location()
+        elif state is not None and state.location is not None:
+            location = state.location
+        else:
+            location = ViewLocation(state.frame_index if state is not None else 0)
+        # A file heading opens its geometry even if a standalone energy row
+        # was last selected. Opening a project still restores that exact row.
+        if location.energy_step is not None and self.documents[index].frames:
+            location = replace(location, energy_step=None)
+        self._open_document_location(index, location)
+
     def _remember_document_view(self):
         if self._view_document is None:
             return
@@ -37,6 +74,7 @@ class DocumentViewActions:
         state.custom_style = deepcopy(self._custom_style_state)
         state.preset = self.preset_combo.currentData()
         state.frame_index = self.frame_index
+        state.location = self._current_location()
         state.controls = self._capture_view_controls()
         state.selection = tuple(self.selection)
         state.selected_annotation = self._selected_annotation

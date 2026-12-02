@@ -1,5 +1,26 @@
 # 更新记录 / Changelog
 
+## 4.11.0 · 2026-12-02
+
+- **Edit → Convert crystal cell…** 支持原胞、常规晶胞（惯用晶胞）互转，以及从非正交晶胞构建正交超胞。**Preview cell** 显示变换矩阵、晶格参数及转换前后的原子数。**Open new structure** 从当前帧生成独立结构。原胞和常规晶胞按物种及占据率识别三维周期对称性。
+- 正交超胞在指定整数系数范围内选取体积最小、三夹角均在 90° ± 0.001° 内的晶胞。默认搜索到 ±4，可调至 ±8。原子数按变换矩阵行列式的绝对值成倍变化。含真空层且只在部分方向周期的结构保留非周期晶矢。在范围内找不到时可调整搜索范围。
+- 晶胞转换默认复制固定约束。若原胞平移会合并固定标记不同的位点，或新坐标系无法准确表达原来的固定方向，预览中会说明原因。此时可以取消 **Copy fixed-atom constraints** 再生成几何结构。
+- CP2K 输入中 **FIXED_ATOMS** 的分数方向及 SIESTA 输入中 **Geometry.Constraints** 的笛卡尔方向显示在 **Current selection**。SIESTA 的整数原子列表与末尾的三个实数方向分量分别读取，支持带小数点的 Fortran 指数。
+- 保存图片时根据所选格式补全扩展名，覆盖提示使用补全后的文件名。修复高分辨率分块截图的背景细线，裁剪保留可见的晶胞外框、原子和标注，隐藏的外框不再撑大留白。
+- 文件切换、项目重开和批量出图完成后共用文档显示位置模型，恢复轨迹帧、局部序列、振动模式和能量记录。Help 的 **Algorithms and data** 移除了 Sibyl 原子配色条目，并注明了新增的晶胞转换算法来源。
+
+The Edit menu can preview and open primitive cells, conventional cells and commensurate orthogonal supercells as independent structures. Image exports add the selected suffix and crop visible content. File switching, projects and batch export share document-relative navigation state.
+
+## 4.10.0 · 2026-12-01
+
+- 修复 Windows 打包版保存 NEB 毛毛虫图的路径能量曲线及其他科学图表为 SVG 时缺少后端的问题。随包收录 SVG 和 PDF 两个矢量输出后端。
+- Boundary 的 Alternate 和 Manual 两种模式下，上下箭头均逐次增减 1。手工输入保留三位小数，例如 1.200 或 −0.125。
+- Help → Licenses and acknowledgements 可查看 LELE 的 MIT 授权全文、运行依赖的版本及许可证，以及 XRD 散射系数、STM、结构转换和显示参考数据等来源。
+- Files 页的 Frame 滑杆可拖动预览优化和 AIMD 轨迹。滑杆、帧号、文件树与画布同步，开始拖动会暂停播放。多阶段计算按当前选定序列浏览。
+- 将轨迹分组、帧序号映射和前后步进从 Qt 窗口代码移到独立模块，文件树、滑杆和播放共用相同的导航逻辑。
+
+Windows builds include SVG and PDF plot backends. Boundary arrows step by one cell and accept typed fractions. Help lists licenses and scientific credits. The Files slider previews trajectory frames using the same stage-aware navigation as playback and the tree.
+
 ## 4.9.0 · 2026-11-30
 
 - 导出 Direct 或 Cartesian POSCAR 时可选 **Match input groups**。POSCAR、CONTCAR、OUTCAR、XDATCAR、CHGCAR 等结构均保留输入物种块，包括相邻的同名元素块。vasprun.xml 使用文件中的原子类型。编辑原子顺序后仍可按原分组导出，新增原子另列在末尾。

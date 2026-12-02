@@ -37,7 +37,7 @@ class BoundaryPanel(QWidget):
         self.repeat_spins = []
         for axis in ('a/x', 'b/y', 'c/z'):
             spin = QDoubleSpinBox()
-            spin.setDecimals(3);spin.setRange(.001, 100);spin.setSingleStep(.1);spin.setValue(1)
+            spin.setDecimals(3);spin.setRange(.001, 100);spin.setSingleStep(1);spin.setValue(1)
             spin.setPrefix(axis + ' ')
             spin.setAccessibleName(axis + ' cell count')
             spin.setKeyboardTracking(False)
@@ -58,7 +58,7 @@ class BoundaryPanel(QWidget):
             pair = []
             for column, value in enumerate((0, 1)):
                 spin = QDoubleSpinBox()
-                spin.setDecimals(3);spin.setRange(-100, 101);spin.setSingleStep(.1)
+                spin.setDecimals(3);spin.setRange(-100, 101);spin.setSingleStep(1)
                 spin.setValue(value)
                 spin.setKeyboardTracking(False)
                 grid.addWidget(spin, axis + 1, column + 1)

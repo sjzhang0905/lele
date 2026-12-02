@@ -15,6 +15,7 @@ class DocumentView:
     selection: tuple = ()
     selected_annotation: int | None = None
     controls: dict = field(default_factory=dict)
+    location: object = None
 
 
 def new_document_view(document, surface_layers=None):

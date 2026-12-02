@@ -201,11 +201,11 @@ class BatchExportActions:
         views = {}
         for key, view in self._document_views.items():
             views[key] = (view, view.frame_index, _camera_copy(view.camera), deepcopy(view.options),
-                          deepcopy(view.custom_style), view.preset)
-        return dict(document=self.current_doc, frame=self.frame_index, camera=camera,
-            selection=list(self.selection), sequence=getattr(self,'_result_sequence',None),
+                          deepcopy(view.custom_style), view.preset, view.location, dict(view.controls))
+        return dict(document=self.current_doc, location=self._current_location(), camera=camera,
+            selection=list(self.selection),
             vibration=self._active_vibration, reference=self._vibration_reference,
-            phase=self._vibration_phase, energy=self._energy_only_context,
+            phase=self._vibration_phase,
             plane=self._plane_fit, plane_context=self._plane_context,
             preview=None if self.renderer is None else self.renderer.periodic_preview,
             views=views, playing=self.playback.isActive(), vibrating=self.vibration_timer.isActive(),
@@ -223,18 +223,15 @@ class BatchExportActions:
         from dataclasses import fields
         # Refresh may normalize display options; restore the original objects
         # so external references and each document's saved settings survive.
-        for view, number, camera, options, custom, preset in state['views'].values():
+        for view, number, camera, options, custom, preset, location, controls in state['views'].values():
             for member in fields(options):setattr(view.options, member.name, deepcopy(getattr(options,member.name)))
             view.frame_index = number;view.camera = _camera_copy(camera)
             view.custom_style = deepcopy(custom);view.preset = preset
-        self._result_sequence = state['sequence']
-        self.change_frame(state['frame'], switch_doc=state['document'])
+            view.location = location;view.controls = controls.copy()
+        self._open_document_location(state['document'], state['location'])
         if state['vibration'] is not None:
-            self.select_vibration(*state['vibration'], autoplay=False)
             self._vibration_reference = state['reference']
             self._vibration_phase = state['phase']
-        if state['energy'] is not None:
-            self._energy_only_context = state['energy'];self._show_results_only()
         self.selection = list(state['selection'])
         self._plane_fit = state['plane'];self._plane_context = state['plane_context']
         if self.renderer is not None:self.renderer.periodic_preview = state['preview']
@@ -246,9 +243,10 @@ class BatchExportActions:
             self.scene.GetActiveCamera().Modified()
             self.vtk.GetRenderWindow().Render()
         # _activate_document remembered the last export view on departure.
-        for view, number, camera, _, custom, preset in state['views'].values():
+        for view, number, camera, _, custom, preset, location, controls in state['views'].values():
             view.frame_index=number;view.camera=_camera_copy(camera)
             view.custom_style=deepcopy(custom);view.preset=preset
+            view.location = location;view.controls = controls.copy()
         self.box_select_action.setChecked(state['pointer'][2])
         self.surface_hide_check.setChecked(state['pointer'][3])
         self._pending_paste,self._fragment_gesture = state['pointer'][:2]

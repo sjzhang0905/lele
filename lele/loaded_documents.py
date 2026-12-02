@@ -284,9 +284,7 @@ class LoadedDocumentActions:
             self._show_no_loaded_documents()
         elif document is active:
             next_index = min(index, len(self.documents) - 1)
-            next_doc = self.documents[next_index]
-            view = self._document_views.get(id(next_doc))
-            self.change_frame(getattr(view, 'frame_index', len(next_doc.frames)-1), switch_doc=next_index)
+            self._return_to_document(next_index)
         else:
             # Keep the current view, selected atoms, animation and sequence.
             # Restore the matching energy/mode/frame item without reactivation.

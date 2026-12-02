@@ -8,7 +8,8 @@ recursive-include docs *.md *.txt *.patch
 recursive-include tools/performance *.py
 recursive-include verification/v3.5.1 *.json *.xml
 recursive-include verification/v3.5.2 *.json *.xml
-recursive-include lele/assets *.png *.ico
+recursive-include lele/assets *.png *.ico *.txt
+recursive-include tools/pyinstaller *.py
 recursive-include .github *.yml
 global-exclude __pycache__ *.py[cod]
 

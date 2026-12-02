@@ -60,15 +60,20 @@ class ProjectActions:
                 display_name=self._document_labels.get(id(document), ''),
                 custom_style=view.custom_style, preset=view.preset, camera=camera_data(view.camera),
                 view_controls=view.controls,
+                view_location=view.location.record() if document is not self.doc and view.location is not None else None,
                 frame_index=self.frame_index if document is self.doc else view.frame_index,
                 alignment=self._trajectory_alignments.get(id(document)),
                 alignment_enabled=id(document) in self._aligned_documents,
                 geometry_parameters=self._geometry_parameters.get(id(document), []),
                 vibration_references={ai:frame for (di, ai), frame in self._vibration_references.items() if di == index}))
         controls = self.vibration_controls
+        sequence = getattr(self, '_result_sequence', None)
+        if sequence is not None:
+            document, indices, label = sequence
+            sequence = (document, tuple(indices), label)
         return dict(documents=entries, current_document=self.current_doc, selection=list(self.selection),
             active_vibration=self._active_vibration, energy_only_context=self._energy_only_context,
-            result_sequence=getattr(self, '_result_sequence', None), vibration_controls=dict(
+            result_sequence=sequence, vibration_controls=dict(
                 amplitude=controls.amplitude.value(), speed=controls.speed.value(),
                 arrow_length=controls.arrow_length.value(), arrows=controls.arrows_check.isChecked(),
                 selected_arrows=controls.selected_arrows_check.isChecked()))
@@ -100,6 +105,7 @@ class ProjectActions:
         except LoadCancelled:return False
         except (ValueError, TypeError, OSError) as exc:
             QMessageBox.warning(self, 'Could not open project', str(exc));return False
+        from .view_location import ViewLocation
         from .document_view import DocumentView
         from .style_presets import CUSTOM_KEY
         offset = len(self.documents)
@@ -117,6 +123,8 @@ class ProjectActions:
             view = DocumentView(document, entry['options'], custom, preset,
                 camera_from_data(entry.get('camera')), entry.get('frame_index', 0),
                 controls=entry.get('view_controls', state.get('vibration_controls', {})))
+            if entry.get('view_location') is not None:
+                view.location = ViewLocation.from_record(entry['view_location'], document)
             self._document_views[id(document)] = view
             display_name = entry.get('display_name', '')
             if isinstance(display_name, str) and display_name.strip():
@@ -128,14 +136,11 @@ class ProjectActions:
             self._geometry_parameters[id(document)] = entry.get('geometry_parameters', [])
             for ai, frame in entry.get('vibration_references', {}).items():self._vibration_references[offset+i, ai] = frame
         active = offset+state.get('current_document', 0)
-        self._result_sequence = state.get('result_sequence')
-        self.change_frame(state['documents'][active-offset].get('frame_index', 0), switch_doc=active)
-        vibration = state.get('active_vibration')
-        if vibration is not None:self.select_vibration(offset+vibration[0], vibration[1], vibration[2], autoplay=False)
-        energy = state.get('energy_only_context')
-        if energy is not None:
-            self._activate_document(offset+energy[0]);self._leave_vibration()
-            self._energy_only_context = (offset+energy[0], energy[1]);self._show_results_only()
+        entry = state['documents'][active - offset]
+        view = self._document_views[id(entry['document'])]
+        location = view.location or ViewLocation.capture(entry['document'], active - offset, view.frame_index,
+            state.get('result_sequence'), state.get('active_vibration'), state.get('energy_only_context'))
+        self._open_document_location(active, location)
         if self.frame is not None:
             self.selection = [int(i) for i in state.get('selection', []) if 0 <= int(i) < len(self.frame.symbols)]
             # Entering a frequency reference may fit the camera. Restore the
