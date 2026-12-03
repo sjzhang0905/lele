@@ -1,13 +1,17 @@
 """Welcome-only playback state, placement, and first-paint import boundary."""
+from hashlib import sha256
+import os
 import subprocess
 import sys
 from unittest.mock import patch
 
+import pytest
 from PySide6.QtCore import QUrl
 from PySide6.QtWidgets import QApplication, QLabel
 
 from lele.app import LELEWindow
 from lele.welcome import WelcomePage
+from lele.welcome_music import RECORDING
 from test_drop_loading_v357 import wait_for
 from test_welcome_v092 import ControlledLoader, HeadlessCanvas
 
@@ -32,10 +36,9 @@ class Player:
         self.stopped = True
 
 
-def setup_player(music, tmp_path):
-    # Public source builds may omit the optional recording.
-    music._path = tmp_path / 'demo.mp3'
-    music._path.touch()
+def setup_player(music):
+    # Use the shipped file without requiring an audio device.
+    assert music._path.is_file()
     music._player = Player()
     return music._player
 
@@ -59,7 +62,29 @@ w.close()
 '''], check=True)
 
 
-def test_music_stays_at_bottom_left_of_welcome_canvas(tmp_path):
+def test_original_welcome_recording_is_bundled():
+    assert sha256(RECORDING.read_bytes()).hexdigest() == (
+        '8d97b4397d75a230aa4d74a4e8a01d31a9c8054b5e509281763336e941876d13')
+
+
+@pytest.mark.skipif(sys.platform != 'linux', reason='Headless Linux audio backend')
+def test_headless_music_without_audio_backend_fails_gracefully():
+    env = dict(os.environ, QT_QPA_PLATFORM='offscreen')
+    env.pop('QT_AUDIO_BACKEND', None)
+    subprocess.run([sys.executable, '-c', '''
+import sys
+from PySide6.QtWidgets import QApplication
+from lele.welcome_music import WelcomeMusic
+app = QApplication([])
+music = WelcomeMusic()
+music.button.click()
+assert 'PySide6.QtMultimedia' not in sys.modules
+assert not music._active and music._player is None
+assert music.issue.text() == 'Audio unavailable' and music.button.isEnabled()
+'''], check=True, env=env, timeout=30)
+
+
+def test_music_stays_at_bottom_left_of_welcome_canvas():
     app = QApplication.instance() or QApplication([])
     page = WelcomePage()
     try:
@@ -81,9 +106,10 @@ def test_music_stays_at_bottom_left_of_welcome_canvas(tmp_path):
             assert music.x() == 0 and music.button.x() <= 30
             assert music.button.geometry().right() < music.credit.x()
         assert len(events) == 1
-        p = setup_player(music, tmp_path)
+        p = setup_player(music)
         music.button.click()
         assert p.starts == 1 and music._active
+        assert p.url == QUrl.fromLocalFile(str(RECORDING.resolve()))
         music._media_status(p.MediaStatus.EndOfMedia)
         assert not music._active and p.starts == 1
         music.button.click()
@@ -107,7 +133,7 @@ def test_load_stops_then_hides_song_and_never_resumes(tmp_path):
             w.show()
             wait_for(lambda: w._backend_state == 'loading')
             music = w.welcome_page.music
-            p = setup_player(music, tmp_path)
+            p = setup_player(music)
             music.button.click()
             w.open_path(str(path))
             assert not music._active and p.stopped and p.url.isEmpty()

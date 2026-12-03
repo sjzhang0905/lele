@@ -1,7 +1,9 @@
 """In-app guide to the workspace and shortcuts."""
-from PySide6.QtWidgets import QVBoxLayout, QPlainTextEdit, QPushButton
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import QLabel, QVBoxLayout, QPlainTextEdit, QPushButton
 from .dialog_policy import QDialog, show_dialog
 from . import APP_TITLE, APP_FULL_NAME
+from .welcome_music import NOTICE_HTML
 
 
 def help_dialog(w):
@@ -55,6 +57,13 @@ def help_dialog(w):
     browser.setReadOnly(True)
     browser.setPlainText(text)
     layout.addWidget(browser)
+    music = QLabel(
+        '<b>Welcome music</b> · Click ♫ to play once. Click again or open a file to stop.'
+        '<br>' + NOTICE_HTML, dialog)
+    music.setWordWrap(True)
+    music.setTextInteractionFlags(Qt.TextInteractionFlag.TextBrowserInteraction)
+    music.setOpenExternalLinks(True)
+    layout.addWidget(music)
     close = QPushButton('Close', dialog)
     close.clicked.connect(dialog.close)
     layout.addWidget(close)

@@ -9,4 +9,5 @@
 *.png binary
 *.ico binary
 *.gif binary
+*.mp3 binary
 *.zip binary
