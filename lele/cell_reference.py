@@ -1,4 +1,4 @@
-"""Attach a fixed lattice or a numbered CP2K lattice history to Cartesian frames."""
+"""Associate lattices and explicit CP2K atom constraints with Cartesian frames."""
 from itertools import chain
 from pathlib import Path
 import re
@@ -14,6 +14,17 @@ def accepts_cell_reference(document):
     role = association_role(document)
     return (role == 'output' and document.format_name == 'CP2K output'
             or role == 'trajectory' and document.format_name != 'xTB optimization trajectory')
+
+
+def reference_labels(reference):
+    if 'cell' in reference or 'cells_by_step' in reference:
+        yield f'Unit cell reference: {Path(reference["path"]).name}'
+    spec = reference.get('input_constraints', {})
+    if spec.get('selectors'):
+        yield f'Fixed atoms · {Path(spec["path"]).name} · CP2K fractional components (F fixed, T free)'
+    if reference.get('missing_history'):
+        yield 'Variable cell · associate the numbered .cell history for per-frame lattice vectors.'
+    yield from spec.get('notes', ())
 
 
 def _compatible_cell(left, right):
@@ -76,7 +87,8 @@ def _history_updates(frames, reference, frame_steps=None):
         cell = np.asarray(reference['cells_by_step'][key],float)
         if info.get('trajectory_cell') and not info.get('cell_from_reference') and not _compatible_cell(frame.cell,cell):
             raise ValueError(f'The trajectory lattice differs from the .cell at step {key}.')
-        flags = frame.pbc if info.get('trajectory_pbc') else tuple(info.get('cp2k_periodicity',(True,True,True)))
+        flags = (frame.pbc if info.get('trajectory_pbc') else
+                 tuple(info.get('cp2k_periodicity', reference.get('pbc', (True, True, True)))))
         updates.append((frame, cell, flags))
     return updates
 
@@ -88,11 +100,12 @@ def apply_cell_history(frames, reference, frame_steps=None):
         frame.info.update(trajectory_cell=True,cell_from_reference=True)
 
 
-def read_cell_reference(path):
-    """Read only lattice metadata. No coordinate file or atom matching is needed."""
+def read_cell_reference(path, *, allow_empty=False):
+    """Read reference metadata without opening external coordinate files."""
     path = Path(path).expanduser().resolve()
     if path.suffix.lower() == ".cell":return _read_cell_history(path)
     candidates = []
+    reference = dict(path=str(path))
     variable = False
     if path.suffix.lower() == '.cif':
         from ase.io.cif import parse_cif
@@ -113,11 +126,23 @@ def read_cell_reference(path):
                 raise ValueError('The CIF cell must contain three independent lattice vectors.')
             candidates.append((cell, (True, True, True)))
     else:
-        from .cp2k_input import input_cell, input_tree
+        from .cp2k_input import input_cell, input_tree, inline_frame
+        from .atom_constraints import cp2k_constraint_spec
         lines = read_output_lines(path)
         if any(re.match(r'\s*@(?:IF|ELIF|ELSE)\b', line, re.I) for line in lines):
             raise ValueError('Select a resolved CP2K input, restart or CIF for a conditional input.')
-        root, _ = input_tree(lines)
+        root, notes = input_tree(lines)
+        reference['cp2k_input'] = bool(root.all('MOTION') or root.all('GLOBAL'))
+        spec = cp2k_constraint_spec(root, notes)
+        if spec:
+            reference['input_constraints'] = spec
+            spec['path'] = str(path)
+            if spec.get('selectors'):
+                geometry = inline_frame(root.child('FORCE_EVAL').child('SUBSYS'))
+                if geometry is not None:
+                    spec['symbols'] = list(geometry.symbols)
+                else:
+                    spec['notes'].append('No inline input coordinates. Fixed atoms use the trajectory order.')
         run = ' '.join(root.child('GLOBAL').get('RUN_TYPE'))
         ensemble = ' '.join(root.child('MOTION').child('MD').get('ENSEMBLE'))
         variable = _variable_cell(run, ensemble)
@@ -131,27 +156,82 @@ def read_cell_reference(path):
                 if any(pbc) and not valid_periodic_cell(cell, pbc):
                     raise ValueError('The periodic cell vectors in the CP2K input are linearly dependent.')
                 candidates.append((cell, pbc))
+    reference['variable_cell'] = variable
     if not candidates:
+        if 'input_constraints' in reference or allow_empty:
+            return reference
         raise ValueError('No explicit unit cell found. Select a CIF with cell lengths and angles or a CP2K input with &SUBSYS / &CELL.')
     cell, pbc = candidates[0]
     if any(flags != pbc or not _compatible_cell(cell, other) for other, flags in candidates[1:]):
         raise ValueError('The reference contains different unit cells. Select a single matching cell.')
-    return dict(path=str(path), cell=cell.tolist(), pbc=list(pbc), variable_cell=variable)
+    reference.update(cell=cell.tolist(), pbc=list(pbc))
+    return reference
 
 
 def apply_cell_reference(document, reference):
-    """Validate all frames, then attach missing lattice data without copying positions."""
+    """Check all atom indices and lattices before changing any editable or source frame."""
     results = document.calculation_results
     steps = getattr(results, 'steps', ())
     geometries = (s.geometry for s in steps if s.geometry is not None)
     frames = {id(f): f for f in chain(document.frames, geometries)}.values()
+    reference = merge_references(document.cell_reference, reference)
+    spec = reference.get('input_constraints')
+    flags = {}
+    if spec and frames:
+        from .atom_constraints import cp2k_constraint_flags
+        symbols = spec.get('symbols', next(iter(frames)).symbols)
+        if spec.get('selectors') and any(list(f.symbols) != symbols for f in frames):
+            raise ValueError('Atom count or element order differs. Cannot map CP2K fixed atoms by index.')
+        flags = cp2k_constraint_flags(spec, len(symbols))
+    if (reference.get('variable_cell') and 'cell' in reference and spec and spec.get('selectors')
+            and (not frames or any(not f.cell.any() for f in frames))):
+        # The input's initial cell cannot stand in for an NPT or CELL_OPT history.
+        reference.pop('cell')
+        reference['missing_history'] = True
+    _apply_lattice(document, reference, frames, steps, results)
+    # Identical masks are shared. Editing a frame copies its flags on write.
+    for frame in frames:
+        if 'LELE' in frame.info.get('fixed_axes_source', ''):
+            continue
+        if frame.info.pop('cp2k_associated_flags', False):
+            for key in ('fixed_axes', 'fixed_axes_basis', 'fixed_axes_source', 'constraint_notes'):
+                frame.info.pop(key, None)
+        frame.info.update(flags)
+        if 'fixed_axes' in flags:
+            frame.info['cp2k_associated_flags'] = True
+    if 'fixed_axes' in flags:
+        from .atom_constraints import MISSING_FLAGS
+        document.note = document.note.replace(MISSING_FLAGS, '').strip()
+    document.cell_reference = reference
+
+
+def merge_references(previous, reference):
+    """A numbered cell history and the input selectors can be linked in either order."""
+    merged = dict(reference)
+    if previous:
+        if reference.get('cp2k_input'):
+            previous = dict(previous)
+            previous.pop('input_constraints', None)
+        if 'input_constraints' in previous and 'input_constraints' not in merged:
+            merged['input_constraints'] = previous['input_constraints']
+        if 'cells_by_step' in previous and 'cells_by_step' not in reference:
+            merged = dict(previous, **{k: merged[k] for k in ('input_constraints', 'pbc') if k in merged})
+        elif 'cells_by_step' in merged and 'pbc' in previous:
+            merged.setdefault('pbc', previous['pbc'])
+        elif 'cell' in previous and 'cell' not in merged and 'cells_by_step' not in merged:
+            merged = dict(previous, **{k: merged[k] for k in ('input_constraints',) if k in merged})
+    return merged
+
+
+def _apply_lattice(document, reference, frames, steps, results):
     if 'cells_by_step' in reference:
         frame_steps = {}
         for step in steps:
             if step.geometry is not None:frame_steps[id(step.geometry)] = step.cycle
             if step.frame_index is not None:frame_steps[id(document.frames[step.frame_index])] = step.cycle
         apply_cell_history(frames,reference,frame_steps)
-        document.cell_reference = dict(reference)
+        return
+    if 'cell' not in reference:
         return
     cell = np.asarray(reference['cell'], dtype=float)
     flags = tuple(reference['pbc'])
@@ -196,4 +276,3 @@ def apply_cell_reference(document, reference):
             frame.cell = cell.copy()
             frame.info['cell_from_reference'] = True
         frame.pbc = pbc
-    document.cell_reference = dict(reference)

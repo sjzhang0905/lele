@@ -437,6 +437,7 @@ class LELEWindow(LoadedDocumentActions, BatchExportActions, AnnotationActions, S
         self.nmr_action.setEnabled(False)
         self.qe_reference_action=self._action(self.analysis_menu,'Assign QE phonon reference…',self.assign_qe_phonon_reference)
         self.vasp_neb_action=self._action(self.analysis_menu,'VASP NEB from loaded outputs…',self.show_vasp_neb)
+        self.cp2k_neb_action=self._action(self.analysis_menu,'CP2K NEB path…',self.show_cp2k_neb)
         self.stm_action = self._action(self.analysis_menu, 'STM from VASP PARCHG…', self.show_stm)
         self.xrd_action = self._action(self.analysis_menu, 'Simulate powder XRD…', self.show_xrd)
         self.stm_action.setEnabled(False)
@@ -1142,7 +1143,7 @@ class LELEWindow(LoadedDocumentActions, BatchExportActions, AnnotationActions, S
 
     def open_dialog(self):
         filenames, _ = QFileDialog.getOpenFileNames(self, 'Open calculation or structure files', '',
-            'All files (*);;VTST dimer (OUTCAR* DIMCAR* CENTCAR* MODECAR* NEWMODECAR* *.dimcar);;XCrySDen structures and scalar grids (*.xsf *.XSF);;CP2K input / restart (*.inp *.restart *.restart.bak-*);;CP2K output (*.out *.log *.xyz *.mol)')
+            'All files (*);;VTST dimer (OUTCAR* DIMCAR* CENTCAR* MODECAR* NEWMODECAR* *.dimcar);;XCrySDen structures and scalar grids (*.xsf *.XSF);;CP2K input / restart (input *.inp *.restart *.restart.bak-*);;CP2K output (*.out *.log *.xyz *.mol);;CP2K NEB archive (*.zip)')
         self.open_paths(filenames)
 
     def open_paths(self, filenames):
@@ -1661,7 +1662,8 @@ class LELEWindow(LoadedDocumentActions, BatchExportActions, AnnotationActions, S
             from .result_availability import results_text
             text=results_text(doc)
             if doc.cell_reference:
-                text += f'\nUnit cell reference: {Path(doc.cell_reference["path"]).name}'
+                from .cell_reference import reference_labels
+                text += '\n' + '\n'.join(reference_labels(doc.cell_reference))
             if self._energy_only_context is not None:
                 from ase.units import Hartree
                 from .energy_units import program_energy_unit
@@ -1690,7 +1692,13 @@ class LELEWindow(LoadedDocumentActions, BatchExportActions, AnnotationActions, S
                   else f'Frame: {self.frame_index + 1} of {len(doc.frames)}'),
                  f'Atoms: {len(frame.symbols)}', f'Periodic flags: {frame.pbc}']
         if doc.cell_reference:
-            lines.append(f'Unit cell reference: {Path(doc.cell_reference["path"]).name}')
+            from .cell_reference import reference_labels
+            lines.extend(reference_labels(doc.cell_reference))
+        if frame.info.get('source_kind') == 'cp2k_neb':
+            info = frame.info
+            lines.append(f'BAND step {info["cp2k_neb_step"]} · Replica {info["cp2k_neb_replica"]}')
+            lines.append(f'Printed energy {info["cp2k_neb_energy_text"]} Ha · '
+                         f'{Path(info["cp2k_neb_energy_source"]).name}, line {info["cp2k_neb_energy_line"]}')
         if doc.nmr_results:
             lines.append(f'NMR: {len(doc.nmr_results)} dataset(s) · Analysis → NMR spectrum / shielding table')
         if is_disordered(frame):
@@ -3002,6 +3010,10 @@ class LELEWindow(LoadedDocumentActions, BatchExportActions, AnnotationActions, S
     def show_vasp_neb(self):
         from .vasp_neb_dialog import show_vasp_neb
         return show_vasp_neb(self)
+
+    def show_cp2k_neb(self, document=None):
+        from .cp2k_neb_dialog import show_cp2k_neb
+        return show_cp2k_neb(self, document or self.doc)
 
     def _step_previous(self):
         sequence=self._navigation_indices()

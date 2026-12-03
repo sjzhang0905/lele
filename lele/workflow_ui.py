@@ -100,6 +100,8 @@ def frame_tree_label(frame, frame_index, format_name, *, title=None, series_step
     """Use the same scientific step names before and after tree selection."""
     from .energy_units import display_energy
     info = frame.info
+    if title is None and format_name == 'CP2K NEB path' and 'cp2k_neb_replica' in info:
+        title = f'Replica {info["cp2k_neb_replica"]} · BAND step {info["cp2k_neb_step"]}'
     if title is None and format_name == 'CP2K output' and 'trajectory_frame' in info and 'cp2k_md_step' not in info:
         title = f'Frame {frame_index + 1}'
         step = info.get('linked_step')

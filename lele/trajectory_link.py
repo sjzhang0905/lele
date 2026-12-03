@@ -15,6 +15,8 @@ from .xtb_results import read_xtb_results, read_xtb_xyz
 
 
 def association_role(document):
+    if document.format_name == 'CP2K NEB path':
+        return None
     results = document.calculation_results
     if results is not None and results.program in ('CP2K', 'xTB'):
         if document.format_name in ('CP2K output', 'xTB output'):
@@ -194,7 +196,7 @@ def _match_frames(results, frames, eligible, cell_reference=None):
             cell, pbc = f.cell, f.pbc
         elif not cell.any() and f.cell.any():
             cell, pbc = f.cell, f.pbc
-        if cell_reference and 'cells_by_step' not in cell_reference:
+        if cell_reference and 'cell' in cell_reference:
             if not cell.any():
                 cell = np.asarray(cell_reference['cell'])
             if not any(pbc) and 'trajectory_pbc' not in f.info:

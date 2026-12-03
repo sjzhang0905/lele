@@ -1,5 +1,14 @@
 # 更新记录 / Changelog
 
+## 4.12.0 · 2026-12-03
+
+- **CP2K NEB** 支持直接拖入只含一组 BAND 计算的 ZIP。Files 默认显示最后一个完整步骤的全部副本。右击文件选 **CP2K NEB path…**，或用 **Analysis → CP2K NEB path…** 打开分析窗口。对于解压后的文件，在该菜单选择 BAND 输入、`项目名-BANDn.out` 或 `项目名-pos-Replica_nr_n-1.xyz` 即可。关联文件需在同一目录。单独打开 XYZ 仍可逐步浏览一个副本的优化轨迹。
+- **BAND step** 滑杆和下拉框切换完整步骤。CP2K 的副本从 1 编号。能量曲线以副本 1 为零点，可切换路径距离或副本编号。CSV 保存原始 Hartree 能量、eV 能量、相对能量和坐标、能量各自的来源文件及行号。双击表格中的一行可在主画布查看对应结构。**Open replicas on main canvas** 可在 Files 中逐个浏览该步骤的完整结构。
+- **Caterpillar** 与 VASP 共用迁移轨迹、参考结构、当前画布视角、PNG、GIF 和转主画布功能。路径图可保存为 SVG。分析窗口从原始文件读取能量和坐标，按项目、副本号和明确的步号配对。优先使用 BAND 文件的 `ENERGY| Total FORCE_EVAL`。只有所有 BAND 输出都缺失时，才尝试使用全部副本 XYZ 注释中的能量。漏帧或未写完的步骤会跳过，重复步号、混合重启段和不匹配的原子顺序会提示错误。图中峰值来自已采样的副本，不能单凭它确认收敛。
+- **轨迹关联 CP2K 输入** 可使用文件右键的 **Associate file…** 或 **Associate unit cell…**。显式 `FIXED_ATOMS / LIST` 和 `COMPONENTS_TO_FIX` 应用到所有匹配帧，支持分组、范围及部分方向固定。F 表示固定，T 表示自由。无内嵌坐标时按轨迹中的原子序号匹配，需自行确认顺序。手工修改过约束的帧保留用户设置。变胞轨迹继续使用逐帧的 `.cell` 数据。关闭端点优化和施加软约束都不会生成逐原子的固定标记。
+
+CP2K replica trajectories and BAND energies can be inspected at each complete step with the same path, caterpillar and animation tools as VASP. Associating a CP2K input now carries explicit fixed-atom flags through trajectory linking and project saves.
+
 ## 4.11.0 · 2026-12-02
 
 - **Edit → Convert crystal cell…** 支持原胞、常规晶胞（惯用晶胞）互转，以及从非正交晶胞构建正交超胞。**Preview cell** 显示变换矩阵、晶格参数及转换前后的原子数。**Open new structure** 从当前帧生成独立结构。原胞和常规晶胞按物种及占据率识别三维周期对称性。

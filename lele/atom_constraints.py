@@ -10,6 +10,10 @@ import re
 import numpy as np
 
 
+MISSING_FLAGS = ('No verified per-atom fixed-axis record was retained from this output/trajectory. '
+                 'Missing flags do not mean free atoms.')
+
+
 def _gaussian_geometry_start(lines):
     """Locate the charge line after route and title, excluding title integers."""
     start=next((i for i,line in enumerate(lines) if line.lstrip().startswith('#')),None)
@@ -214,33 +218,46 @@ def xtb_fixed_constraints(records, frame):
     return _result(flags,'cartesian','xTB printed Fixed Atoms table')
 
 
-def _cp2k(lines, frame):
-    from .cp2k_input import input_tree
-    root, notes = input_tree(lines)
+def cp2k_constraint_spec(root, notes):
+    """Keep explicit selectors until the trajectory's atom order is available."""
+    notes = list(notes)
     constraint=root.child('MOTION').child('CONSTRAINT')
     nodes=constraint.all('FIXED_ATOMS')
     if not nodes:return {}
     if notes:
-        return _result(None,'','',notes+['CP2K preprocessing may supply additional constraints; free-axis flags are not inferred.'])
+        return dict(notes=notes+['Resolve CP2K preprocessing before assigning fixed atoms.'])
     if len(root.all('FORCE_EVAL'))>1:
-        return _result(None,'','',['CP2K multiple FORCE_EVAL constraint indexing needs a sample.'])
-    flags=np.zeros((len(frame.symbols),3), dtype=bool);seen=False
+        return dict(notes=['CP2K multiple FORCE_EVAL constraint indexing needs a sample.'])
+    selectors = []
     for node in nodes:
         if node.all('RESTRAINT'):
             notes.append('CP2K FIXED_ATOMS/RESTRAINT is a soft restraint, not an exact atom freeze.');continue
         if any(node.get(key) for key in ('MOLNAME','QM_SUBSYS','MM_SUBSYS','EXCLUDE_MM','EXCLUDE_QM')):
-            return _result(None,'','',notes+['CP2K molecule/QM/MM constraint selectors are not resolved.'])
+            return dict(notes=notes+['CP2K molecule/QM/MM constraint selectors are not resolved.'])
         components=''.join(node.get('COMPONENTS_TO_FIX',('XYZ',))).upper()
         if components not in ('X','Y','Z','XY','XZ','YZ','XYZ'):
             raise ValueError('Unknown CP2K COMPONENTS_TO_FIX value.')
         entries=[values for _,key,values in node.entries if key=='LIST']
         for values in entries:
-            indices=_indices(' '.join(values),len(frame.symbols))
-            flags[np.ix_(indices,[i for i,c in enumerate('XYZ') if c in components])]=True
-            seen=True
+            selectors.append([components, ' '.join(values).replace('..', ':')])
     if any(node.name!='FIXED_ATOMS' for node in constraint.children):
         notes.append('Other CP2K constraints are retained as non-atom constraints.')
-    return _result(flags if seen else None,'direct','CP2K FIXED_ATOMS (fractional components)',notes)
+    return dict(selectors=selectors, notes=notes)
+
+
+def cp2k_constraint_flags(spec, count):
+    flags = None
+    if spec.get('selectors'):
+        flags = np.zeros((count, 3), dtype=bool)
+        for components, atoms in spec['selectors']:
+            indices = _indices(atoms, count)
+            flags[np.ix_(indices, [i for i, c in enumerate('XYZ') if c in components])] = True
+    return _result(flags, 'direct', 'CP2K FIXED_ATOMS (fractional components)', spec.get('notes'))
+
+
+def _cp2k(lines, frame):
+    from .cp2k_input import input_tree
+    return cp2k_constraint_flags(cp2k_constraint_spec(*input_tree(lines)), len(frame.symbols))
 
 
 def _orca(lines, frame):
@@ -451,9 +468,8 @@ def attach_document_constraints(document, kind):
             from .output_constraints import attach_printed_constraints
             attach_printed_constraints(document, kind)
         if kind.endswith('_out') or kind in ('xtb_trj','cp2k_xyz','vasp_xdatcar','siesta_ani'):
-            note='No verified per-atom fixed-axis record was retained from this output/trajectory; missing flags do not mean free atoms.'
-            if any('fixed_axes' not in frame.info for frame in frames) and note not in document.note:
-                document.note=(document.note+' '+note).strip()
+            if any('fixed_axes' not in frame.info for frame in frames) and MISSING_FLAGS not in document.note:
+                document.note=(document.note+' '+MISSING_FLAGS).strip()
         return
     from .output_text import read_output_lines
     lines=read_output_lines(document.path)
