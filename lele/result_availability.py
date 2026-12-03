@@ -14,6 +14,11 @@ def has_calculation_data(results):
         any(finite(j.energy_ev) or j.frequency_count for j in results.jobs)))
 
 
+def dimer_only(document):
+    stages = getattr(getattr(document, 'calculation_results', None), 'stages', ())
+    return bool(stages) and all(stage.kind == 'vtst_dimer' for stage in stages)
+
+
 def has_curve_data(document):
     if document is None:return False
     if any(finite(f.energy_ev) for f in document.frames):return True
@@ -80,3 +85,46 @@ def results_text(document):
         lines.append(f'NMR: {len(document.nmr_results)} dataset(s) · Analysis → NMR spectrum / shielding table')
         lines.extend(f'  {r.program}: {r.label} · {len(r.nuclei)} printed nuclei' for r in document.nmr_results)
     return '\n'.join(lines)
+
+
+def can_simulate_stm(document):
+    """Require PARCHG provenance recorded by the VASP reader.
+
+    Inspecting a filename alone could accept a converted CUBE or a document
+    renamed after loading another scalar field. Projects preserve format_name.
+    """
+    return bool(document is not None and document.frames and document.volumes
+                and document.format_name == 'VASP PARCHG')
+
+
+def association_role(document):
+    if document.format_name == 'CP2K NEB path':
+        return None
+    results = document.calculation_results
+    if results is not None and results.program in ('CP2K', 'xTB'):
+        if document.format_name in ('CP2K output', 'xTB output'):
+            if any(s.kind in ('optimization', 'md') for s in results.stages):
+                return 'output'
+        if document.format_name in ('CP2K XYZ trajectory', 'xTB optimization trajectory'):
+            return 'trajectory'
+    if document.frames and document.path.suffix.lower() in ('.xyz', '.extxyz'):
+        return 'trajectory'
+    return None
+
+
+def accepts_cell_reference(document):
+    role = association_role(document)
+    return (role == 'output' and document.format_name == 'CP2K output'
+            or role == 'trajectory' and document.format_name != 'xTB optimization trajectory')
+
+
+def is_vasp_output(document):
+    if not getattr(document, 'frames', None):
+        return False
+    results = getattr(document, 'calculation_results', None)
+    # XDATCAR and scalar grids have structures but are not energy-bearing
+    # output images. A result-only OSZICAR likewise cannot supply a geometry.
+    kind = str(document.frames[-1].info.get('source_kind', ''))
+    if kind:
+        return kind == 'vasp_out'
+    return getattr(results, 'program', '') == 'VASP'

@@ -72,9 +72,9 @@ def test_compact_rows_fit_their_visible_panels(style):
         style_page = show_page(app, w.sidebar_tabs, 'Style')
         save = next(b for b in style_page.findChildren(QAbstractButton) if 'Save current' in b.toolTip())
         check_row(style_page, [w.preset_combo, save, w.delete_style_button])
-        fragment = show_page(app, w.selection_tabs, 'Fragment')
+        fragment = show_page(app, w.selection_tabs, 'Fragments')
         check_row(fragment, [fragment.save_button, fragment.delete_button, fragment.front_button, fragment.back_button])
-        selection = show_page(app, w.selection_tabs, 'Atoms selection')
+        selection = show_page(app, w.selection_tabs, 'Query')
         check_row(selection, [selection.expression_input, selection.expression_apply])
         assert selection.expression_input.width() > selection.expression_apply.width()
         w.resize(800, 700)
@@ -96,7 +96,7 @@ def test_compact_rows_fit_their_visible_panels(style):
 
 def test_edit_buttons_and_analysis_entry_points(gui):
     w, _ = attach(gui, ENERGY)
-    files = show_page(gui.app, w.sidebar_tabs, 'Files')
+    files = show_page(gui.app, w.sidebar_tabs, 'Data')
     curve_buttons = (w.geometry_curve_button, w.scan_curve_button, w.energy_curve_button)
     assert all(files.isAncestorOf(button) for button in curve_buttons)
     analysis = w.analysis_menu.actions()

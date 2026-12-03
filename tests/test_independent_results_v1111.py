@@ -57,7 +57,7 @@ def test_energy_only_page_has_no_frame_coordinates_or_3d_view(gui):
     assert w.frame is None and w.canvas_stack.currentWidget() is w.results_only_page
     assert w.frame_count_label.text()=='No structure' and w.frame_spin.value()==0
     assert w.atom_table.rowCount()==0 and not w.play_btn.isEnabled() and not w.gif_action.isEnabled()
-    assert w.energy_curve_button.isEnabled() and w.results_energy_button.isEnabled()
+    assert w.energy_curve_button.isEnabled() and 'Data → Energy' in w.results_hints.text()
     assert 'Total energy:' in w.results_only_info.toPlainText()
     assert 'Atoms:' not in w.info_view.toPlainText()
     group=w.files_tree.topLevelItem(0).child(0)
@@ -107,6 +107,6 @@ def test_orbitals_remain_available_without_a_geometry(gui,tmp_path):
     end=source.index(' :: total energy -20.100',start)
     p=tmp_path/'orbitals.out';p.write_text(source[:start]+source[end:])
     w,d=attach(gui,p)
-    assert d.frames==[] and w.results_orbital_button.isEnabled()
-    w.results_orbital_button.click();dialog=w._analysis_windows[-1]
+    assert d.frames==[] and w.orbital_action.isEnabled()
+    w.orbital_action.trigger();dialog=w._analysis_windows[-1]
     assert dialog.summary.rowCount()==2 and dialog.unit.currentText()=='eV'

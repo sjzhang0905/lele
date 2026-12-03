@@ -248,7 +248,7 @@ def populate_tree(window,index,doc,head):
         group=series(head,f'GOAT ensemble {ei+1}',ids,[f'Conformer {c.number}' for c in e.conformers if c.frame_index is not None])
         if group is None:
             group=FileItem([f'GOAT ensemble {ei+1} · energy only']);head.addChild(group)
-            group.setData(0,Qt.ItemDataRole.UserRole,(index,'analysis','goat'))
+            group.setToolTip(0, 'Analysis → GOAT conformer ensemble')
     unused=[i for i in range(len(doc.frames)) if i not in covered]
     series(head,'Other printed reference geometries',unused)
     for ai,a in enumerate(doc.vibrations):
@@ -260,7 +260,65 @@ def populate_tree(window,index,doc,head):
             child.setData(0,Qt.ItemDataRole.UserRole,(index,'mode',ai,mi));group.addChild(child)
             if m.imaginary:child.setForeground(0,QColor('#c43b35'))
             child.setToolTip(0,a.note);window._vibration_tree_items[index,ai,mi]=child
-    if results is not None and results.hessians:
-        group=FileItem([f'Hessian history ({len(results.hessians)} events)']);head.addChild(group);group.setData(0,Qt.ItemDataRole.UserRole,(index,'analysis','hessian'))
     head.setExpanded(True)
     return True
+
+
+def add_document_tree(window, index, new_doc):
+    head = FileItem([window._document_heading(new_doc)])
+    head.setToolTip(0, str(new_doc.path))
+    head.setData(0, Qt.ItemDataRole.UserRole, (index, max(0, len(new_doc.frames) - 1)))
+    window.files_tree.addTopLevelItem(head)
+    populate_energy_steps(window, index, new_doc, head)
+    from .result_availability import dimer_only
+    stages = getattr(new_doc.calculation_results, 'stages', ())
+    # Pure dimer runs use the Data curve button. A mixed run also needs
+    # the general convergence view, so keep a separate targeted tree item.
+    if not dimer_only(new_doc) and any(stage.kind == 'vtst_dimer' for stage in stages):
+        analysis = FileItem(['VTST dimer convergence…'])
+        analysis.setData(0, Qt.ItemDataRole.UserRole, (index, 'analysis', 'vtst_dimer'))
+        head.addChild(analysis)
+    if new_doc.frames and populate_tree(window,index,new_doc,head):return
+    if not new_doc.frames and new_doc.neb_runs:
+        group = FileItem(['NEB / NEB-TS paths'])
+        group.setData(0, Qt.ItemDataRole.UserRole, (index, 'analysis', 'neb'))
+        head.addChild(group)
+    geometry_parent = head
+    if new_doc.vibrations and new_doc.frames:
+        label = ('Frequency calculation structures' if new_doc.calculation_results is not None
+                 and new_doc.calculation_results.program == 'VASP' else 'Geometry / optimization')
+        geometry_parent = FileItem([f'{label} ({len(new_doc.frames)} frames)'])
+        geometry_parent.setData(0, Qt.ItemDataRole.UserRole, (index, len(new_doc.frames) - 1))
+        head.addChild(geometry_parent)
+    if len(new_doc.frames) > 1 or (new_doc.frames and new_doc.vibrations):
+        add_frame_items(window,index,new_doc,geometry_parent,range(len(new_doc.frames)))
+    elif new_doc.frames:
+        window._frame_tree_items[index, 0] = head
+    for analysis_index, analysis in enumerate(new_doc.vibrations):
+        imaginary = sum(mode.imaginary for mode in analysis.modes)
+        title = analysis.purpose or ('Frequencies' if len(new_doc.vibrations) == 1 else f'Frequencies {analysis_index + 1}')
+        group = FileItem([f'{title} ({len(analysis.modes)} modes · {imaginary} imaginary)'])
+        group.setData(0, Qt.ItemDataRole.UserRole, (index, 'frequencies', analysis_index))
+        head.addChild(group)
+        for mode_index, mode in enumerate(analysis.modes):
+            suffix = ' · imaginary' if mode.imaginary else ''
+            if not mode.can_animate:
+                suffix += ' · no displacement data'
+            item = FileItem([f'{mode.number}   {mode.frequency_cm1:.4f} cm⁻¹{suffix}'])
+            strength=[]
+            if mode.ir_intensity is not None:strength.append(f'IR {mode.ir_intensity:.3f}')
+            if mode.raman_activity is not None:strength.append(f'Raman {mode.raman_activity:.3f}')
+            if strength:item.setText(0,item.text(0)+' · '+' · '.join(strength))
+            item.setData(0, Qt.ItemDataRole.UserRole, (index, 'mode', analysis_index, mode_index))
+            details = [f'Mode {mode.number}: {mode.frequency_cm1:.4f} cm⁻¹']
+            if mode.ir_intensity is not None:
+                details.append(f'IR intensity: {mode.ir_intensity:.4f} {mode.ir_intensity_unit}')
+            if mode.symmetry:
+                details.append(f'Symmetry: {mode.symmetry}')
+            item.setToolTip(0, '\n'.join(details))
+            if mode.imaginary:
+                item.setForeground(0, QColor('#c43b35'))
+            group.addChild(item)
+            window._vibration_tree_items[index, analysis_index, mode_index] = item
+        group.setExpanded(True)
+    head.setExpanded(not new_doc.frames or index == 0 or bool(new_doc.vibrations))

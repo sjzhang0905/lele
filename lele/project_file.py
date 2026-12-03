@@ -246,6 +246,9 @@ def validate_state(state):
         for frame in document.frames:
             if not isinstance(frame.info, dict) or len(frame.pbc) != 3 or any(not isinstance(s, str) for s in frame.symbols):
                 raise ValueError('Invalid structure metadata in project.')
+            if 'pinned_selection_plane' in frame.info:
+                from .fitted_plane import validate_saved_fit
+                validate_saved_fit(frame.info['pinned_selection_plane'])
         from .annotations import TextAnnotation
         if not isinstance(document.annotations, list) or any(not isinstance(a, TextAnnotation) for a in document.annotations):
             raise ValueError('Invalid project text annotations.')
@@ -303,7 +306,7 @@ def validate_state(state):
                 raise ValueError('Invalid project display control: ' + key)
         if 'fps' in settings and type(settings['fps']) is not int:
             raise ValueError('Invalid project playback FPS.')
-        for key in ('arrows', 'selected_arrows', 'show_plane', 'nearest_images'):
+        for key in ('arrows', 'selected_arrows', 'show_plane', 'nearest_images', 'keep_plane'):
             if key in settings and type(settings[key]) is not bool:
                 raise ValueError('Invalid project display control: ' + key)
     sequence = state.get('result_sequence')

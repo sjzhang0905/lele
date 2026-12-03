@@ -12,21 +12,7 @@ from .cp2k_results import Cp2kStep, read_cp2k_output, read_cp2k_xyz
 from .legacy_converter import detect_format, ConversionError
 from .output_text import check_load_cancelled, open_output_text
 from .xtb_results import read_xtb_results, read_xtb_xyz
-
-
-def association_role(document):
-    if document.format_name == 'CP2K NEB path':
-        return None
-    results = document.calculation_results
-    if results is not None and results.program in ('CP2K', 'xTB'):
-        if document.format_name in ('CP2K output', 'xTB output'):
-            if any(s.kind in ('optimization', 'md') for s in results.stages):
-                return 'output'
-        if document.format_name in ('CP2K XYZ trajectory', 'xTB optimization trajectory'):
-            return 'trajectory'
-    if document.frames and document.path.suffix.lower() in ('.xyz', '.extxyz'):
-        return 'trajectory'
-    return None
+from .result_availability import association_role
 
 
 def _read_positions(path, program, store=None):

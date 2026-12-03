@@ -20,7 +20,6 @@ from vtkmodules.vtkRenderingCore import vtkActor, vtkPolyDataMapper, vtkGlyph3DM
 from vtkmodules.util.numpy_support import numpy_to_vtk
 from vtkmodules.vtkCommonMath import vtkMatrix4x4
 from vtkmodules.vtkCommonTransforms import vtkTransform
-from vtkmodules.vtkFiltersGeneral import vtkTransformPolyDataFilter
 
 from .core import Frame, Volume, visible_bonds, unit_cell_edges, radius, atom_label_texts, axis_vectors
 from .hydrogen_bonds import hydrogen_bond_links
@@ -636,7 +635,8 @@ class MoleculeRenderer(CrystalRendering):
             else:
                 if mode not in names:
                     source=self.frame if self.boundary_display is not None or source_indices is not None else frame
-                    names[mode] = atom_label_texts(source.symbols, mode, source.info.get('poscar_groups'))
+                    names[mode] = atom_label_texts(source.symbols, mode, source.info.get('poscar_groups'),
+                                                   info=source.info)
                 source_index=(source_indices[i] if source_indices is not None else
                               int(self.boundary_display.source_indices[i]) if self.boundary_display is not None else i)
                 text = names[mode][source_index]

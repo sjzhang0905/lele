@@ -95,3 +95,16 @@ def test_nested_native_runtime_is_checked(bootstrap, remove):
     if remove:native.unlink()
     else:native.write_bytes(b'changed native file contents')
     assert not bootstrap.dependencies_verified()
+
+
+def test_nested_native_record_with_comma_nonascii_and_mixed_case(bootstrap):
+    site = bootstrap.VENV / 'Lib' / 'site-packages'
+    target = site / 'numpy' / 'deep' / '层,2.DlL'
+    target.parent.mkdir()
+    target.write_bytes(b'original')
+    (site / 'numpy-1.0.dist-info' / 'RECORD').write_text(
+        '"numpy/deep/层,2.DlL",,\nnumpy/data.csv,,\n', encoding='utf-8')
+    bootstrap.save_dependency_verification()
+    assert bootstrap.dependencies_verified()
+    target.write_bytes(b'changed native dependency')
+    assert not bootstrap.dependencies_verified()

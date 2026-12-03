@@ -12,7 +12,6 @@ import numpy as np
 
 from .core import Document, Frame, Volume
 from .poscar_labels import read_poscar_groups
-from .siesta_trajectory import load_siesta_history
 from .result_availability import has_calculation_data
 from . import legacy_converter as legacy
 
@@ -101,13 +100,13 @@ def _cube_grid(path: Path) -> Volume:
                   periodic=result.get('periodic',False))
 
 
-def _load_document(filename: str | Path, max_frames: int | None = MAX_FRAMES) -> Document:
+def _read_source(filename, max_frames):
     path = Path(filename).expanduser().resolve()
     if path.suffix.lower() == '.gbw':
         raise ValueError('GBW is no longer supported. Open an ORCA output, Molden file or CUBE instead.')
     if path.suffix.lower() == '.xsf':
         from .xsf_input import read_xsf_document
-        return read_xsf_document(path, max_points=MAX_VOLUME_POINTS, max_frames=max_frames)
+        return read_xsf_document(path, max_points=MAX_VOLUME_POINTS, max_frames=max_frames), 'ase_generic'
     from .vasp_volume_detection import is_vasp_volume, named_vasp_volume_kind
     if is_vasp_volume(path):
         from .volumetric_input import read_vasp_volume_document
@@ -115,10 +114,10 @@ def _load_document(filename: str | Path, max_frames: int | None = MAX_FRAMES) ->
         if named_vasp_volume_kind(path) is None:
             document.note += (' VASP grid identified from file contents; interpreted as CHGCAR charge data. '
                               'For potential or ELF grids retain LOCPOT or ELFCAR in the filename to select their native units.')
-        return document
+        return document, 'vasp_volume'
     if path.suffix.lower() in ('.cube', '.cub'):
         from .volumetric_input import read_cube_document
-        return read_cube_document(path, max_points=MAX_VOLUME_POINTS)
+        return read_cube_document(path, max_points=MAX_VOLUME_POINTS), 'ase_generic'
     if path.name.endswith('.finalensemble.xyz'):
         from .orca_goat import read_goat_ensembles
         ensembles=read_goat_ensembles(path)
@@ -129,7 +128,7 @@ def _load_document(filename: str | Path, max_frames: int | None = MAX_FRAMES) ->
                     c.reference.info.update(goat_ensemble=ei,goat_conformer=c.number,series_key=f'goat:{ei}',series_label=f'GOAT ensemble {ei+1}')
                     frames.append(c.reference)
         if not frames:raise ValueError('No complete conformer coordinates in ensemble XYZ')
-        return Document(path,'ORCA GOAT ensemble',frames)
+        return Document(path,'ORCA GOAT ensemble',frames), 'orca_out'
     if path.name.endswith(('.NEB.log','.interp','.interp.final','_MEP_trj.xyz','_MEP_ALL_trj.xyz')):
         from .orca_neb import companion_prefix,read_xyz_records
         prefix=companion_prefix(path,[])
@@ -138,12 +137,22 @@ def _load_document(filename: str | Path, max_frames: int | None = MAX_FRAMES) ->
         records=read_xyz_records(xyz) if xyz.exists() else []
         if not records:raise ValueError('Open the main NEB output, or place the MEP XYZ beside this NEB results file.')
         if path.name.endswith('_MEP_ALL_trj.xyz') and not Path(str(prefix)+'.NEB.log').exists() and not Path(str(prefix)+'.interp').exists() and not Path(str(prefix)+'_MEP_trj.xyz').exists():
-            return Document(path,'XYZ NEB records (image count unavailable)',records,note='Place the main output/NEB.log beside this file to identify images and iterations.')
-        return Document(path,'ORCA NEB results',[records[0]])
+            return Document(path,'XYZ NEB records (image count unavailable)',records,note='Place the main output/NEB.log beside this file to identify images and iterations.'), 'xyz'
+        return Document(path,'ORCA NEB results',[records[0]]), 'orca_out'
     detection = legacy.detect_format(path, check_volume=False)
+    return _read_detected(path, detection, max_frames), detection.kind
+
+
+def _read_detected(path, detection, max_frames):
     kind = detection.kind
     note = ''
     volume = None
+
+    if kind == 'vasp_in':
+        from .poscar_input import simple_poscar
+        frame = simple_poscar(path)
+        if frame is not None:
+            return Document(path, detection.label, [frame])
 
     if kind == 'gaussian_fchk':
         from .fchk_input import read_fchk
@@ -250,12 +259,14 @@ def _load_document(filename: str | Path, max_frames: int | None = MAX_FRAMES) ->
                 calculation_results=results),kind)
 
     if kind == 'siesta_out':
+        from .siesta_trajectory import load_siesta_history
         frames, note, results = load_siesta_history(path, max_frames, include_results=True)
         if frames or has_calculation_data(results):
             return Document(path, detection.label, frames, note=note, calculation_results=results)
         # Retain the converter fallback when the output has no printed steps.
 
     if path.suffix.lower() == '.ani':
+        from .siesta_trajectory import load_siesta_history
         frames, note, results = load_siesta_history(path, max_frames, include_results=True)
         if frames:
             return Document(path, 'SIESTA ANI trajectory', frames, note=note, calculation_results=results)
@@ -353,35 +364,54 @@ def load_document(filename: str | Path, max_frames: int | None = MAX_FRAMES, *, 
 
 
 def _load_complete_document(filename, max_frames):
-    from .nmr_input import standalone_nmr_kind,read_nmr_results
     path=Path(filename).expanduser().resolve()
     if path.suffix.lower() == '.zip':
         from .cp2k_neb import read_cp2k_neb
         return read_cp2k_neb(path, max_images=max_frames).document()
-    special=standalone_nmr_kind(path) if path.suffix.lower() in ('.out','.log','.data','.txt') else None
+    special = None
+    if path.suffix.lower() in ('.out', '.log', '.data', '.txt'):
+        from .nmr_input import standalone_nmr_kind, read_nmr_results
+        special = standalone_nmr_kind(path)
     if special:
         nmr=read_nmr_results(path,'nmr_output')
         if not nmr:raise ValueError('NMR output detected, but no complete finite shielding results were printed.')
         return Document(path,special,[],nmr_results=nmr,note='NMR results only; no complete reference structure is inferred.')
-    try:document = _load_document(filename, max_frames)
-    except (ValueError,legacy.ConversionError):
-        try:detected=legacy.detect_format(path).kind
-        except Exception:raise
-        nmr=read_nmr_results(path,detected)
-        if not nmr:raise
-        document=Document(path,detected,[],nmr_results=nmr)
     try:
-        from .vasp_volume_detection import VASP_FIELD_NAMES
-        kind = ('vasp_volume' if document.format_name in {'VASP '+name for name in VASP_FIELD_NAMES}
-                else legacy.detect_format(document.path, check_volume=False).kind)
-    except Exception:kind = 'siesta_out' if document.path.suffix.lower()=='.ani' else document.format_name
+        document, kind = _read_source(path, max_frames)
+    except (ValueError, legacy.ConversionError) as exc:
+        from .trajectory_io import FrameLimitExceeded
+        if isinstance(exc, FrameLimitExceeded):
+            raise
+        detection = legacy.detect_format(path)
+        kind = detection.kind
+        from .nmr_input import read_nmr_results
+        nmr = read_nmr_results(path, kind)
+        if nmr:
+            document = Document(path, kind, [], nmr_results=nmr)
+        elif kind in ('gaussian_out', 'orca_out'):
+            # The geometry readers have already tried their normal fallbacks.
+            # Accept printed properties without inferring a reference frame.
+            from .calculation_results import read_calculation_results
+            from .gaussian_properties import read_gaussian_properties, read_orca_properties
+            results = read_calculation_results(path, kind)
+            if results.frames(max_frames):
+                raise
+            dipoles, spectra = (read_gaussian_properties(path) if kind == 'gaussian_out'
+                                else read_orca_properties(path, results))
+            if not dipoles and not any(s.transitions for s in spectra):
+                raise
+            document = Document(path, detection.label, [], calculation_results=results,
+                dipoles=dipoles, electronic_spectra=spectra,
+                note='Printed electronic properties only. No complete reference structure was loaded.')
+        else:
+            raise
     if document.format_name.startswith('ORCA') and kind not in ('orca_in', 'molden'):
         kind='orca_out'
     for frame in document.frames:
         frame.info['source_kind'] = kind
         frame.info['source_format'] = document.format_name
         if frame.energy_ev is not None and not np.isfinite(frame.energy_ev):frame.energy_ev = None
-    if kind == 'gaussian_out':
+    if kind == 'gaussian_out' and not (document.dipoles or document.electronic_spectra):
         from .gaussian_properties import read_gaussian_properties
         document.dipoles, document.electronic_spectra = read_gaussian_properties(document.path)
     for analysis in document.vibrations:
@@ -391,7 +421,8 @@ def _load_complete_document(filename, max_frames):
         document.calculation_results=read_calculation_results(document.path,kind)
     if kind == 'orca_out':
         from .gaussian_properties import read_orca_properties
-        document.dipoles,document.electronic_spectra=read_orca_properties(document.path,document.calculation_results)
+        if not (document.dipoles or document.electronic_spectra):
+            document.dipoles,document.electronic_spectra=read_orca_properties(document.path,document.calculation_results)
         from .orca_neb import attach_neb
         from .orca_goat import attach_goat
         from .orca_soc import read_soc
@@ -402,7 +433,8 @@ def _load_complete_document(filename, max_frames):
         for frame in document.frames:
             frame.info.setdefault('source_kind',kind)
             frame.info.setdefault('source_format',document.format_name)
-    if kind != 'vasp_out' and not document.nmr_results:
+    if kind in ('gaussian_out', 'orca_out', 'cp2k_out', 'qe_out', 'nwchem_out', 'nmr_output') and not document.nmr_results:
+        from .nmr_input import read_nmr_results
         document.nmr_results=read_nmr_results(document.path,kind,document)
     from .atom_constraints import attach_document_constraints
     attach_document_constraints(document, kind)

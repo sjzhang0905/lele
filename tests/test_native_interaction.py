@@ -169,7 +169,8 @@ class NativeInteractionTests(TestCase):
     def test_no_duplicate_label_option_or_old_vtk_pick_observers(self):
         src = (Path(__file__).resolve().parents[1] / 'lele' / 'app.py').read_text()
         self.assertNotIn('Element + index (per element)', src)
-        self.assertIn('files_tree.currentItemChanged.connect(self._tree_current_changed)', src)
+        layout = (Path(__file__).resolve().parents[1] / 'lele' / 'window_layout.py').read_text(encoding='utf-8')
+        self.assertIn('files_tree.currentItemChanged.connect(w._tree_current_changed)', layout)
         self.assertIn('self.vtk.atomClick.connect(self._pick_from_canvas)', src)
         self.assertNotIn("AddObserver('LeftButtonReleaseEvent'", src)
 

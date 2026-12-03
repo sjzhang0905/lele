@@ -48,7 +48,7 @@ class FragmentPanPreview:
                 continue
             if mode not in label_names:
                 label_names[mode] = atom_label_texts(source_frame.symbols, mode,
-                    source_frame.info.get('poscar_groups'))
+                    source_frame.info.get('poscar_groups'), info=source_frame.info)
             frame.atom_appearance[i] = replace(style, label_mode='Custom',
                 label_text=label_names[mode][source_index])
 

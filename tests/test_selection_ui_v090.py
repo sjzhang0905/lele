@@ -118,7 +118,10 @@ class SelectionWorkflowTests(unittest.TestCase):
             self.assertEqual(w.render_options.dipole_mode,'Total');self.assertIn('transition_0_1',suffix)
         with patch.object(w,'save_png',side_effect=save):w.dipole_panel.save_image.click()
         self.assertEqual(w.render_options.dipole_mode,'Off')
-        for button,name,count in [(w.dipole_panel.export_data,'dipoles.csv',5),(w.dipole_panel.export_transitions,'td.csv',3)]:
+        from lele.transition_dialog import TransitionDialog
+        transitions = TransitionDialog(w.doc, w)
+        self.addCleanup(transitions.deleteLater)
+        for button,name,count in [(w.dipole_panel.export_data,'dipoles.csv',5),(transitions.export_button,'td.csv',3)]:
             path=Path(self.temp.name)/name
             with patch('lele.restored_actions.QFileDialog.getSaveFileName',return_value=(str(path),'')):button.click()
             self.assertEqual(len(list(csv.DictReader(path.open(encoding='utf-8-sig')))),count)
@@ -161,7 +164,10 @@ class SelectionWorkflowTests(unittest.TestCase):
         from lele.spectrum_dialog import SpectrumDialog
         document=self.attach_properties();d=SpectrumDialog(document,'UV-Vis',self.window);self.addCleanup(d.deleteLater)
         self.assertEqual(d.table.rowCount(),3);self.assertEqual(d.table.columnCount(),10)
-        for button,name,count in [(d.save_transitions,'raw.csv',4),(d.save_curve,'curve.csv',5001)]:
+        from lele.transition_dialog import TransitionDialog
+        transitions = TransitionDialog(document, self.window)
+        self.addCleanup(transitions.deleteLater)
+        for button,name,count in [(transitions.export_button,'raw.csv',4),(d.save_curve,'curve.csv',5001)]:
             path=Path(self.temp.name)/name
             with patch('lele.spectrum_dialog.QFileDialog.getSaveFileName',return_value=(str(path),'')):button.click()
             self.assertEqual(len(path.read_text(encoding='utf-8-sig').splitlines()),count)

@@ -37,7 +37,7 @@ def test_xyz_comments_match_ase(comment):
     assert _plain_xyz_info(comment) == expected
 
 
-@pytest.mark.parametrize('count', [1, 2, 32, 33])
+@pytest.mark.parametrize('count', [1, 2, 32, 33, 128, 129])
 def test_small_neighbor_search_matches_tree(count):
     from scipy.spatial import cKDTree
     positions = np.random.default_rng(count).random((count, 3))
@@ -51,6 +51,27 @@ def test_short_contact_strict_boundary():
     for x, expected in ((np.nextafter(.6, 0.), 1), (.6, 0), (np.nextafter(.6, 1.), 0)):
         frame = Frame(['H', 'H'], [[0, 0, 0], [x, 0, 0]])
         assert len(short_contact_details(frame)) == expected
+
+
+@pytest.mark.parametrize('pbc', [(True, True, True), (True, True, False), (False, True, False)])
+@pytest.mark.parametrize('count,cutoff', [(1, 3.1), (8, 2.2), (32, 1.4), (128, .5), (129, .5), (3, 8.)])
+def test_periodic_first_structure_matches_ase(pbc, count, cutoff):
+    from ase.neighborlist import primitive_neighbor_list
+    from lele.periodic_geometry import periodic_neighbors
+    cell = np.array([[3., 0., 0.], [1.7, 3., 0.], [.7, 1., 3.]])
+    f = np.random.default_rng(count).uniform(-2., 3., (count, 3))
+    f[:, np.logical_not(pbc)] %= 1.
+    frame = Frame(['C']*count, f @ cell, cell, pbc)
+
+    def result(first, second, vectors, shifts):
+        np.testing.assert_allclose(vectors, frame.positions[second] - frame.positions[first] + shifts @ cell,
+                                   atol=1.e-12)
+        rows = {(i, j, tuple(s)) for i, j, s in zip(first, second, shifts)}
+        assert len(rows) == len(first)
+        return rows
+
+    expected = primitive_neighbor_list('ijDS', pbc, cell, frame.positions, cutoff)
+    assert result(*periodic_neighbors(frame, cutoff)) == result(*expected)
 
 
 def test_occlusion_uses_the_correct_periodic_image():

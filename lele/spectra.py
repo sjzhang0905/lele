@@ -42,7 +42,10 @@ def simulated_spectrum(document,kind='IR',calculation=0,*,fwhm=15.,shape='Gaussi
     if kind=='UV-Vis':
         transitions=[t for t in document.electronic_spectra[calculation].transitions if t.oscillator_strength is not None]
         centers=[t.energy_ev for t in transitions];strengths=[t.oscillator_strength for t in transitions]
-        if not centers:raise ValueError('No TD transitions in this calculation')
+        if not centers:
+            if document.electronic_spectra[calculation].transitions:
+                raise ValueError('No printed oscillator strengths. See Analysis → Excited-state transitions for the energy table.')
+            raise ValueError('No TD transitions in this calculation')
         low=max(.05,min(centers)-max(1.,5*fwhm));high=max(centers)+max(1.,5*fwhm)
         x=np.linspace(HC_EV_NM/high,HC_EV_NM/low,points) if wavelength else np.linspace(low,high,points)
         energy=HC_EV_NM/x if wavelength else x

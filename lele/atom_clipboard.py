@@ -110,6 +110,8 @@ def paste_atoms(target,fragment,point,cutoff=1.0):
     from .site_occupancy import site_species
     occupancies=([site_species(target,i) for i in range(n)]+[site_species(fragment,i) for i in range(count)]
                  if 'site_occupancies' in target.info or 'site_occupancies' in fragment.info else None)
+    if 'atomic_charge_rows' in target.info:
+        target.info['atomic_charge_rows'] = list(target.info['atomic_charge_rows']) + [None] * count
     target.symbols+=fragment.symbols
     target.positions=np.concatenate((target.positions,fragment.positions+np.asarray(point)),axis=0)
     if occupancies is not None:target.info['site_occupancies']=occupancies

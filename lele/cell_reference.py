@@ -7,13 +7,7 @@ import numpy as np
 
 from .output_text import read_output_lines
 from .periodic_geometry import full_cell, valid_periodic_cell
-
-
-def accepts_cell_reference(document):
-    from .trajectory_link import association_role
-    role = association_role(document)
-    return (role == 'output' and document.format_name == 'CP2K output'
-            or role == 'trajectory' and document.format_name != 'xTB optimization trajectory')
+from .result_availability import accepts_cell_reference
 
 
 def reference_labels(reference):

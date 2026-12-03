@@ -55,6 +55,9 @@ class EditHistoryActions:
         view = self._document_views[id(document)]
         selection = list(self.selection if active else view.selection)
         kind = item[0]
+        if kind == 'charges':
+            from .charge_workflow import exchange_charges
+            return exchange_charges(self, item)
         if kind == 'surface_hide':
             inverse = (kind, index, view.options.volume_hidden_regions)
             if not active:

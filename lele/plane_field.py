@@ -8,8 +8,7 @@ from itertools import product
 import numpy as np
 from .crystal_planes import clip_polygon
 from .crystal_settings import DEFAULT_CONTOUR_COUNT, MAX_CONTOUR_COUNT, FIELD_STYLE_KEYS
-
-FIELD_PALETTES = ('Auto', 'Blue-white-red', 'Viridis')
+from .slice_colors import DIVERGING, FIELD_PALETTES
 
 
 def default_plane_style():
@@ -142,7 +141,7 @@ def plane_color_limits(volume, values, style):
     limits = style['field_range']
     if limits is not None:return palette, tuple(limits)
     if elf:return palette,(0.,1.)
-    if palette == 'Blue-white-red':
+    if palette in DIVERGING:
         bound=max(float(np.max(np.abs(values))),1e-12)
         return palette,(-bound,bound)
     low, high=float(values.min()),float(values.max())

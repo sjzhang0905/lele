@@ -4,7 +4,11 @@ from vtkmodules.vtkCommonDataModel import vtkImageData, vtkPolyData, vtkPlane
 from vtkmodules.vtkCommonMath import vtkMatrix4x4
 from vtkmodules.vtkCommonTransforms import vtkTransform
 from vtkmodules.vtkFiltersCore import vtkContourFilter
-from vtkmodules.vtkFiltersGeneral import vtkTransformPolyDataFilter
+from vtkmodules.vtkCommonCore import vtkVersion
+if (vtkVersion.GetVTKMajorVersion(), vtkVersion.GetVTKMinorVersion()) >= (9, 7):
+    from vtkmodules.vtkFiltersGeneral import vtkTransformFilter as PolyTransform
+else:
+    from vtkmodules.vtkFiltersGeneral import vtkTransformPolyDataFilter as PolyTransform
 from vtkmodules.vtkRenderingCore import vtkActor, vtkPolyDataMapper, vtkColorTransferFunction
 from vtkmodules.util.numpy_support import numpy_to_vtk, vtk_to_numpy
 from .field_legend import field_legend
@@ -213,7 +217,7 @@ def draw_volume(draw, volume, specs, fields=()):
             contour.AddObserver('ProgressEvent', lambda a, _: ui_checkpoint('Computing isosurface', a.GetProgress(), 1))
             contour.Update()
             contours[level] = contour
-        transformed=vtkTransformPolyDataFilter();transformed.SetInputConnection(contour.GetOutputPort())
+        transformed=PolyTransform();transformed.SetInputConnection(contour.GetOutputPort())
         transformed.SetTransform(transform);transformed.Update()
         poly=transformed.GetOutput()
         if not poly.GetNumberOfPoints():
@@ -254,7 +258,7 @@ def draw_volume(draw, volume, specs, fields=()):
             tile_poly=poly;tile_filter=transformed
             if np.any(shift):
                 translation=vtkTransform();translation.Translate(*shift)
-                tile_filter=vtkTransformPolyDataFilter();tile_filter.SetInputData(poly)
+                tile_filter=PolyTransform();tile_filter.SetInputData(poly)
                 tile_filter.SetTransform(translation);tile_filter.Update()
                 tile_poly=tile_filter.GetOutput()
                 draw._keepalive.append((tile_filter,translation))

@@ -55,8 +55,8 @@ def test_results_only_wavecar_gui(gui,tmp_path):
     w._attach_loaded_document(document)
     assert w.frame is None
     assert w.canvas_stack.currentWidget() is w.results_only_page
-    assert w.results_orbital_button.isEnabled()
-    w.results_orbital_button.click()
+    assert w.orbital_action.isEnabled()
+    w.orbital_action.trigger()
     dialog=w._analysis_windows[-1]
     assert dialog.table.rowCount()==2
     dialog.close()

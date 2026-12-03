@@ -35,7 +35,7 @@ def test_three_bottom_regions_and_compact_fragment_buttons(gui):
     assert w.lower_splitter.count()==3
     assert [w.lower_splitter.widget(i) for i in range(3)]==[
         w.bottom_control_tabs,w.tabs,w.selection_tabs]
-    assert [w.selection_tabs.tabText(i) for i in range(3)]==['Current selection','Fragment','Atoms selection']
+    assert [w.selection_tabs.tabText(i) for i in range(3)]==['Selected','Fragments','Query']
     w.selection_tabs.setCurrentWidget(w.fragment_panel);gui.app.processEvents()
     for button in (w.fragment_panel.save_button,w.fragment_panel.delete_button,
                    w.fragment_panel.front_button,w.fragment_panel.back_button):

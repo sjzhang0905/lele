@@ -14,7 +14,7 @@ from lele.app import LELEWindow
 marks = {'imports_s': time.perf_counter() - start}
 app = QApplication(['Startup benchmark'])
 app.setStyle('Fusion')
-window = LELEWindow()
+window = getattr(LELEWindow, 'desktop', LELEWindow)()
 marks['constructed_s'] = time.perf_counter() - start
 
 
@@ -31,7 +31,7 @@ window.welcome_page.title_label.installEventFilter(probe)
 
 def check():
     if window._backend_state == 'failed':
-        print(window._backend_loader.error, file=sys.stderr)
+        print(window._backend_loader.error or window._graphics_error, file=sys.stderr)
         app.exit(1)
     elif window._backend_state == 'ready':
         marks['ready_s'] = time.perf_counter() - start

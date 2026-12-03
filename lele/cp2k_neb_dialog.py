@@ -30,7 +30,7 @@ class Cp2kNebDialog(NebPathDialog):
         self.slider.setToolTip('Release to view a complete BAND step')
         row.addWidget(self.slider, 1)
         self.open_images = QPushButton('Open replicas on main canvas')
-        self.open_images.setToolTip('Use the Files slider to browse the full structures at this step')
+        self.open_images.setToolTip('Use the Data slider to browse the full structures at this step')
         row.addWidget(self.open_images)
         self.open_images.clicked.connect(self.open_replicas)
         self.table.cellDoubleClicked.connect(lambda i, _: self.open_replicas(index=i))

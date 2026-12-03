@@ -1,8 +1,10 @@
 """Volumetric field selection and explicit molecular-orbital evaluation."""
-from PySide6.QtCore import QSignalBlocker
+from PySide6.QtCore import Qt, QSignalBlocker
 from .edit_history import record_edit
-from .panel_controls import PanelComboBox
-from PySide6.QtWidgets import QLabel, QDoubleSpinBox, QPushButton, QHBoxLayout, QVBoxLayout, QGroupBox, QFormLayout, QCheckBox
+from .panel_controls import PanelComboBox, compact_panel_editors, compact_panel_sliders
+from .numeric_controls import IsovalueSpinBox
+from PySide6.QtWidgets import (QLabel, QDoubleSpinBox, QPushButton, QHBoxLayout, QVBoxLayout,
+                               QGroupBox, QFormLayout, QCheckBox, QSlider)
 from .dialog_policy import QMessageBox, QColorDialog, QDialog
 from .operations import run_data_task
 from .output_text import LoadCancelled
@@ -34,6 +36,10 @@ def select_field(document, index):
 
 
 class FieldActions:
+    def show_work_function(self):
+        from .work_function_dialog import WorkFunctionDialog
+        return self._show_analysis_window(WorkFunctionDialog(self, document=self.doc))
+
     def open_field_pair(self, mode):
         from pathlib import Path
         from .field_pair_dialog import FieldPairDialog
@@ -51,6 +57,51 @@ class FieldActions:
                 self.statusBar().showMessage(' '.join(warnings), 12000)
         finally:
             dialog.deleteLater()
+
+    def _ensure_field_panel(self):
+        field_outer = getattr(self, '_pending_field_layout', None)
+        if field_outer is None:
+            return
+        self._pending_field_layout = None
+        volume_group = QGroupBox('Volumetric fields / orbitals')
+        volume_form = QFormLayout(volume_group)
+        self._build_field_controls(volume_form)
+        self.volume_check = QCheckBox('Show isosurfaces')
+        self.volume_check.setChecked(True)
+        self.volume_check.toggled.connect(lambda v: self._set_option('show_volume', v))
+        self.surface_form.insertRow(0, self.volume_check)
+        self.iso_spin = IsovalueSpinBox()
+        self.iso_spin.setValue(.035)
+        self.iso_spin.valueChanged.connect(lambda v: self._set_option('volume_iso', v))
+        iso_row = QHBoxLayout()
+        iso_row.addWidget(self.iso_spin)
+        self.iso_apply_button = QPushButton('Apply')
+        self.iso_apply_button.setFixedWidth(60)
+        self.iso_apply_button.clicked.connect(self.iso_spin.interpretText)
+        iso_row.addWidget(self.iso_apply_button)
+        iso_row.addStretch(1)
+        self.surface_form.insertRow(1, 'Positive / shared |isovalue|', iso_row)
+        iso_hint = QLabel('Type a value (e.g. 1.25e-5), then Enter or Apply.')
+        iso_hint.setWordWrap(True)
+        self.surface_form.insertRow(2, iso_hint)
+        self.opacity_slider = QSlider(Qt.Orientation.Horizontal)
+        self.opacity_slider.setRange(5, 100)
+        self.opacity_slider.setValue(round(self.render_options.volume_opacity * 100))
+        self.opacity_slider.valueChanged.connect(lambda v: self._set_option('volume_opacity', v / 100))
+        self.surface_form.insertRow(3, 'Positive / shared opacity', self.opacity_slider)
+        field_outer.addWidget(volume_group)
+
+        field_outer.addStretch(1)
+        # Field now lives in the narrow sidebar: stack form labels above
+        # editors, keeping scientific-number input and Apply fully visible.
+        field_body = field_outer.parentWidget()
+        compact_panel_editors(field_body)
+        for field_form in field_body.findChildren(QFormLayout):
+            field_form.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapAllRows)
+        for field_label in field_body.findChildren(QLabel):
+            field_label.setWordWrap(True)
+
+        compact_panel_sliders(field_body)
 
     def _build_field_controls(self, form):
         self.field_combo = PanelComboBox()
@@ -154,6 +205,12 @@ class FieldActions:
         form.addRow(self.surface_group)
         self.slice_button=QPushButton('Planar slice…');self.slice_button.clicked.connect(self._show_field_slice)
         form.addRow(self.slice_button)
+        self.average_button = QPushButton('Planar average…')
+        self.average_button.clicked.connect(lambda: self._show_field_profile('planes'))
+        form.addRow(self.average_button)
+        self.line_profile_button = QPushButton('Line between atoms…')
+        self.line_profile_button.clicked.connect(lambda: self._show_field_profile('line'))
+        form.addRow(self.line_profile_button)
         self.surface_hide_check=QCheckBox('Rectangle hide (through depth)')
         self.surface_hide_check.setToolTip('Drag a rectangle on the canvas to hide every isosurface portion inside it, through the full depth. Atoms, bonds and source grids are unchanged. Esc exits; Ctrl+Z undoes the last hide.')
         self.surface_hide_check.toggled.connect(self._set_surface_hide)
@@ -280,6 +337,25 @@ class FieldActions:
         from .field_slice_dialog import FieldSliceDialog
         return self._show_analysis_window(FieldSliceDialog(self.doc.volume,self))
 
+    def _show_field_profile(self, mode):
+        if self.doc is None or self.doc.volume is None:
+            return
+        frame = getattr(self, 'frame', None)
+        if mode == 'line' and (frame is None or not frame.symbols):
+            return
+        from .field_profile_dialog import FieldProfileDialog
+        from .boundary_selection import selected_images
+        volume, doc = self.doc.volume, self.doc
+
+        def picks():
+            if self.doc is not doc or self.frame is not frame or self.doc.volume is not volume:
+                raise ValueError('Return to the original structure, frame and dataset to select atoms.')
+            return selected_images(self)
+
+        dialog = FieldProfileDialog(volume, frame, mode, self, source=doc.path,
+                                    fitted=getattr(self, '_plane_fit', None), picks=picks)
+        return self._show_analysis_window(dialog)
+
     def _field_arithmetic(self):
         from .field_arithmetic_dialog import FieldArithmeticDialog
         from .field_arithmetic import append_field_result
@@ -341,6 +417,9 @@ class FieldActions:
             if custom else 'Basic +/− controls active. Add layers to overlay fields or color a surface by ESP.')
         attached=self.doc is not None and self.doc.volume is not None
         self.slice_button.setEnabled(attached);self.field_export_button.setEnabled(attached and bool(self.doc.frames))
+        self.average_button.setEnabled(attached)
+        frame = getattr(self, 'frame', None) if attached else None
+        self.line_profile_button.setEnabled(frame is not None and bool(frame.symbols))
         self.field_arithmetic_button.setEnabled(attached and bool(self.doc.frames))
         self.field_import_button.setEnabled(self.doc is not None and bool(self.doc.frames) and
             not (self.doc.modified and self.doc.volume is None))

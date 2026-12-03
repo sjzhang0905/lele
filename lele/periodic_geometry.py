@@ -12,7 +12,8 @@ from itertools import product
 from functools import lru_cache
 import numpy as np
 
-from .core import Frame, canonical_pair, nearby_pairs, radius
+from .core import Frame, SMALL_PAIR_LIMIT, canonical_pair, nearby_pairs, radius
+from .pair_candidates import unique_image_neighbors
 
 
 @lru_cache(maxsize=128)
@@ -77,13 +78,35 @@ def _reduced_cell(cell_values, pbc):
     return np.asarray(reduced), np.asarray(operation, dtype=int)
 
 
-def periodic_neighbors(frame, cutoff, positions=None):
-    """Complete cutoff search in a reduced basis, shifts in the source basis.
+def _small_neighbors(pbc, cell, xyz, cutoff):
+    """Exact directed pairs in a small cell, including translated self-images.
 
-    The ASE neighbor list derives its search from reciprocal face distances;
-    no fixed image stencil is imposed on a non-reduced input lattice.
+    For |d| < cutoff the magnitude of fractional component k is bounded by
+    cutoff times the norm of inverse-cell column k. Rounding the center
+    of each pair's search adds at most 1/2 to that bound. The center need
+    not itself be the closest image, e.g. in a skew cell.
     """
-    from ase.neighborlist import primitive_neighbor_list
+    inv = np.linalg.inv(cell)
+    bound = np.where(pbc, cutoff * np.linalg.norm(inv, axis=0), 0.)
+    if np.any(bound >= 2.5):
+        return None
+    spread = np.floor(bound + .5 + 1.e-10).astype(int)
+    if len(xyz)**2 * np.prod(2 * spread + 1) > 32768:
+        return None
+    offsets = np.array(list(product(*(range(-w, w+1) for w in spread))))
+    delta = xyz[None, :, :] - xyz[:, None, :]
+    center = -np.rint(np.where(pbc, delta @ inv, 0.)).astype(int)
+    shifts = center[:, :, None, :] + offsets
+    vectors = delta[:, :, None, :] + shifts @ cell
+    keep = np.linalg.norm(vectors, axis=-1) < cutoff
+    idx = np.arange(len(xyz))
+    keep[idx, idx, len(offsets)//2] = False  # Only exclude self at zero shift.
+    i, j, image = np.nonzero(keep)
+    return i, j, vectors[i, j, image], shifts[i, j, image]
+
+
+def periodic_neighbors(frame, cutoff, positions=None):
+    """Complete cutoff search in a reduced basis, shifts in the source basis."""
     cell = periodic_basis(frame)
     if cell is None:
         pbc = (False, False, False)
@@ -92,7 +115,17 @@ def periodic_neighbors(frame, cutoff, positions=None):
     else:
         pbc = frame.pbc
         reduced, operation = _reduced_cell(tuple(cell.ravel()), pbc)
-    xyz = frame.positions if positions is None else positions
+    xyz = frame.positions if positions is None else np.asarray(positions, dtype=float)
+    if len(xyz) <= SMALL_PAIR_LIMIT and cutoff > 0:
+        found = _small_neighbors(pbc, reduced, xyz, cutoff)
+        if found is not None:
+            i, j, vectors, shifts = found
+            return i, j, vectors, shifts @ operation
+    found = unique_image_neighbors(pbc, reduced, xyz, cutoff)
+    if found is not None:
+        i, j, vectors, shifts = found
+        return i, j, vectors, shifts @ operation
+    from ase.neighborlist import primitive_neighbor_list
     i, j, vectors, shifts = primitive_neighbor_list('ijDS', pbc, reduced, xyz, float(cutoff))
     return i, j, vectors, shifts @ operation
 

@@ -5,6 +5,7 @@ from PySide6.QtWidgets import (QWidget,QFormLayout,QHBoxLayout,QCheckBox,
 from .panel_controls import PanelComboBox
 from .numeric_controls import IsovalueSpinBox
 from .crystal_settings import DEFAULT_CONTOUR_COUNT, MAX_CONTOUR_COUNT
+from .slice_colors import FIELD_PALETTES, PALETTE_HINT
 
 
 def contour_count_spin():
@@ -34,7 +35,9 @@ class PlaneFieldControls(QWidget):
         self.field=QCheckBox('Color plane by active field');self.field.setChecked(True)
         self.field.setToolTip('Samples the active Dataset on this plane; independent of Isosurface signs and Show isosurfaces.')
         form.addRow(self.field)
-        self.palette=PanelComboBox();self.palette.addItems(['Auto','Blue-white-red','Viridis']);form.addRow('Slice colors',self.palette)
+        self.palette=PanelComboBox();self.palette.addItems(FIELD_PALETTES)
+        self.palette.setToolTip(PALETTE_HINT)
+        form.addRow('Slice colors',self.palette)
         self.fixed=QCheckBox('Fixed slice color range');form.addRow(self.fixed)
         self.minimum=SliceRangeSpinBox();self.maximum=SliceRangeSpinBox()
         for spin in (self.minimum,self.maximum):

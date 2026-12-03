@@ -7,8 +7,6 @@ from .crystal_settings import POLYHEDRA_KEYS
 
 class CrystalActions:
     def _install_crystal_controls(self):
-        self.crystal_action=self._action(self.edit_menu,'Crystal tools…',lambda:self._show_crystal_tools(0))
-        self.crystal_action.setEnabled(False)
         # Keep internal action handles for capability checks; a single menu
         # entry opens all crystal tabs rather than three duplicate entrances.
         self.lattice_planes_action = QAction('Lattice planes / cuts…', self)
