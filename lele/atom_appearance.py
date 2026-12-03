@@ -5,7 +5,7 @@ from math import isfinite
 
 LABEL_MODES = ('None', 'Element', 'Index (1..N)',
                'Element + index (global)', 'ORCA index (0..N-1)',
-               'VESTA (POSCAR groups)')
+               'VESTA (POSCAR groups)', 'Charge')
 LEGACY_ORCA_LABEL = 'Element + ORCA index'
 ATOM_REPRESENTATIONS = ('Global', 'Ball and stick', 'Space filling', 'Sticks', 'Wireframe')
 

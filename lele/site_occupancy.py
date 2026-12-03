@@ -159,7 +159,8 @@ def subset_info(info,indices):
         out['neb_caterpillar_atoms'] = [dict(record, index=mapping[record['index']])
                                         for record in info.get('neb_caterpillar_atoms', ())
                                         if record['index'] in mapping]
-    for key in ('site_occupancies','atom_source_order','vasp_fixed_axes','fixed_axes','poscar_block_ids','qe_masses_amu'):
+    for key in ('site_occupancies','atom_source_order','vasp_fixed_axes','fixed_axes','poscar_block_ids',
+                'qe_masses_amu', 'atomic_charge_rows'):
         if key in info:out[key]=[deepcopy(info[key][i]) for i in indices]
     if 'qe_forces_ev_ang' in info:
         out['qe_forces_ev_ang']=np.asarray(info['qe_forces_ev_ang'])[indices].copy()

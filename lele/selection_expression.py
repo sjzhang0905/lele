@@ -17,7 +17,7 @@ DISTANCE_PAIR_BLOCK = 8192  # Maximum periodic pair vectors passed to ASE at onc
 
 SELECTION_EXPRESSION_HELP = """Atom selection expressions
 
-Enter an expression in Atoms selection and press Enter or Apply expression.
+Enter an expression in Query and press Enter or Apply expression.
 This is a supported subset of VMD-style syntax, not the complete VMD language.
 Expression selection replaces the current selection. The index-entry rows below
 remain an independent selection method and are not combined with the expression.

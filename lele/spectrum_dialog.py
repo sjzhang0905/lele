@@ -8,7 +8,7 @@ from .dialog_policy import QDialog, QFileDialog, QMessageBox
 
 
 class SpectrumDialog(QDialog):
-    def __init__(self,document,kind='IR',parent=None):
+    def __init__(self,document,kind='IR',parent=None, *, initial_calculation=0):
         super().__init__(parent);self.document=document;self.setWindowTitle('Simulated spectra — '+document.path.name);self.resize(1000,800)
         from matplotlib.figure import Figure
         from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
@@ -33,22 +33,27 @@ class SpectrumDialog(QDialog):
         layout.addWidget(NavigationToolbar2QT(self.canvas,self));layout.addWidget(self.canvas,2)
         self.table=QTableWidget();self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers);layout.addWidget(self.table,1)
         self.save_curve=QPushButton('Save spectrum CSV…');self.save_curve.clicked.connect(self.export_curve);layout.addWidget(self.save_curve)
-        self.save_transitions=QPushButton('Export transition table CSV…');self.save_transitions.clicked.connect(self.export_transitions);layout.addWidget(self.save_transitions)
+        self.save_curve.setToolTip('Export the broadened curve. For raw transitions use Analysis → Excited-state transitions.')
         self.kind.currentTextChanged.connect(self._set_kind)
         for widget in (self.calculation,self.shape,self.axis):widget.currentIndexChanged.connect(self.redraw)
         for widget in (self.fwhm,self.scale,self.laser,self.temperature):widget.valueChanged.connect(self.redraw)
-        self._set_kind()
+        self._set_kind(index=initial_calculation)
 
-    def _set_kind(self,*_):
+    def _set_kind(self,*_,index=None):
+        if index is None:
+            from .workspace_commands import first_spectrum
+            _, index = first_spectrum(self.document, self.kind.currentText())
         from PySide6.QtCore import QSignalBlocker
         uv=self.kind.currentText()=='UV-Vis'
         with QSignalBlocker(self.calculation):
             self.calculation.clear();count=len(self.document.electronic_spectra if uv else self.document.vibrations)
             self.calculation.addItems([f'Calculation {i+1}'+(' · '+self.document.electronic_spectra[i].label
                 if uv and self.document.electronic_spectra[i].label else '') for i in range(count)])
+            if 0 < index < count:
+                self.calculation.setCurrentIndex(index)
         with QSignalBlocker(self.fwhm):self.fwhm.setValue(.3 if uv else 15.);self.fwhm.setSuffix(' eV' if uv else ' cm⁻¹')
         self.scale.setEnabled(not uv);self.laser.setEnabled(self.kind.currentText()=='Raman');self.temperature.setEnabled(self.laser.isEnabled())
-        self.axis.setEnabled(uv);self.save_transitions.setVisible(uv);self.redraw()
+        self.axis.setEnabled(uv);self.redraw()
 
     @gui_operation('Preparing spectrum')
     def redraw(self,*_):
@@ -108,11 +113,3 @@ class SpectrumDialog(QDialog):
                     with ui_operation(self,'Exporting spectrum'):
                         writer=csv.writer(f);writer.writerow([label,'relative_intensity']);writer.writerows(progress_items(zip(x,y),'Writing spectrum CSV',len(x)))
             except OSError as ex:QMessageBox.warning(self,'Export failed',str(ex))
-
-    def export_transitions(self):
-        from .property_export import export_transitions
-        calc=self.calculation.currentIndex()
-        path,_=QFileDialog.getSaveFileName(self,'Export transition table',str(self.document.path.with_name(f'{self.document.path.stem}_td_{calc+1}_transitions.csv')),'CSV (*.csv)')
-        if path:
-            try:run_data_task(self,'Exporting transitions',lambda:export_transitions(path,self.document,calc))
-            except (ValueError,OSError) as ex:QMessageBox.warning(self,'Export failed',str(ex))

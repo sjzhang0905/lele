@@ -26,13 +26,6 @@ def camera_from_data(data):
 
 
 class ProjectActions:
-    def _install_project_actions(self):
-        self._project_path = None
-        self.open_project_action = self._action(self.file_menu, 'Open project…', self.open_project_dialog, 'Ctrl+Alt+O')
-        self.save_project_action = self._action(self.file_menu, 'Save project…', self.save_project_dialog, 'Ctrl+Alt+S')
-        self.save_project_as_action = self._action(self.file_menu, 'Save project as…', lambda:self.save_project_dialog(force_dialog=True))
-        self.save_project_action.setEnabled(False);self.save_project_as_action.setEnabled(False)
-
     def open_project_dialog(self):
         path, _ = QFileDialog.getOpenFileName(self, 'Open LELE project', '', 'LELE project (*.lele)')
         if path:self.open_path(path)
@@ -91,6 +84,8 @@ class ProjectActions:
         return True
 
     def _load_project_path(self, path):
+        self._ensure_workspace()
+        self._ensure_field_panel()
         from .project_file import load_project
         def read_state():
             from .core import prepare_view_neighbors

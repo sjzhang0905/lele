@@ -4,13 +4,14 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PySide6.QtCore import QRectF, QSize, Qt, QTimer
+from PySide6.QtCore import QEvent, QRectF, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QGuiApplication, QPainter, QPalette, QPixmap, QTransform
 from PySide6.QtWidgets import (QGridLayout, QHBoxLayout, QLabel,
                                QScrollArea, QSizePolicy, QVBoxLayout, QWidget)
 
 from . import (APP_CONTACT_EMAIL, APP_CONTACT_EMAIL_SECONDARY, APP_FULL_NAME, APP_MANUAL_URL,
                APP_NAME, APP_REPOSITORY_URL, __version__)
+from .welcome_music import WelcomeMusic
 
 
 POSE_INTERVAL_MS = 800
@@ -58,7 +59,7 @@ SHORTCUT_GROUPS = (
         ('Right drag', 'Roll view'),
         ('Middle drag', 'Pan view'),
         ('Wheel', 'Zoom'),
-        ('Up / Down', 'Browse frames in Files tree'),
+        ('Up / Down', 'Browse frames in Data'),
     )),
 )
 
@@ -161,6 +162,8 @@ class ParrotWalk(QWidget):
 class WelcomePage(QScrollArea):
     """Startup-only document-free page; scroll and reflow on smaller windows."""
 
+    firstPainted = Signal()
+
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setObjectName('welcomePage')
@@ -179,7 +182,6 @@ class WelcomePage(QScrollArea):
             QLabel#version { color: #85818D; font-size: 12px; }
             QLabel#contactEmail, QLabel#repositoryUrl, QLabel#manualUrl { font-size: 12px; }
             QLabel#parrotCaption { color: #8B819B; font-size: 12px; }
-            QLabel#sectionTitle { font-size: 17px; font-weight: 600; }
             QLabel#groupTitle { color: #77678F; font-size: 13px; font-weight: 600; }
             QLabel#shortcutKey { color: #51475E; font-size: 12px; font-weight: 600; }
             QLabel#shortcutDescription { color: #64616B; font-size: 12px; }
@@ -241,9 +243,6 @@ class WelcomePage(QScrollArea):
         outer.addWidget(caption)
         outer.addSpacing(16)
 
-        heading = QLabel('Shortcuts')
-        heading.setObjectName('sectionTitle')
-        outer.addWidget(heading)
         self.shortcut_grid = QGridLayout()
         self.shortcut_grid.setHorizontalSpacing(24)
         self.shortcut_grid.setVerticalSpacing(20)
@@ -273,8 +272,33 @@ class WelcomePage(QScrollArea):
         outer.addSpacing(10)
         outer.addStretch(1)
         self._columns = 0
+        # Keep playback within reach even when the shortcut groups scroll.
+        self.music = WelcomeMusic(self)
+        self.setViewportMargins(0, 0, 0, self.music.height())
         self.setWidget(self.body)
         self._reflow_shortcuts()
+        self._paint_seen = set()
+        self._paint_targets = [
+            self.title_label, self.full_name_label, self.version_label, self.contact_label,
+            self.repository_label, self.manual_label, self.parrot_walk, self.music.button,
+            *self.shortcut_groups,
+        ]
+        for widget in self._paint_targets:
+            widget.installEventFilter(self)
+
+    def eventFilter(self, watched, event):
+        # A scrolled-off section must not delay first paint or opening a file.
+        targets = getattr(self, '_paint_targets', ())
+        if event.type() == QEvent.Type.Paint and watched in targets:
+            self._paint_seen.add(watched)
+            visible = [widget for widget in targets if not widget.visibleRegion().isEmpty()]
+            if visible and all(widget in self._paint_seen for widget in visible):
+                for widget in targets:
+                    widget.removeEventFilter(self)
+                self._paint_targets.clear()
+                self._paint_seen.clear()
+                self.firstPainted.emit()
+        return super().eventFilter(watched, event)
 
     def _reflow_shortcuts(self):
         width = self.viewport().width()
@@ -290,6 +314,11 @@ class WelcomePage(QScrollArea):
         self._columns = columns
 
     def resizeEvent(self, event):
-        super().resizeEvent(event)
-        if hasattr(self, 'shortcut_groups'):
+        # QScrollArea computes its ranges in resizeEvent. Reflow first, so
+        # shrinking from four columns does not retain the wider minimum size.
+        if hasattr(self, '_columns'):
             self._reflow_shortcuts()
+        super().resizeEvent(event)
+        if hasattr(self, 'music'):
+            self.music.setGeometry(0, self.height() - self.music.height(),
+                                   self.viewport().width(), self.music.height())

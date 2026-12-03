@@ -11,42 +11,46 @@ class RestoredActions:
         from .boundary_panel import BoundaryPanel
         self._pending_paste=None
         self._adding_element=None
-        self.copy_action=self._action(self.edit_menu,'Copy selected atoms',self.copy_selected_atoms,'Ctrl+C')
-        self.paste_action=self._action(self.edit_menu,'Paste atoms at next click',self.begin_paste_atoms,'Ctrl+V')
-        self.box_select_action=self._action(self,'Box select atoms',lambda:None,'Ctrl+Shift+B')
-        self.box_select_action.setCheckable(True);self.box_select_action.toggled.connect(self._set_box_select)
-        self._action(self.edit_menu,'Cancel paste / box selection',self.cancel_pointer_action,'Esc')
         self.box_select_button=QPushButton('Box select atoms (Ctrl+Shift+B)');self.box_select_button.setCheckable(True)
         self.box_select_button.setToolTip('Each rectangle adds atoms to the selection. Ctrl+Z undoes the last addition; Esc exits.')
         self.box_select_button.toggled.connect(self.box_select_action.setChecked)
         self.atom_panel.layout().insertWidget(0,self.box_select_button)
         self.dipole_panel=DipolePanel()
         self.dipole_window=self._create_settings_window(self.dipole_panel,'Dipole',780,620)
-        self.dipole_action=self._action(self.view_menu,'Dipole…',lambda:self._show_settings_window(self.dipole_window))
         self.dipole_panel.sourceChanged.connect(lambda v:self._set_option('dipole_source',v))
         self.dipole_panel.modeChanged.connect(lambda v:self._set_option('dipole_mode',v))
         self.dipole_panel.scaleChanged.connect(lambda v:self._set_option('dipole_scale',v))
         self.dipole_panel.saveImageRequested.connect(self.save_dipole_image)
         self.dipole_panel.exportDataRequested.connect(self.export_dipole_data)
-        self.dipole_panel.exportTransitionsRequested.connect(self.export_transition_data)
         self.boundary_panel=BoundaryPanel()
         from PySide6.QtWidgets import QScrollArea
         boundary_scroll=QScrollArea();boundary_scroll.setWidgetResizable(True);boundary_scroll.setWidget(self.boundary_panel)
         self.bottom_control_tabs.addTab(boundary_scroll,'Boundary')
         self.boundary_panel.applyRequested.connect(self._apply_boundary)
-        for kind in ('IR','Raman','UV-Vis'):
-            self._action(self.analysis_menu,kind+' spectrum…',lambda checked=False,k=kind:self.show_spectrum(k))
 
     def _save_path(self,suffix):
         return str(self.doc.path.with_name(self.doc.path.stem+suffix)) if self.doc else str(Path.home()/('lele'+suffix))
 
+    def _refresh_result_properties(self):
+        """Never leave the previous geometry's vectors or rows in a live dialog."""
+        opts = self.render_options
+        self.dipole_panel.prepare_document(self.doc, opts.dipole_source)
+        self.dipole_panel.set_vector(None, opts.dipole_mode, opts.dipole_scale)
+        self.boundary_panel.setEnabled(False)
+        if self.renderer is not None:
+            self.renderer.dipole_vector = None
+
     def _refresh_properties(self):
-        from .gaussian_properties import selected_dipole,dipole_label
         from .periodic_geometry import periodic_basis
         source=self.dipole_panel.prepare_document(self.doc,self.render_options.dipole_source)
         self.render_options.dipole_source=source
-        self.renderer.dipole_vector=selected_dipole(self.doc,self.frame,source)
-        self.renderer.dipole_label=dipole_label(self.doc,source)
+        if self.doc.dipoles or self.doc.electronic_spectra:
+            from .gaussian_properties import selected_dipole, dipole_label
+            self.renderer.dipole_vector = selected_dipole(self.doc, self.frame, source)
+            self.renderer.dipole_label = dipole_label(self.doc, source)
+        else:
+            self.renderer.dipole_vector = None
+            self.renderer.dipole_label = 'μ'
         self.dipole_panel.set_vector(self.renderer.dipole_vector,self.render_options.dipole_mode,self.render_options.dipole_scale)
         self.boundary_panel.setEnabled(periodic_basis(self.frame) is not None)
         self.boundary_panel.set_values(self.render_options.boundary_bounds,
@@ -72,35 +76,41 @@ class RestoredActions:
         self.render_options.boundary_preserve_origin=preserve
         self.renderer.periodic_preview=None;self.refresh_scene(reset_camera=not preserve)
 
-    def show_spectrum(self,kind='IR'):
+    def show_spectrum(self, kind=None):
         if self.doc is None:return
         from .spectrum_dialog import SpectrumDialog
-        return self._show_analysis_window(SpectrumDialog(self.doc,kind,self))
+        from .workspace_commands import first_spectrum
+        mode, calculation = first_spectrum(self.doc, kind)
+        dialog = SpectrumDialog(self.doc, mode, self, initial_calculation=calculation)
+        return self._show_analysis_window(dialog)
 
     def save_dipole_image(self):
-        old=self.render_options.dipole_mode
+        options = self.render_options
+        old = options.dipole_mode
         try:
             if old=='Off':self.render_options.dipole_mode='Total';self.refresh_scene()
             source=self.render_options.dipole_source
             suffix='_'+source.replace(':','_')+'_dipole.png'
             self.save_png(suffix)
         finally:
-            self.render_options.dipole_mode=old;self.refresh_scene()
+            # The modeless save dialog can outlive the active document.
+            options.dipole_mode = old
+            if self.render_options is options and not self._closing:
+                self.refresh_scene()
 
-    def _export_property_csv(self,kind):
-        if self.doc is None:return
-        from .property_export import export_dipoles,export_transitions
-        path,_=QFileDialog.getSaveFileName(self,'Export '+kind,self._save_path('_'+kind+'.csv'),'CSV (*.csv)')
-        if path:
+    def export_dipole_data(self):
+        document = self.doc
+        if document is None:
+            return
+        from .property_export import export_dipoles
+        from .operations import run_data_task
+        path, _ = QFileDialog.getSaveFileName(self, 'Export dipoles', self._save_path('_dipoles.csv'), 'CSV (*.csv)')
+        if path and self.doc is document:
             try:
-                from .operations import run_data_task
-                document=self.doc
-                count=run_data_task(self,'Exporting '+kind,lambda:(export_dipoles if kind=='dipoles' else export_transitions)(path,document))
-                self.statusBar().showMessage(f'Exported {count} records: {path}',7000)
-            except (OSError,ValueError) as ex:QMessageBox.warning(self,'Export failed',str(ex))
-
-    def export_dipole_data(self):self._export_property_csv('dipoles')
-    def export_transition_data(self):self._export_property_csv('transitions')
+                count = run_data_task(self, 'Exporting dipoles', lambda: export_dipoles(path, document))
+                self.statusBar().showMessage(f'Exported {count} records to {path}', 7000)
+            except (OSError, ValueError) as exc:
+                QMessageBox.warning(self, 'Export failed', str(exc))
 
     def _text_editor_active(self):
         focus=QApplication.focusWidget()

@@ -30,8 +30,8 @@ class EglCanvas(QWidget):
     fragmentGestureMove = Signal(str, float, float)
     fragmentGestureEnd = Signal(str)
 
-    def __init__(self):
-        super().__init__()
+    def __init__(self, parent=None):
+        super().__init__(parent)
         from vtkmodules.vtkRenderingCore import vtkRenderWindow, vtkRenderWindowInteractor
         self.window = vtkRenderWindow()
         self.window.SetOffScreenRendering(True)
@@ -60,7 +60,7 @@ def ensure_egl_canvas(window):
 LELEWindow._ensure_3d_view = ensure_egl_canvas
 app = QApplication(['First structure benchmark'])
 app.setStyle('Fusion')
-window = LELEWindow()
+window = getattr(LELEWindow, 'desktop', LELEWindow)()
 marks['constructed_s'] = time.perf_counter() - started
 temporary = tempfile.TemporaryDirectory()
 directory = Path(temporary.name)
@@ -130,7 +130,7 @@ def files():
 
 def check():
     if window._backend_state == 'failed':
-        print(window._backend_loader.error, file=sys.stderr)
+        print(window._backend_loader.error or window._graphics_error, file=sys.stderr)
         app.exit(1)
     elif window._backend_state == 'ready':
         timer.stop()

@@ -1,5 +1,46 @@
 # 更新记录 / Changelog
 
+## 5.0.0 · 2026-12-03
+
+- **工作区** 左侧改为 Data、Atoms、Style、Field、Geometry，底部选择区改为 Selected、Fragments、Query。文件和计算步在 Data 浏览。File → Open 也能打开项目，Ctrl+Alt+O 保留为专选项目的快捷键。
+- **操作入口** Edit 集中原子、约束、成键、替换坐标和晶胞操作。Geometry 负责坐标变换、真空层和拟合面。View 集中视角、灯光、图例、偶极矩和画布文字。能量、几何与扫描曲线留在 Data，纯 VTST dimer 的曲线按钮会显示 Dimer curves。
+- **分析** Analysis 按结构与路径、场与表面、电子结构、光谱与振动分组。功函数仍在 Analysis → Work function。IR、Raman 和 UV-Vis 使用同一入口。原始跃迁与轨道贡献 CSV 统一从 Excited-state transitions 导出，可选当前或全部计算。无坐标页显示可用分析的路径。
+- **启动与加载** 首屏绘制后再建立检查和编辑面板，按需建立晶体工具窗口。256 个及以上原子的静态结构按可见行填充坐标，打开 Atoms 时才建立完整列表。适用的中等规模结构使用分块 NumPy 近邻搜索，需要多周期像时沿用完整搜索。Windows 启动器减少依赖检查时的路径构造和 JSON 转换。
+- **修复** 文件切换后偶极矩表和箭头保持来源一致，移除文件后批处理和 VASP NEB 可用状态及时更新。普通文件构建场景失败时回退。长轨迹切换和卸载避免逐行查找。可读取无几何、无总能量但有跃迁记录的 Gaussian 和 ORCA 输出。VTK 9.7 使用新的等值面变换过滤器。
+- **内部结构** 将布局、菜单、命令可用性、坐标表、振动定位和导出流程从主窗口拆出。项目格式和运行依赖保持不变。[入口对照与验收报告](docs/LELE_v5.0.0_Review_CN.md)
+
+## 4.15.0 · 2026-12-03
+
+- **功函数图** 打开 **Analysis → Work function…**。可用当前 LOCPOT，也可直接选 LOCPOT 或 VASPKIT 的 `PLANAR_AVERAGE.dat`。窗口优先查找同目录的 OUTCAR，取最后一个 `E-fermi`。也可另选 OUTCAR 或手填费米能级（eV）。两个输入齐全后标出真空参考、费米能级和功函数 `Φ = E_vac − E_F`。缺少费米能级时可预览和导出电势数据。更换电势文件会清空之前的费米能级。
+- **真空区间** LOCPOT 默认沿 ab 面法线取平面平均，支持更换方向和自旋通道。数值沿用 eV。自动识别沿用 `plot_wf.py` 的 21 点移动平均，色带显示参与平均的区间。可手动选择单侧真空层、切换原始或平滑曲线、设置 Y 轴、标题、字号和导出 DPI。窗口显示原始电势极差与斜率。若未找到平台、区间过窄、明显倾斜或平滑改变了均值，会提示检查。支持 SVG、PDF、PNG 等图片及 DAT、CSV 数据。
+- **VASP 读取** 支持 LOCPOT 网格之间按原子数写入的附加数值。保留原有的网格完整性和内存检查。读取 OUTCAR 时，按可用信息核对 LOCPOT 的原子、晶胞和末帧坐标。单独的 DAT 没有结构信息，需自行确认同一次计算。
+- **欢迎页** 去掉 Shortcuts 标题，保留四组快捷键。左下角的音乐按钮和曲名只在欢迎页画布显示。点击播放一次，再点可停止。打开结构或离开欢迎页即停止，返回时不自动续播。用户提供的音乐不在 LELE 的 MIT 授权范围内。
+- **主窗口拆分** 欢迎页负责首屏绘制通知，独立的启动模块负责后台初始化、空闲时准备画布和文件排队。音乐、功函数分析与绘图分别按需加载。
+
+Analysis → Work function… accepts a LOCPOT or a two-column planar potential and requires a Fermi energy to annotate or save the work function. Without it, the potential can still be previewed and exported. See [work function instructions](docs/work_function.md) and the synthetic input pair in `examples/synthetic_work_function/`. Welcome music plays once on request and stops on file open. Startup coordination is separate from the main window.
+
+## 4.14.0 · 2026-12-03
+
+- **保留拟合平面** 在 Edit 中勾选 **Keep plane after deselection**，选至少三个不共线的原子，再点击 **Fit selected plane**。也可在拟合后勾选。清空或更改选区后，平面和场切面仍显示在原位置。用 **Show fitted plane** 暂时隐藏，用 **Clear fitted plane** 移除。重新拟合成功后替换旧平面。平面按文件和帧保存，重开项目可恢复。未勾选时沿用随选区变化清除平面的行为。
+- **切面配色** Field 的 **Planar slice…**、Edit 的拟合平面和 Crystal tools 的 HKL 平面共用同一套色标。新增 VESTA B-G-R、VESTA R-G-B、红白蓝、Cividis、Plasma、Inferno、Magma 和灰度。VESTA B-G-R 的低值为蓝色、中点为绿色、高值为红色。R-G-B 顺序相反。中点取当前色标上下限的平均值。
+- **Field → Planar average…** 默认读取当前 Dataset 的每个 1–2 网格平面，对原始采样点取算术平均，以垂直层间距作为横坐标。可换成 1–3 或 2–3 平面。斜晶胞可改为沿剩余网格矢量计距。周期网格不重复计算首层。
+- **任意方向的平均曲线** 选择 **Custom Cartesian normal** 输入法向的三个笛卡尔分量，或在拟合平面后选择 **Parallel to fitted plane**。沿法向扫描一个场网格盒内的平行截面，按面积对三线性插值的场做数值积分。截面大小可随位置变化。可增大 **Triangle subdivisions** 检查精度。拟合平面与网格相交且截面面积非零时，曲线包含该平面，横坐标为 0。
+- **Field → Line between atoms…** 在画布依次选两个原子，或在弹窗输入从 1 开始的原子序号。**Use canvas selection** 可重新读入同一结构的选区。默认取点选的周期像，两端之间均匀取样，使用三线性插值。也可选 **Shortest periodic segment**。非周期网格以外的样点在曲线上断开，在 CSV 中留空。
+- 两种曲线都保留当前场的单位，横坐标以 Å 为单位。取消 **Auto Y range** 后可手填上下限，支持科学记数法。修改采样设置后点击 **Update curve**。**Export CSV…** 导出完整数值，图表工具栏可保存 PNG、SVG 或 PDF。改变 Y 范围不会重算或截断导出数据。窗口使用打开时的场和几何，切换 Dataset 后需另开曲线。
+- 主窗口将拟合平面和 Field 控件交给独立模块。平面状态、场取样、平均计算和 CSV 导出均可脱离 Qt 与 VTK 使用。打开普通结构无需加载曲线计算或绘图模块。
+
+Fitted planes can stay visible after deselection and be restored with a project. Grid, fitted and Miller sections share color scales. Field profiles plot native plane means, area-weighted estimates for arbitrary sections, or interpolated values between two atom images. Both plots support manual Y limits and CSV or figure export.
+
+## 4.13.0 · 2026-12-03
+
+- **逐原子电荷** 在 Files 中右击结构，选择 **Associate atomic charges…**。选择 Bader 的 `ACF.dat`、DDEC6 的净原子电荷 XYZ 或 Multiwfn 的五列 CHG。**Preview** 显示原子数、合计值和前几个标签。**Show labels** 显示电荷，默认保留三位小数。可在 Labels 中切换 **Charge**，也可在 Atoms 中只给选中的原子显示电荷。关联支持撤销、重做和随项目保存，不改变 Edit 中的体系净电荷。
+- **Bader** 对 VASP 价电子密度，净电荷为 `ZVAL − N`，正值表示失去电子。可选计算所用的合并 POTCAR 或多个独立 POTCAR，也可手填各元素的 ZVAL。同一元素使用不同 ZVAL 时需要合并的有序 POTCAR 和原来的 POSCAR 分组。只有被积分的密度包含芯电子时才选全电子模式 `Z − N`。可单独显示原始电子数 `N=`。DDEC6 和 Multiwfn 直接使用文件中的净电荷。
+- **原子匹配** 默认按顺序检查原子数、元素（文件提供时）和坐标，容差为 0.01 Å，接受等价周期像。可选 Bohr 坐标，或在确认顺序后跳过坐标检查。默认仅关联当前帧。勾选复用于所有帧后，同序轨迹共享这一帧的静态电荷。只有当前帧与电荷文件进行坐标比对。
+- **结构读取** 支持标题行留空的 POSCAR、CONTCAR 及改名后的文件。常见 VASP 5/6 结构直接读取，保留物种分组和固定标记。带有速度等附加数据的文件沿用通用读取器。缺少元素行的旧格式仍需有其他可识别的元素信息。
+- **启动和主窗口** 欢迎页显示后只预加载画布及常用控件。打开普通结构或右击文件时，无需加载 NEB、ESP 映射、体数据、导出和专用计算结果模块。小晶胞可直接搜索周期近邻，较大的搜索继续使用 ASE。结果栏与状态栏的数据整理、文件关联条件和电荷处理已移出主窗口。
+
+Right-click a structure in Files to associate Bader populations, DDEC6 net charges or Multiwfn charges. Labels default to the current frame and survive project saves. Optional analyses and exporters load on demand. Blank VASP title lines are preserved during format detection. Result summaries and charge matching can run without a GUI.
+
 ## 4.12.0 · 2026-12-03
 
 - **CP2K NEB** 支持直接拖入只含一组 BAND 计算的 ZIP。Files 默认显示最后一个完整步骤的全部副本。右击文件选 **CP2K NEB path…**，或用 **Analysis → CP2K NEB path…** 打开分析窗口。对于解压后的文件，在该菜单选择 BAND 输入、`项目名-BANDn.out` 或 `项目名-pos-Replica_nr_n-1.xyz` 即可。关联文件需在同一目录。单独打开 XYZ 仍可逐步浏览一个副本的优化轨迹。

@@ -261,7 +261,7 @@ def test_output_curve_keeps_energy_only_steps_and_csv_source_units(gui,tmp_path)
 def test_spectrum_without_structure_has_results_controls_and_paints(gui,tmp_path):
     from lele.spectrum_dialog import SpectrumDialog
     w,d=attach(gui,write(tmp_path,TD,'spectra.out'))
-    assert w.frame is None and w.results_spectrum_button.isEnabled() and w.results_transition_button.isEnabled()
+    assert w.frame is None and w.spectrum_action.isEnabled() and w.transition_action.isEnabled()
     assert not w.energy_curve_button.isEnabled()
     dialog=SpectrumDialog(d,'UV-Vis',w);gui.addCleanup(dialog.close);dialog.show();gui.app.processEvents()
     assert dialog.table.rowCount()==2 and not dialog.grab().isNull()

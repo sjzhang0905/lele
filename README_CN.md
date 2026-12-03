@@ -2,7 +2,7 @@
 
 **Local Environment and Lattice Explorer（局域环境与晶格探索工具）** 是一款用于查看分子、晶体结构和计算化学结果的桌面软件。
 
-[在线使用手册](https://sjzhang0905.dpdns.org/lele/manual/) · [更新记录](CHANGELOG.md) · [English](README.md)
+[在线使用手册](https://sjzhang0905.dpdns.org/lele/manual/) · [v5.0 入口对照与验收](docs/LELE_v5.0.0_Review_CN.md) · [更新记录](CHANGELOG.md) · [English](README.md)
 
 ## Windows 启动
 

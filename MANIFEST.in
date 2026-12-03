@@ -27,3 +27,5 @@ recursive-include verification/v4.3.1 *.md *.xml *.json
 recursive-include verification/v4.4.0 *.md *.xml
 recursive-include verification/v4.5.0 *.md *.xml
 recursive-include verification/scientific LICENSE *.md *.json *.py *.xyz *.xsf
+
+recursive-include verification/v5.0.0 *.json *.xml

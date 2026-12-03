@@ -1,6 +1,6 @@
 """Electronic states and all printed orbital contributions, including signs."""
-from PySide6.QtWidgets import QVBoxLayout, QComboBox, QLabel, QTableWidget, QTableWidgetItem, QAbstractItemView, QPushButton
-from .dialog_policy import QDialog, QFileDialog
+from PySide6.QtWidgets import QVBoxLayout, QHBoxLayout, QComboBox, QLabel, QTableWidget, QTableWidgetItem, QAbstractItemView, QPushButton
+from .dialog_policy import QDialog, QFileDialog, QMessageBox
 from .gaussian_properties import contribution_text,transition_state_label
 from .operations import run_data_task,gui_operation
 from .output_text import progress_items
@@ -13,6 +13,8 @@ class TransitionDialog(QDialog):
         layout=QVBoxLayout(self);self.calculation=QComboBox()
         self.calculation.addItems([f'Calculation {i+1}'+(' · '+s.label if s.label else '')+
             f' · line {s.source_line}' for i,s in enumerate(document.electronic_spectra)])
+        initial = next((i for i, s in enumerate(document.electronic_spectra) if s.transitions), 0)
+        self.calculation.setCurrentIndex(initial)
         layout.addWidget(self.calculation)
         self.table=QTableWidget(0,5);self.table.setHorizontalHeaderLabels(['State','Energy (eV)','Wavelength (nm)','Oscillator strength','Major transitions (printed c)'])
         self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
@@ -22,7 +24,16 @@ class TransitionDialog(QDialog):
         note=QLabel('Orbital numbers and signed coefficients are preserved as printed. Gaussian forward/backward rows remain separate.\n'
             'Only printed contributions are available; their squared coefficients are not normalized into claimed percentages.')
         note.setWordWrap(True);layout.addWidget(note)
-        button=QPushButton('Export transitions + contributions CSV…');button.clicked.connect(self.export_data);layout.addWidget(button)
+        controls = QHBoxLayout()
+        self.export_scope = QComboBox()
+        self.export_scope.addItems(['Current calculation', 'All calculations'])
+        self.export_scope.setVisible(len(document.electronic_spectra) > 1)
+        self.export_scope.currentIndexChanged.connect(self._sync_export)
+        controls.addWidget(self.export_scope)
+        self.export_button = QPushButton('Export transitions + contributions CSV…')
+        self.export_button.clicked.connect(self.export_data)
+        controls.addWidget(self.export_button, 1)
+        layout.addLayout(controls)
         self.calculation.currentIndexChanged.connect(self.redraw);self.table.itemSelectionChanged.connect(self.show_details);self.redraw()
 
     @gui_operation('Preparing transition table')
@@ -36,6 +47,12 @@ class TransitionDialog(QDialog):
                 self.table.setItem(i,j,QTableWidgetItem('Not printed' if value is None else str(value)))
         self.table.resizeColumnsToContents()
         if self.transitions:self.table.selectRow(0)
+        self._sync_export()
+
+    def _sync_export(self, *_):
+        all_records = self.export_scope.currentIndex() == 1
+        available = any(s.transitions for s in self.document.electronic_spectra) if all_records else self.transitions
+        self.export_button.setEnabled(bool(available))
 
     @gui_operation('Preparing transition contributions')
     def show_details(self):
@@ -50,7 +67,13 @@ class TransitionDialog(QDialog):
 
     def export_data(self):
         from .property_export import export_transitions
-        path,_=QFileDialog.getSaveFileName(self,'Export transitions',str(self.document.path.with_name(self.document.path.stem+'_transitions.csv')),'CSV (*.csv)')
+        index = None if self.export_scope.currentIndex() == 1 else self.calculation.currentIndex()
+        suffix = f'_td_{index+1}' if index is not None and len(self.document.electronic_spectra) > 1 else ''
+        target = self.document.path.with_name(self.document.path.stem + suffix + '_transitions.csv')
+        path, _ = QFileDialog.getSaveFileName(self, 'Export transitions', str(target), 'CSV (*.csv)')
         if path:
-            index=self.calculation.currentIndex()
-            run_data_task(self,'Exporting transitions',lambda:export_transitions(path,self.document,index))
+            try:
+                run_data_task(self, 'Exporting transitions',
+                              lambda: export_transitions(path, self.document, index))
+            except (OSError, ValueError) as exc:
+                QMessageBox.warning(self, 'Export failed', str(exc))

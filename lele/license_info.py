@@ -113,6 +113,13 @@ def installed_terms(dependency):
 
 
 ALGORITHMS = (
+    ('Work function', 'LELE calculates planar means and estimates a vacuum reference. '
+     'Its automatic range selection follows the supplied plot_wf.py method. '
+     'VASP describes the interpretation and limitations of slab potentials.',
+     'https://vasp.at/wiki/Computing_the_Workfunction'),
+    ('Welcome music', '波来岛PineNana《最好的朋友》 is an optional user-supplied recording. '
+     'The LELE MIT license does not cover the recording.',
+     'https://github.com/sjzhang0905/lele/blob/main/SOURCE_NOTICE.md'),
     ('Powder X-ray diffraction', 'The diffraction calculation is implemented in LELE. The bundled neutral-atom '
      'scattering coefficients come from pymatgen under MIT. Its copyright and permission notice appears below.',
      'https://pymatgen.org/'),

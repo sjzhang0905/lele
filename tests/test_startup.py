@@ -83,7 +83,8 @@ class StartupTests(unittest.TestCase):
                 app.exit(1)
             sys.excepthook = fail
             with patch.object(LELEWindow, '_read_user_style_presets', return_value={}):
-                window = LELEWindow()
+                window = LELEWindow.desktop()
+            assert window._workspace_pending and not hasattr(window, "atom_panel")
             assert not entered.is_set() and window.vtk is None
             class PaintProbe(QObject):
                 def eventFilter(self, watched, event):
@@ -103,7 +104,7 @@ class StartupTests(unittest.TestCase):
             ticks = 0
             def tick():
                 global ticks
-                if entered.is_set() and not release.is_set():
+                if entered.is_set() and not release.is_set() and not window._workspace_pending:
                     ticks += 1
                     # These run while the import thread is waiting, proving
                     # the GUI loop and welcome settings remain usable.
@@ -131,37 +132,47 @@ class StartupTests(unittest.TestCase):
                     assert window.render_options.bond_cutoff == 1.3
                     assert window.canvas_stack.currentWidget() is window.welcome_page
                     assert {'numpy', 'ase', 'vtkmodules'} <= {n.split('.')[0] for n in sys.modules}
-                    # Ready includes first-structure dependencies and native
-                    # initialization, with no user file required to trigger it.
-                    for name in ('ase.io', 'ase.neighborlist', 'ase.constraints',
-                                 'scipy.spatial', 'PIL.Image', 'lele.orca_results',
-                                 'lele.cp2k_results', 'lele.surface_rendering', 'lele.workflow_ui',
-                                 'lele.annotations', 'lele.trajectory_storage', 'vtkmodules.vtkRenderingFreeType'):
+                    for name in ('lele.renderer', 'lele.workflow_ui', 'lele.annotations',
+                                 'vtkmodules.vtkRenderingFreeType'):
                         assert name in sys.modules, name
-                    from ase.io.formats import ioformats
-                    from lele.legacy_converter import GENERIC_SUFFIX_READERS
-                    for _, format_name in GENERIC_SUFFIX_READERS.values():
-                        assert ioformats[format_name].module_name in sys.modules, format_name
+                    # Analysis, grid and output modules must stay cold even after
+                    # ordinary structure imports, regardless of worker scheduling.
+                    optional = {
+                        'lele.orca_neb', 'lele.cp2k_neb', 'lele.vasp_neb_dialog',
+                        'lele.field_mapping', 'lele.surface_rendering', 'lele.stm',
+                        'lele._cube_native', 'lele.cube_input', 'lele.volumetric_input',
+                        'lele.siesta_trajectory', 'lele.gaussian_vibrations',
+                        'lele.cp2k_results', 'lele.vasp_results', 'lele.orca_results',
+                        'lele.atomic_charges', 'lele.charge_dialog', 'lele.png_export',
+                        'lele.animation_export', 'lele.field_export', 'lele.wavecar_export', 'lele.trajectory_link',
+                        'lele.esp_extrema', 'lele.nmr_input', 'lele.field_profiles', 'lele.field_profile_dialog',
+                        'lele.fitted_plane', 'matplotlib.pyplot'}
+                    assert not optional.intersection(sys.modules), optional.intersection(sys.modules)
+                    assert 'ase.io' not in sys.modules and 'scipy.spatial' not in sys.modules
                     timer.stop()
-                    # Opening the first actual structure must not become a
-                    # second scientific-library preload phase.
                     import tempfile
                     from pathlib import Path
                     with tempfile.TemporaryDirectory() as directory:
                         samples = {
+                            'water.xyz': '3\\nwater\\nO 0 0 0\\nH .96 0 0\\nH -.24 .92 0\\n',
+                            'POSCAR_slab': '\\n1\\n3 0 0\\n0 3 0\\n0 0 3\\nSi\\n1\\nD\\n.1 .1 .1\\n',
                             'first.pdb': 'HETATM    1  O   HOH A   1       0.000   0.000   0.000  1.00  0.00           O\\nEND\\n',
                             'next.xyz': '3\\nwater\\nO 0 0 0\\nH .96 0 0\\nH -.24 .92 0\\n',
                         }
                         for name, text in samples.items():
-                            before = set(sys.modules)
                             path = Path(directory) / name
                             path.write_text(text)
                             window._open_path_now(path)
                             assert window.doc is not None and window.doc.path == path
                             assert window.vtk.initialize_count == 1
-                            new_heavy = [module for module in set(sys.modules) - before
-                                         if module.split('.')[0] in scientific | {'PIL'}]
-                            assert not new_heavy, (name, new_heavy)
+                            window._loaded_file_menu(window.doc).deleteLater()
+                            assert not optional.intersection(sys.modules), (name, optional.intersection(sys.modules))
+                            if name in ('water.xyz', 'POSCAR_slab'):
+                                assert 'ase.io' not in sys.modules
+                                assert 'scipy.spatial' not in sys.modules
+                                assert 'ase.neighborlist' not in sys.modules
+                            if name == 'first.pdb':
+                                assert 'ase.io.proteindatabank' in sys.modules
                     window.close()
             timer = QTimer()
             timer.timeout.connect(tick)
@@ -194,7 +205,7 @@ class StartupTests(unittest.TestCase):
             backend_loader.load_backend_modules = gated_load
             app = QApplication(['CloseDuringStartup'])
             with patch.object(LELEWindow, '_read_user_style_presets', return_value={}):
-                window = LELEWindow(['queued.xyz'])
+                window = LELEWindow.desktop(['queued.xyz'])
             def tick():
                 if entered.is_set():
                     timer.stop()

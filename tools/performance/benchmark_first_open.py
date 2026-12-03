@@ -34,9 +34,12 @@ def main():
 
     class Window(LELEWindow):
         def _start_backend_loading(self):
-            times['welcome_s'] = perf_counter() - start
-            if args.when == 'welcome':
-                self.request_file()
+            # Queuing a file can rearm the startup timer. Count only the
+            # first delivery and never queue the same file a second time.
+            if 'welcome_s' not in times:
+                times['welcome_s'] = perf_counter() - start
+                if args.when == 'welcome':
+                    self.request_file()
             super()._start_backend_loading()
 
         def request_file(self):
@@ -78,7 +81,8 @@ def main():
             QTimer.singleShot(0, self, self.finish)
 
         def finish(self):
-            if self.doc.path != path or 'render_s' not in times:
+            if (len(self.documents) != 1 or self.doc.path != path or 'render_s' not in times
+                    or self._pending_open_paths or getattr(self, '_file_load_queue', ())):
                 self._show_file_load_error(path, 'The file did not produce a rendered structure.')
                 return
             import hashlib
@@ -106,7 +110,7 @@ def main():
             if args.when == 'ready':
                 QTimer.singleShot(0, window, window.request_file)
 
-    window = Window()
+    window = getattr(Window, 'desktop', Window)()
     timer = QTimer(window)
     timer.setInterval(3)
     timer.timeout.connect(check)

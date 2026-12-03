@@ -129,7 +129,7 @@ def test_nmr_results_only_button_and_no_stale_geometry_link(gui,tmp_path):
     path=tmp_path/'shift.data';path.write_text(CP2K)
     w=gui.window;w.documents=[];w.current_doc=-1;w.files_tree.clear()
     doc=load_document(path);w._attach_loaded_document(doc)
-    assert w.frame is None and w.results_nmr_button.isEnabled()
+    assert w.frame is None and w.nmr_action.isEnabled()
     assert 'NMR:' in w.results_only_info.toPlainText()
     dialog=w.show_nmr_results();gui.addCleanup(dialog.close)
     dialog.table.setCurrentCell(0,0);dialog.request_atom(dialog.table.item(0,0))

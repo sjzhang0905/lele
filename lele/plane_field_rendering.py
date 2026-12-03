@@ -43,16 +43,12 @@ def sampled_plane_mesh(volume, polygon, normal, resolution=256):
 
 
 def slice_lookup(palette,limits):
-    from matplotlib import colormaps
+    from .slice_colors import slice_colormap, slice_norm
     lut=vtkLookupTable();lut.SetNumberOfTableValues(257);lut.SetRange(*limits)
-    cmap=colormaps['viridis' if palette=='Viridis' else 'RdBu_r']
-    # Diverging zero stays white even for asymmetric fixed ranges.
-    lo,hi=limits
-    for i,value in enumerate(np.linspace(lo,hi,257)):
-        if palette=='Blue-white-red' and lo<0<hi:
-            t=.5+.5*value/(hi if value>=0 else -lo)
-        else:t=i/256
-        lut.SetTableValue(i,*cmap(t))
+    norm = slice_norm(palette, limits)
+    colors = slice_colormap(palette)(norm(np.linspace(*limits, 257)))
+    for i, rgba in enumerate(colors):
+        lut.SetTableValue(i, *rgba)
     lut.Build();return lut
 
 

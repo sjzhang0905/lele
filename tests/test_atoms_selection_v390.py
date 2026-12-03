@@ -206,7 +206,7 @@ def test_main_window_enter_selection_undo_text_focus_and_reorder(gui):
     gui.attach(make_frame())
     window = gui.window
     assert [window.selection_tabs.tabText(i) for i in range(window.selection_tabs.count())] == [
-        'Current selection', 'Fragment', 'Atoms selection']
+        'Selected', 'Fragments', 'Query']
     panel = window.atoms_selection_panel
     gui.select([2])
     window.fragment_slot_shortcut('save', 1)

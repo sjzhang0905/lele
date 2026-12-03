@@ -12,7 +12,6 @@ import numpy as np
 from ase.units import Hartree
 from ase.data import chemical_symbols
 from .core import Frame
-from .gaussian_vibrations import _orientation, _ORIENTATION, _CHARGE, _SCF, _number
 
 NUMBER = r'[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[DdEe][-+]?\d+)?'
 EIGEN = re.compile(r'\s*(Alpha|Beta)\s+(occ\.|virt\.)\s+eigenvalues\s*--(.*)', re.I)
@@ -182,6 +181,7 @@ def _route(job, text):
 
 
 def read_gaussian_results(path):
+    from .gaussian_vibrations import _orientation, _ORIENTATION, _CHARGE, _SCF, _number
     lines = read_output_lines(path)
     result = CalculationResults('Gaussian', force_unit='Hartree/Bohr', displacement_unit='Bohr')
     job = step = None

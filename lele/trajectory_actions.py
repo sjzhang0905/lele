@@ -10,8 +10,6 @@ class TrajectoryAnalysisActions:
         self._trajectory_alignments = {}
         self._aligned_documents = set()
         self._energy_only_context = None
-        self.vibration_analysis_action = self._action(self.analysis_menu,
-            'Find vibrations by selected atoms…', self.show_vibration_analysis)
         row = QHBoxLayout()
         self.trajectory_align_check = QCheckBox('Align trajectory for display')
         self.trajectory_align_check.setToolTip('Align to a reference frame without changing source coordinates. Disable before geometry editing.')

@@ -65,6 +65,12 @@ def dependency_fingerprint():
                 with record.open(encoding='utf-8', newline='') as stream:
                     for row in csv.reader(stream):
                         if not row:continue
+                        # Most wheel records describe Python, headers or data.
+                        # Skip Path allocation for those rows. Still check ALL
+                        # recorded native modules, including versioned .so.
+                        entry = row[0].lower()
+                        if not entry.endswith(('.pyd', '.dll', '.dylib')) and '.so' not in entry:
+                            continue
                         relative = Path(row[0])
                         if relative.is_absolute() or '..' in relative.parts:continue
                         name = relative.name.lower()
@@ -73,7 +79,7 @@ def dependency_fingerprint():
         stats = []
         for path in sorted(set(paths)):
             stat = path.stat()
-            stats.append((str(path), stat.st_size, stat.st_mtime_ns))
+            stats.append([str(path), stat.st_size, stat.st_mtime_ns])
         return {
             'schema': 1,
             'requirements_sha256': hashlib.sha256((ROOT / 'requirements.txt').read_bytes()).hexdigest(),
@@ -90,8 +96,7 @@ def dependencies_verified() -> bool:
     current = dependency_fingerprint()
     if current is None:return False
     try:
-        # Round-trip the stat tuples for equality with JSON arrays.
-        return json.loads(VERIFICATION_CACHE.read_text(encoding='utf-8')) == json.loads(json.dumps(current))
+        return json.loads(VERIFICATION_CACHE.read_text(encoding='utf-8')) == current
     except (OSError, ValueError):
         return False
 

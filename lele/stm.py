@@ -11,6 +11,7 @@ from pathlib import Path
 import csv
 import numpy as np
 
+from .result_availability import can_simulate_stm
 from .output_text import check_load_cancelled, load_progress
 
 
@@ -41,16 +42,6 @@ class STMMap:
     @property
     def valid_fraction(self):
         return float(np.isfinite(self.values).mean())
-
-
-def can_simulate_stm(document):
-    """Require PARCHG provenance recorded by the VASP reader.
-
-    Inspecting a filename alone could accept a converted CUBE or a document
-    renamed after loading another scalar field. Projects preserve format_name.
-    """
-    return bool(document is not None and document.frames and document.volumes
-                and document.format_name == 'VASP PARCHG')
 
 
 def slab_geometry(frame, axis=2):

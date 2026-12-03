@@ -8,6 +8,7 @@ htmlcov/
 venv/
 build/
 dist/
+lele/assets/best_friend.mp3
 *.egg-info/
 *.spec
 reports/

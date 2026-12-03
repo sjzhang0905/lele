@@ -80,7 +80,7 @@ def _figure_size(figure, settings):
         figure.set_dpi(old_dpi)
 
 
-def export_figure(path, figure, settings=None):
+def export_figure(path, figure, settings=None, *, raster_dpi=300):
     """Write atomically; SVG retains vector paths and editable text.
 
     Raster settings select exact output pixels and optional 2× supersampling.
@@ -128,7 +128,7 @@ def export_figure(path, figure, settings=None):
                             result = cropped
                         fmt = {'.png': 'PNG', '.jpg': 'JPEG', '.jpeg': 'JPEG', '.tif': 'TIFF', '.tiff': 'TIFF'}[suffix]
                         extra = {'quality': 95, 'subsampling': 0} if fmt == 'JPEG' else {}
-                        result.save(temporary, format=fmt, dpi=(300, 300), **extra)
+                        result.save(temporary, format=fmt, dpi=(raster_dpi, raster_dpi), **extra)
                     finally:
                         result.close()
         os.replace(temporary, path)

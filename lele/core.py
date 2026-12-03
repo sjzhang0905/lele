@@ -12,6 +12,7 @@ from typing import Optional
 import math
 import numpy as np
 from .atom_appearance import AtomAppearance
+from .pair_candidates import PAIR_SCAN_LIMIT, cartesian_pairs
 
 from .display_reference import GAUSSVIEW_COMPAT_COLORS
 
@@ -242,7 +243,9 @@ class Document:
             self.volumes = [self.volume]
         if not self.frames:
             from .result_availability import has_calculation_data
-            if not self.nmr_results and not has_calculation_data(self.calculation_results):
+            if not (self.nmr_results or self.dipoles or
+                    any(s.transitions for s in self.electronic_spectra) or
+                    has_calculation_data(self.calculation_results)):
                 raise ValueError("Document contains no atoms or calculation results")
 
 
@@ -355,6 +358,8 @@ def move_atom_to_origin(frame: Frame, index: int) -> np.ndarray:
         raise IndexError('Anchor atom out of range')
     translation = -frame.positions[index].copy()
     frame.positions += translation
+    from .fitted_plane import carry_fixed_plane
+    carry_fixed_plane(frame, np.eye(3), translation)
     return translation
 
 
@@ -415,18 +420,22 @@ def align_pair_to_axis(frame: Frame, first: int, second: int, axis: str) -> tupl
                                  details={'selection':[first,second],'target_axis':axis.upper()})
         return R,pivot,True
     frame.positions = (frame.positions - pivot) @ R.T + pivot
+    from .fitted_plane import carry_fixed_plane
+    carry_fixed_plane(frame, R, pivot - pivot @ R.T)
     return R, pivot, False
 
 
-# At most 496 candidates. Avoid building a KD-tree (and importing SciPy)
-# for the ordinary small-molecule first frame.
-SMALL_PAIR_LIMIT = 32
+# Up to 8,128 distinct atom pairs. Periodic searches additionally bound the
+# number of translated pairs they allocate before using ASE's neighbor list.
+SMALL_PAIR_LIMIT = 128
 
 
 def nearby_pairs(positions, cutoff, *, tree_order=False):
-    if len(positions) > SMALL_PAIR_LIMIT or tree_order:
+    if len(positions) > PAIR_SCAN_LIMIT or tree_order:
         from scipy.spatial import cKDTree
         return cKDTree(positions).query_pairs(r=cutoff, output_type='ndarray')
+    if len(positions) > SMALL_PAIR_LIMIT:
+        return cartesian_pairs(positions, cutoff)
     i, j = np.triu_indices(len(positions), k=1)
     distances = np.linalg.norm(positions[i] - positions[j], axis=1)
     within = distances <= cutoff
@@ -435,9 +444,11 @@ def nearby_pairs(positions, cutoff, *, tree_order=False):
 
 def prepare_view_neighbors(frame):
     """Load any native neighbor library for this frame on the file reader thread."""
+    if len(frame.symbols) <= PAIR_SCAN_LIMIT:
+        return
     if any(frame.pbc):
         from ase import neighborlist  # noqa: F401
-    elif len(frame.symbols) > SMALL_PAIR_LIMIT:
+    else:
         from scipy.spatial import cKDTree  # noqa: F401
 
 
@@ -459,8 +470,9 @@ def find_bonds(frame: Frame, multiplier: float = 1.0, *, max_bonds: int = 60000)
     search_range = search_radius(rules, max(limits.values(), default=0.), only=only)
     if search_range <= 0:return []
     # A caller-supplied cap can make traversal order observable.
-    can_truncate = max_bonds < len(xyz) * (len(xyz) - 1) // 2
-    pairs = nearby_pairs(xyz, search_range, tree_order=can_truncate)
+    pairs = nearby_pairs(xyz, search_range)
+    if len(xyz) <= PAIR_SCAN_LIMIT and len(pairs) > max_bonds:
+        pairs = nearby_pairs(xyz, search_range, tree_order=True)
     result = [];explicit = []
     for a, b in pairs:
         distance = np.linalg.norm(xyz[a] - xyz[b])
@@ -518,7 +530,7 @@ def measure(frame: Frame, atoms: list[int]) -> tuple[str, float]:
     return "dihedral", math.degrees(math.atan2(float(np.cross(b1, v) @ w), float(v @ w)))
 
 
-def atom_label_texts(symbols: list[str], mode: str, poscar_groups=None) -> list[str]:
+def atom_label_texts(symbols: list[str], mode: str, poscar_groups=None, *, info=None) -> list[str]:
     """Generate GUI labels; ORCA modes use zero-based source atom indices.
 
     VESTA grouping restarts at each declared POSCAR species block.
@@ -526,6 +538,9 @@ def atom_label_texts(symbols: list[str], mode: str, poscar_groups=None) -> list[
     species block, even when the same symbol appears in adjacent blocks.
     e.g. Li Li / 10 5 -> Li1..Li10, Li1..Li5.
     """
+    if mode == 'Charge':
+        from .atomic_charges import charge_labels
+        return charge_labels(symbols, info or {})
     from collections import defaultdict
     if mode == 'None':
         return []

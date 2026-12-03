@@ -13,13 +13,6 @@ class AnnotationActions:
         self._selected_annotation = None
         self._pending_annotation = None
         self._annotation_gesture = None
-        menu = self.edit_menu.addMenu('Canvas text')
-        self.add_text_action = self._action(menu, 'Add text…', self.add_canvas_text)
-        self.edit_text_action = self._action(menu, 'Edit selected text…', self.edit_canvas_text)
-        self.delete_text_action = self._action(menu, 'Delete selected text', self.delete_canvas_text)
-        self.manage_text_action = self._action(menu, 'Choose text…', self.choose_canvas_text)
-        for action in (self.add_text_action, self.edit_text_action, self.delete_text_action, self.manage_text_action):
-            action.setEnabled(False)
 
     def _sync_annotations(self):
         doc = self.doc

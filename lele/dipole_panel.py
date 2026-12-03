@@ -10,7 +10,6 @@ class DipolePanel(QWidget):
     scaleChanged=Signal(float)
     saveImageRequested=Signal()
     exportDataRequested=Signal()
-    exportTransitionsRequested=Signal()
 
     def __init__(self,parent=None):
         super().__init__(parent);self._document=None
@@ -29,12 +28,19 @@ class DipolePanel(QWidget):
         self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers);layout.addWidget(self.table,1)
         self.save_image=QPushButton('Save view + dipole arrows PNG…');self.save_image.clicked.connect(self.saveImageRequested)
         self.export_data=QPushButton('Export dipole data CSV…');self.export_data.clicked.connect(self.exportDataRequested)
-        self.export_transitions=QPushButton('Export transition table CSV…');self.export_transitions.clicked.connect(self.exportTransitionsRequested)
-        for button in (self.save_image,self.export_data,self.export_transitions):layout.addWidget(button);button.setEnabled(False)
-        self.note=QLabel('Transition arrows describe electric polarization. Overall sign depends on electronic-state phase.')
+        for button in (self.save_image,self.export_data):layout.addWidget(button);button.setEnabled(False)
+        self.note=QLabel('Transition arrows describe electric polarization. Overall sign depends on electronic-state phase. For the full transition table, use Analysis → Excited-state transitions.')
         self.note.setWordWrap(True);layout.addWidget(self.note)
 
     def prepare_document(self,document,requested='permanent'):
+        if document is None:
+            with QSignalBlocker(self.source):
+                self.source.clear()
+            self._document = None
+            self._norm_summary = ''
+            self.table.setRowCount(0)
+            self.export_data.setEnabled(False)
+            return 'permanent'
         if document is not self._document:
             from .output_text import progress_items
             self._document=document
@@ -55,7 +61,6 @@ class DipolePanel(QWidget):
                 norms=np.linalg.norm(np.asarray([r.vector for r in document.dipoles]),axis=1)
                 self._norm_summary=f'\n{len(norms)} printed records · mean |μ| {np.mean(norms):.4f} D · SD {np.std(norms):.4f} D'
             self.export_data.setEnabled(bool(document.dipoles or document.electronic_spectra))
-            self.export_transitions.setEnabled(bool(document.electronic_spectra))
         index=self.source.findData(requested)
         with QSignalBlocker(self.source):self.source.setCurrentIndex(max(0,index))
         return self.source.currentData() or 'permanent'

@@ -94,6 +94,8 @@ def transform_complete_frame(frame,rotation,translation,*,nearest_origin=None,vo
         frame.info.pop('cartesian_max_force_ev_ang',None)
     frame.info.pop('plane_alignment',None)
     frame.info['coordinate_reorientation']=record
+    from .fitted_plane import carry_fixed_plane
+    carry_fixed_plane(frame, rotation, translation)
     if volume is not None:
         volume.origin=volume.origin@rotation.T+translation
         volume.voxel_vectors=volume.voxel_vectors@rotation.T

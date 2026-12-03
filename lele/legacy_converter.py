@@ -139,21 +139,31 @@ def read_probe(path: Path, head_bytes: int = 256_000, tail_bytes: int = 768_000)
 
 
 def looks_like_vasp_structure(text: str) -> bool:
-    lines = [line.strip() for line in text.splitlines() if line.strip()]
+    # The title occupies one physical line even when it is empty.
+    lines = text.split("\n", 10)
     if len(lines) < 8:
         return False
     try:
-        float(lines[1].split()[0])
-        for i in range(2, 5):
-            vals = lines[i].split()
-            if len(vals) < 3:
+        scales = [float(token) for token in lines[1].split('!')[0].split()]
+        if not scales or len(scales) not in (1, 3) or 0. in scales:
+            return False
+        for line in lines[2:5]:
+            vector = line.split()[:3]
+            if len(vector) != 3:
                 return False
-            [float(vals[j]) for j in range(3)]
+            for value in vector:
+                float(value)
+        # VASP 4 has counts directly after the cell. VASP 5 adds species.
+        count_line = 5 if lines[5].split()[0].isdigit() else 6
+        counts = [int(n) for n in lines[count_line].split('!')[0].split('#')[0].split()]
+        if not counts or min(counts) < 0 or not sum(counts):
+            return False
+        mode = count_line + 1
+        if lines[mode].strip().lower().startswith('s'):
+            mode += 1
+        return lines[mode].strip().lower().startswith(('d', 'c', 'k'))
     except (ValueError, IndexError):
         return False
-    coord_markers = {"direct", "cartesian", "kpoints", "selective"}
-    lowered = " ".join(lines[5:9]).lower()
-    return any(marker in lowered for marker in coord_markers)
 
 
 def detect_format(path: Path, *, check_volume: bool = True) -> Detection:

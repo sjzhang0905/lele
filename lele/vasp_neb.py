@@ -13,24 +13,13 @@ import numpy as np
 from .neb_path import (NebPath as VaspNebPath, path_from_frames, caterpillar_frame,
                        parse_atom_indices, suggested_atom_indices, export_path_csv)
 from .output_text import check_load_cancelled, load_progress
+from .result_availability import is_vasp_output
 
 
 ENERGIES = {
     'E0': ('vasp_energy_sigma0_ev', 'E0 (σ→0)'),
     'TOTEN': ('vasp_free_energy_ev', 'Free energy TOTEN'),
 }
-
-
-def is_vasp_output(document):
-    if not getattr(document, 'frames', None):
-        return False
-    results = getattr(document, 'calculation_results', None)
-    # XDATCAR and scalar grids have structures but are not energy-bearing
-    # output images. A result-only OSZICAR likewise cannot supply a geometry.
-    kind = str(document.frames[-1].info.get('source_kind', ''))
-    if kind:
-        return kind == 'vasp_out'
-    return getattr(results, 'program', '') == 'VASP'
 
 
 def natural_path_key(document_or_path):

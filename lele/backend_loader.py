@@ -1,4 +1,4 @@
-"""Preload scientific modules after the welcome window has been painted."""
+"""Prepare the 3D canvas and common controls after the welcome window has been painted."""
 from __future__ import annotations
 
 import traceback
@@ -8,54 +8,24 @@ from PySide6.QtCore import QCoreApplication, QThread, Signal
 
 def load_backend_modules():
     """Import libraries only; widgets and VTK objects belong to the GUI thread."""
-    from . import formats, renderer, interaction  # noqa: F401
+    from . import renderer, interaction  # noqa: F401
     from vtkmodules.vtkInteractionWidgets import vtkOrientationMarkerWidget  # noqa: F401
     import vtkmodules.vtkRenderingFreeType  # noqa: F401 - register text before first draw
 
-def load_idle_modules(file_requested):
-    """Warm the common first-file UI first, then format-specific readers."""
-    if file_requested():
-        return
-    # These modules can also be loaded by the normal file path on demand.
-    from . import (  # noqa: F401
-        annotations, atom_constraints, bond_filter, boundary, boundary_selection, camera_views,
-        chemical_analysis, energy_units, nmr_input, stm, structure_summary,
-        trajectory_io, trajectory_storage, workflow_ui, site_occupancy, element_rules,
-    )
-    from ._cube_native import preload_readers
-    preload_readers()
 
-    if file_requested():
-        return
-    from scipy import spatial  # noqa: F401
-    from ase import geometry, neighborlist  # noqa: F401
-    if file_requested():
-        return
-    from ase import constraints, io  # noqa: F401
-    from ase.io import extxyz, vasp, cif, proteindatabank  # noqa: F401
-    if file_requested():
-        return
-    from ase.io import gaussian, orca, espresso, nwchem  # noqa: F401
-    # These are the explicit fallback formats advertised by
-    # legacy_converter.GENERIC_SUFFIX_READERS, not ASE's entire plugin set.
-    from ase.io import (  # noqa: F401
-        cfg, cube, gen, gromacs, gromos, mol, res, sdf,
-        siesta, trajectory, wien2k, xsd, xsf, xtd,
-    )
+def load_idle_modules(file_requested):
+    """Warm only modules shared by the ordinary first-structure view.
+
+    Leave native grids, ASE I/O, neighbor search and analysis to the readers
+    that need them. A file already waiting has priority over this short pass.
+    """
     if file_requested():
         return
     from . import (  # noqa: F401
-        coordinate_templates_poscar,
-        cube_input, fchk_input, field_mapping, gaussian_properties,
-        gaussian_vibrations, molden_input, nwchem_trajectory,
-        orca_results, orca_vibrations, orca_properties, orca_neb, orca_goat,
-        orca_soc, orca_scan, cp2k_input, cp2k_results, qe_results, qe_phonons,
-        pqr_input, siesta_results, siesta_trajectory, surface_rendering,
-        vasp_results, volumetric_input, xtb_results,
+        annotations, bond_filter, boundary, boundary_selection, camera_views,
+        chemical_analysis, energy_units, frame_information, structure_summary,
+        workflow_ui, site_occupancy, element_rules,
     )
-    if file_requested():
-        return
-    from PIL import Image, PngImagePlugin, GifImagePlugin  # noqa: F401
 
 
 class BackendLoader(QThread):

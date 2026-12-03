@@ -76,6 +76,9 @@ class FakeTabs:
     def __init__(self):
         self.current = None
 
+    def currentWidget(self):
+        return self.current
+
     def setCurrentWidget(self, item):
         self.current = item
 
@@ -129,7 +132,7 @@ class DummyWindow:
 def extracted_methods():
     tree = ast.parse(APP_PATH.read_text(encoding='utf-8'))
     cls = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == 'LELEWindow')
-    wanted = {'_large_trajectory', '_refresh_coordinates', '_refresh_after_geometry_edit', '_refresh_element_choices'}
+    wanted = {'_large_trajectory', '_paged_inspector', '_refresh_coordinates', '_refresh_after_geometry_edit', '_refresh_element_choices'}
     methods = [n for n in cls.body if isinstance(n, ast.FunctionDef) and n.name in wanted]
     assert len(methods) == len(wanted)
     namespace = {'__name__': 'lele.app', '__package__': 'lele',
@@ -143,8 +146,14 @@ class CoordinateUIRegressionTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         methods = extracted_methods()
-        for name in ('_large_trajectory', '_refresh_coordinates', '_refresh_after_geometry_edit', '_refresh_element_choices'):
+        for name in ('_large_trajectory', '_paged_inspector', '_refresh_coordinates', '_refresh_after_geometry_edit', '_refresh_element_choices'):
             setattr(DummyWindow, name, methods[name])
+
+    def setUp(self):
+        from unittest.mock import patch
+        # The table adapter no longer reads QTableWidgetItem from app.py.
+        self.enterContext(patch.multiple('lele.coordinate_inspector',
+            QSignalBlocker=lambda obj: nullcontext(), QTableWidgetItem=FakeItem, Qt=FakeQt))
 
     def test_translation_updates_coordinate_cells_and_keeps_selection(self):
         frame = Frame(['O', 'H', 'H'], [[3, -1, 2], [4, 1, 2], [1, -2, 7]])
@@ -200,17 +209,14 @@ class CoordinateUIRegressionTests(unittest.TestCase):
                      if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)]
             self.assertIn('_step_edit_history', calls)
 
-    def test_layout_has_one_sidebar_with_six_tabs_and_no_right_panel(self):
-        tree = ast.parse(APP_PATH.read_text(encoding='utf-8'))
-        cls = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == 'LELEWindow')
-        method = next(n for n in cls.body if isinstance(n, ast.FunctionDef) and n.name == '_build_ui')
-        code = ast.get_source_segment(APP_PATH.read_text(encoding='utf-8'), method)
+    def test_layout_has_one_sidebar_and_no_right_panel(self):
+        code = APP_PATH.with_name('window_layout.py').read_text(encoding='utf-8')
         self.assertEqual(code.count('root.addWidget('), 2)
-        self.assertIn('root.addWidget(self.sidebar_column)', code)
-        self.assertIn('sidebar_layout.addWidget(self.menuBar())', code)
+        self.assertIn('root.addWidget(w.sidebar_column)', code)
+        self.assertIn('sidebar_layout.addWidget(w.menuBar())', code)
         self.assertIn('root.addWidget(centre)', code)
-        self.assertIn("sidebar_tabs.addTab(files_page, 'Files')", code)
-        for name in ('Style', 'Axes', 'Labels', 'Field', 'Edit'):
+        self.assertIn("sidebar_tabs.addTab(files_page, 'Data')", code)
+        for name in ('Style', 'Axes', 'Labels', 'Field', 'Geometry'):
             self.assertIn(f"control_page('{name}')", code)
         self.assertNotIn('root.addWidget(panel)', code)
 

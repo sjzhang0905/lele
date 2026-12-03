@@ -23,6 +23,7 @@ class DocumentViewActions:
             'amplitude': vibration.amplitude, 'speed': vibration.speed, 'arrow_length': vibration.arrow_length,
             'arrows': vibration.arrows_check, 'selected_arrows': vibration.selected_arrows_check,
             'fps': self.fps_spin, 'show_plane': self.show_plane_check, 'nearest_images': self.plane_images_check,
+            'keep_plane': self.keep_plane_check,
         }
         self._default_view_controls = self._capture_view_controls()
 

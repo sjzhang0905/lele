@@ -1,10 +1,12 @@
 """Read-only planar scalar-field inspection; never changes source grids."""
 import numpy as np
+from PySide6.QtCore import QSignalBlocker
 from PySide6.QtWidgets import QVBoxLayout, QHBoxLayout, QComboBox, QDoubleSpinBox, QCheckBox, QLabel, QPushButton, QLineEdit
 from .dialog_policy import QDialog, QFileDialog, QMessageBox
 from .field_mapping import is_esp_field
 from .field_slice import grid_plane_slice, export_slice_csv, display_slice_samples, contour_levels, contour_labels
 from .plane_field_controls import contour_count_spin
+from .slice_colors import DIVERGING, FIELD_PALETTES, PALETTE_HINT, slice_colormap, slice_norm
 from .operations import run_data_task
 from .output_text import LoadCancelled
 
@@ -39,6 +41,12 @@ class FieldSliceDialog(QDialog):
         from PySide6.QtWidgets import QSpinBox
         legend_row = QHBoxLayout()
         layout.addLayout(legend_row)
+        self.palette_combo = QComboBox()
+        self.palette_combo.addItems(FIELD_PALETTES)
+        self.palette_combo.setToolTip(PALETTE_HINT)
+        legend_row.addWidget(QLabel('Slice colors'))
+        legend_row.addWidget(self.palette_combo)
+        self.palette_combo.currentTextChanged.connect(self._select_palette)
         self.legend_side = QComboBox()
         self.legend_side.addItems(['Right', 'Left', 'Top', 'Bottom'])
         self.legend_size = QSpinBox()
@@ -59,6 +67,11 @@ class FieldSliceDialog(QDialog):
             signal.connect(self.redraw)
         self.redraw()
 
+    def _select_palette(self, name):
+        with QSignalBlocker(self.symmetric):
+            self.symmetric.setChecked(name == 'Auto' or name in DIVERGING)
+        self.redraw()
+
     def redraw(self,*_):
         self.contour_count.setEnabled(self.contours.isChecked())
         self.contour_labels.setEnabled(self.contours.isChecked())
@@ -69,9 +82,9 @@ class FieldSliceDialog(QDialog):
         self.section=section;self.export.setEnabled(True)
         ax=self.figure.add_subplot(111);lo,hi=section.minimum,section.maximum
         if self.symmetric.isChecked():
-            bound=max(abs(lo),abs(hi),1e-30);vmin,vmax=-bound,bound;cmap='RdBu_r'
+            bound=max(abs(lo),abs(hi),1e-30);vmin,vmax=-bound,bound
         else:
-            vmin,vmax=lo,hi;cmap='viridis'
+            vmin,vmax=lo,hi
             if vmin==vmax:delta=max(abs(vmin)*1e-6,1e-12);vmin-=delta;vmax+=delta
         if self.manual_range.isChecked():
             try:
@@ -80,7 +93,11 @@ class FieldSliceDialog(QDialog):
             except ValueError:
                 self.note.setText('Enter finite color limits with Min < Max.');self.canvas.draw_idle();return
         display_x,display_y,display_values,reduced=display_slice_samples(section)
-        mesh=ax.pcolormesh(display_x,display_y,display_values,shading='gouraud',cmap=cmap,vmin=vmin,vmax=vmax)
+        name = self.palette_combo.currentText()
+        if name == 'Auto':
+            name = 'Blue-white-red' if self.symmetric.isChecked() else 'Viridis'
+        mesh = ax.pcolormesh(display_x, display_y, display_values, shading='gouraud',
+                            cmap=slice_colormap(name), norm=slice_norm(name, (vmin, vmax)))
         if self.contours.isChecked():
             levels=contour_levels(display_values, self.contour_count.value(), (vmin,vmax))
             if len(levels):

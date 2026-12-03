@@ -105,7 +105,8 @@ def transformed_fields(fields, active, rotation=None, translation=None):
             for v in fields]
 
 
-def sample_field(volume, points, *, chunk_size=65536, progress=None):
+def sample_field(volume, points, *, chunk_size=65536, progress=None,
+                 progress_label='Sampling color field on surface'):
     """Trilinear samples at Cartesian Angstrom points; NaN outside the domain.
 
     Periodic fields wrap using all three grid periods. Nonperiodic fields are
@@ -120,7 +121,7 @@ def sample_field(volume, points, *, chunk_size=65536, progress=None):
     points = np.asarray(points, float).reshape(-1, 3)
     result = np.full(len(points), np.nan, dtype=float)
     shape = np.asarray(data.shape)
-    report = load_progress('Sampling color field on surface', len(points))
+    report = load_progress(progress_label, len(points)) if progress_label else None
     for start in range(0, len(points), chunk_size):
         check_load_cancelled()
         p = (points[start:start+chunk_size] - volume.origin) @ inverse
@@ -136,9 +137,10 @@ def sample_field(volume, points, *, chunk_size=65536, progress=None):
         map_coordinates(data, p.T, output=values, order=1, prefilter=False,
                         mode='grid-wrap' if volume.periodic else 'nearest')
         values[~valid] = np.nan
-        report(start+len(p))
+        if report is not None:
+            report(start+len(p))
         if progress is not None:
-            progress('Sampling color field on surface', start+len(p), len(points))
+            progress(progress_label, start+len(p), len(points))
     return result
 
 

@@ -180,10 +180,9 @@ class SelectionActions:
                     and not self._alignment_enabled())
         self.fragment_panel.set_frame(frame, self.selection, editable=editable)
         self.atoms_selection_panel.set_frame(frame, options=self.render_options)
-        self.apply_coordinates_action.setEnabled(bool(editable and frame.symbols))
-        self.fix_atoms_action.setEnabled(bool(editable and self.selection))
-        self.unfix_atoms_action.setEnabled(bool(editable and self.selection))
-        self.select_fixed_action.setEnabled(bool(frame is not None and frame.symbols))
+        from .window_menus import apply_states
+        from .workspace_commands import selection_commands
+        apply_states(self, selection_commands(frame, len(self.selection), editable=editable))
 
     def save_named_fragment(self):
         if self.frame is None or not self.selection or not self._geometry_edit_allowed():

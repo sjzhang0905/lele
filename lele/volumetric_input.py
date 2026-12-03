@@ -164,8 +164,9 @@ def _array(stream,count,label):
     return data
 
 
-def _next_grid(stream,expected=None):
-    """Skip PAW one-centre augmentation blocks before looking for next grid."""
+def _next_grid(stream,expected=None,*,locpot_ions=0):
+    """Read a mesh header, allowing PAW records and a LOCPOT per-ion record."""
+    skipped_ions = False
     for line in stream:
         check_load_cancelled();row=line.split()
         if not row:continue
@@ -175,6 +176,15 @@ def _next_grid(stream,expected=None):
             if count<0:raise ValueError('Invalid VASP augmentation length.')
             _array(stream,count,'VASP augmentation occupancies')
             continue
+        if (expected is not None and locpot_ions and not skipped_ions
+                and any(c in row[0] for c in '.eEdD')):
+            # Some spin-polarized LOCPOTs insert one real value per ion
+            # before the repeated mesh. Consume exactly NIONS, including
+            # wrapped lines, and still require a matching complete grid.
+            stream.unread(line)
+            _array(stream,locpot_ions,'LOCPOT inter-channel record')
+            skipped_ions = True
+            continue
         try:shape=tuple(int(x) for x in row)
         except ValueError:
             raise ValueError('Unexpected text between VASP volumetric blocks.') from None
@@ -183,6 +193,8 @@ def _next_grid(stream,expected=None):
         if expected is not None and shape!=expected:
             raise ValueError('VASP field channels use inconsistent grid dimensions.')
         return shape
+    if skipped_ions:
+        raise ValueError('Missing mesh after LOCPOT inter-channel record.')
     return None
 
 
@@ -236,7 +248,7 @@ def read_vasp_volume_document(path,*,max_points=AUTO,kind=None):
                     with np.errstate(over='ignore'):data=data/cell_volume
                     if not np.isfinite(data).all():raise ValueError('Charge density exceeds representable numeric range.')
                 grids.append(data)
-                shape=_next_grid(stream,shape)
+                shape=_next_grid(stream,shape,locpot_ions=len(atoms) if kind=='LOCPOT' else 0)
         except LoadCancelled:raise
         except (ValueError,MemoryError,OverflowError) as exc:
             return Document(path,'VASP '+kind,[frame],note=f'Atomic structure loaded; volumetric field unavailable: {exc}')

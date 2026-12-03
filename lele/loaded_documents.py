@@ -1,7 +1,7 @@
 """File-tree actions operate on loaded documents, never on source-file bytes."""
 from pathlib import Path
 
-from PySide6.QtCore import Qt, QSignalBlocker, QUrl
+from PySide6.QtCore import QSignalBlocker, QUrl
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import QMenu
 
@@ -41,6 +41,53 @@ def remap_undo_after_unload(items, removed):
 
 
 class LoadedDocumentActions:
+    def _install_document(self, new_doc):
+        self._ensure_workspace()
+        self._ensure_field_panel()
+        index = len(self.documents)
+        previous = self.current_doc
+        if id(new_doc) not in self._document_views:
+            self._document_views[id(new_doc)] = self._new_document_view(new_doc)
+        self.documents.append(new_doc)
+        try:
+            self._add_document_tree(index, new_doc)
+            self.change_frame(max(0, len(new_doc.frames) - 1), switch_doc=index, reset_camera=True)
+        except Exception:
+            # File parsing can succeed even when scene construction cannot.
+            # Do not commit a failed document or leave its indices in the tree.
+            self._discard_failed_import(index, previous)
+            raise
+        modes = sum(len(a.modes) for a in new_doc.vibrations)
+        suffix = f' • {modes} vibrational modes' if modes else ''
+        detail=(f'{len(new_doc.frames)} frame(s) • {len(new_doc.frames[0].symbols)} atoms' if new_doc.frames else 'calculation results • no structure')
+        self.statusBar().showMessage(f'Opened {new_doc.path.name} • {detail}{suffix}')
+
+    def _discard_failed_import(self, index, previous):
+        failed = self.documents.pop(index)
+        changed = self._view_document is failed or self.current_doc == index
+        if changed:
+            self._view_document = self._scene_document = None
+            self._active_vibration = self._vibration_reference = None
+            self._energy_only_context = self._result_sequence = None
+            self.current_doc = -1
+        if self._document_index(failed) is None:
+            for name in ('_document_views', '_document_labels', '_sequence_cache'):
+                getattr(self, name, {}).pop(id(failed), None)
+        self._replace_loaded_document_tree(self._loaded_tree_expansion_state())
+        if previous < 0:
+            self._show_no_loaded_documents()
+        elif changed:
+            state = self._document_views[id(self.documents[previous])]
+            selection = list(state.selection)
+            self._open_document_location(previous, state.location)
+            if self.frame is not None and selection:
+                self.selection = selection
+                self._sync_selection_to_table()
+                self.refresh_scene()
+        else:
+            # The earlier file was still active when tree creation failed.
+            self._open_document_location(previous, self._current_location())
+
     def _document_heading(self, document):
         name = self._document_labels.get(id(document), document.path.name)
         kind = document.format_name + (' · results only' if not document.frames else '')
@@ -57,13 +104,14 @@ class LoadedDocumentActions:
         if is_band_candidate(document):
             menu.addAction('CP2K NEB path…', lambda: self.show_cp2k_neb(document))
             menu.addSeparator()
-        from .trajectory_link import association_role
+        from .result_availability import association_role, accepts_cell_reference
         if association_role(document):
             menu.addAction('Associate file…', lambda: self._associate_loaded_file(document))
-            from .cell_reference import accepts_cell_reference
             if accepts_cell_reference(document):
                 menu.addAction('Associate unit cell…', lambda: self._associate_unit_cell(document))
             menu.addSeparator()
+        if document.frames and not document.frames[0].info.get('neb_display_only'):
+            menu.addAction('Associate atomic charges…', lambda: self._associate_charges(document))
         if self._can_add_esp_extrema(document):
             menu.addAction('Add ESP extrema…', lambda: self._add_esp_extrema(document))
         menu.addAction('Rename…', lambda: self._rename_loaded_document(document))
@@ -72,8 +120,12 @@ class LoadedDocumentActions:
         menu.addAction('Open containing folder', lambda: self._open_document_folder(document))
         return menu
 
+    def _associate_charges(self, document):
+        from .charge_workflow import associate_charges
+        return associate_charges(self, document)
+
     def _associate_loaded_file(self, document, filename=None):
-        from .trajectory_link import association_role, link_trajectory
+        from .result_availability import association_role
         role = association_role(document)
         if not role or self._document_index(document) is None or ui_busy():
             return False
@@ -93,6 +145,7 @@ class LoadedDocumentActions:
                 (other.suffix.lower() in ('.inp', '.in', '.restart', '.cell', '.cif') or
                  '.restart-' in other.name.lower() or other.name.lower() == 'input')):
             return self._associate_unit_cell(document, other)
+        from .trajectory_link import link_trajectory
         output, positions = (document.path, other) if role == 'output' else (other, document.path)
         companion = next((d for d in self.documents if d is not document and d.path == other
                           and not d.modified and not d.annotations), None)
@@ -246,8 +299,12 @@ class LoadedDocumentActions:
         active = self.doc
         self._remember_document_view()
         expanded = self._loaded_tree_expansion_state()
-        current = self.files_tree.currentItem()
-        current_data = None if current is None else current.data(0, Qt.ItemDataRole.UserRole)
+        cursor = self.files_tree.currentIndex()
+        current_path = []
+        while cursor.isValid() and cursor.parent().isValid():
+            current_path.append(cursor.row())
+            cursor = cursor.parent()
+        restore_cursor = cursor.isValid() and cursor.row() == self.current_doc
         if document is active:
             self.playback.stop(); self.play_btn.setText('Play')
             self._leave_vibration()
@@ -308,20 +365,20 @@ class LoadedDocumentActions:
         else:
             # Keep the current view, selected atoms, animation and sequence.
             # Restore the matching energy/mode/frame item without reactivation.
-            if current_data:
-                wanted = (self.current_doc, *current_data[1:])
-                def find(item):
-                    if item.data(0, Qt.ItemDataRole.UserRole) == wanted:
-                        return item
-                    for k in range(item.childCount()):
-                        result = find(item.child(k))
-                        if result is not None:
-                            return result
-                    return None
-                head = self.files_tree.topLevelItem(self.current_doc)
-                target = find(head)
+            if restore_cursor:
+                # The active document has not changed. Follow its child rows
+                # directly, even for a virtual leaf at the end of a trajectory.
+                target = self.files_tree.topLevelItem(self.current_doc)
+                for row in reversed(current_path):
+                    if row >= target.childCount():
+                        break
+                    target = target.child(row)
                 with QSignalBlocker(self.files_tree):
-                    self.files_tree.setCurrentItem(target or head)
+                    self.files_tree.setCurrentItem(target)
+            # Multi-file commands depend on the entire list, including files
+            # removed without a frame change. Do not redraw the active scene.
+            from .window_menus import update_commands
+            update_commands(self)
         self.statusBar().showMessage(f'Unloaded {document.path.name}', 5000)
         return True
 
