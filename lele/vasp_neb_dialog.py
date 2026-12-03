@@ -125,7 +125,7 @@ class VaspNebInputDialog(QDialog):
         self.accept()
 
 
-class VaspNebDialog(QDialog):
+class NebPathDialog(QDialog):
     def __init__(self, path, source_window, parent=None):
         super().__init__(parent or source_window)
         self.path = path
@@ -133,7 +133,7 @@ class VaspNebDialog(QDialog):
         self._initialized = False
         self._finalized = False
         self._has_scene = False
-        self.setWindowTitle('VASP NEB — path and caterpillar')
+        self.setWindowTitle(f'{path.program} NEB — path and caterpillar')
         self.resize(1040, 830)
         layout = QVBoxLayout(self)
         self.tabs = QTabWidget()
@@ -154,7 +154,7 @@ class VaspNebDialog(QDialog):
         row = QHBoxLayout()
         layout.addLayout(row)
         self.coordinate = QComboBox()
-        self.coordinate.addItems(['Path distance (Å)', 'Image number'])
+        self.coordinate.addItems(['Path distance (Å)', self.path.image_name + ' number'])
         row.addWidget(QLabel('Horizontal axis'))
         row.addWidget(self.coordinate)
         row.addStretch(1)
@@ -167,13 +167,13 @@ class VaspNebDialog(QDialog):
         layout.addWidget(NavigationToolbar2QT(self.plot, self))
         layout.addWidget(self.plot, 1)
         self.table = QTableWidget(0, 5)
-        self.table.setHorizontalHeaderLabels(['Image', 'Distance (Å)', 'Energy (eV)', 'ΔE (eV)', 'Source'])
+        self.table.setHorizontalHeaderLabels([self.path.image_name, 'Distance (Å)', 'Energy (eV)', 'ΔE (eV)', 'Source'])
         self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         self.table.verticalHeader().hide()
         self.table.setMaximumHeight(240)
         layout.addWidget(self.table)
-        note = QLabel('Energies are relative to image 0. Lines join the calculated images; they are not a fitted transition-state calculation. '
+        note = QLabel(f'Energies are relative to {self.path.image_name.lower()} {self.path.image_base}. Lines join sampled energies. '
             'Path distance is the cumulative Cartesian displacement norm of all atoms, using minimum-image steps. '
             'Use files from the same path with the same atom order, including within each element. '
             'A set of loaded outputs does not establish NEB convergence.')
@@ -187,15 +187,18 @@ class VaspNebDialog(QDialog):
         path = self.path
         self.figure.clear()
         axes = self.figure.add_subplot(111)
-        x = path.distances if self.coordinate.currentIndex() == 0 else np.arange(len(path.frames))
+        x = path.distances if self.coordinate.currentIndex() == 0 else np.arange(len(path.frames)) + path.image_base
         axes.plot(x, path.relative_energies, 'o-', color='#2876ad', linewidth=1.4, markersize=6)
         highest = int(np.argmax(path.energies))
         axes.plot([x[highest]], [path.relative_energies[highest]], '*', color='#c43b32', markersize=13,
-                  label=f'Highest sampled image {highest}')
+                  label=f'Highest sampled {path.image_name.lower()} {highest + path.image_base}')
         for i, (a, b) in enumerate(zip(x, path.relative_energies)):
-            axes.annotate(str(i), (a, b), xytext=(4, 6), textcoords='offset points', fontsize=8)
+            axes.annotate(str(i + path.image_base), (a, b), xytext=(4, 6), textcoords='offset points', fontsize=8)
+        if path.band_step is not None:
+            axes.set_title(f'CP2K NEB · BAND step {path.band_step}')
+        axes.margins(x=.07, y=.18)
         axes.set_xlabel(self.coordinate.currentText())
-        axes.set_ylabel(f'Relative {path.energy_label} (eV)')
+        axes.set_ylabel('Relative energy (eV)' if path.program == 'CP2K' else f'Relative {path.energy_label} (eV)')
         axes.axhline(0., color='0.7', linewidth=.6)
         axes.grid(True, alpha=.2)
         axes.legend(fontsize=9)
@@ -205,17 +208,23 @@ class VaspNebDialog(QDialog):
             f'Final − initial {path.relative_energies[-1]:.6g} eV')
         self.table.setRowCount(len(path.frames))
         for i, source in enumerate(path.sources):
-            values = (i, f'{path.distances[i]:.7g}', f'{path.energies[i]:.10g}',
-                      f'{path.relative_energies[i]:.7g}', source)
+            info = path.frames[i].info
+            filename = Path(source).name if path.program == 'CP2K' else source
+            values = (i + path.image_base, f'{path.distances[i]:.7g}', f'{path.energies[i]:.10g}',
+                      f'{path.relative_energies[i]:.7g}', filename)
             for j, value in enumerate(values):
                 item = QTableWidgetItem(str(value))
                 item.setToolTip(str(value))
+                if path.program == 'CP2K' and j in (2, 3, 4):
+                    item.setToolTip(f'{info["cp2k_neb_energy_text"]} Ha\n'
+                                    f'{info["cp2k_neb_energy_source"]} · line {info["cp2k_neb_energy_line"]}\n'
+                                    f'{source} · line {info["source_line"]}')
                 self.table.setItem(i, j, item)
         self.table.resizeColumnsToContents()
         self.plot.draw_idle()
 
     def _build_caterpillar_tab(self):
-        from .vasp_neb import suggested_atom_indices
+        from .neb_path import suggested_atom_indices
         from .vasp_neb_canvas import NebCanvas
         from vtkmodules.vtkRenderingCore import vtkRenderer
         from .renderer import MoleculeRenderer
@@ -226,7 +235,7 @@ class VaspNebDialog(QDialog):
         current = tuple(getattr(self.source_window, 'selection', ()))
         current_doc = getattr(self.source_window, 'doc', None)
         # A selection from an unrelated document must not silently select atoms.
-        if (current_doc is None or str(current_doc.path) not in self.path.sources
+        if (not self.path.owns_selection(current_doc)
                 or any(i < 0 or i >= len(self.path.frames[0].symbols) for i in current)):
             current = ()
         indices = current or suggested_atom_indices(self.path)
@@ -235,7 +244,8 @@ class VaspNebDialog(QDialog):
         form.addRow('Migrating atom indices (1-based)', self.atoms)
         self.reference = QComboBox()
         for i, source in enumerate(self.path.sources):
-            self.reference.addItem(f'Image {i} — {Path(source).parent.name}/{Path(source).name}')
+            self.reference.addItem(f'{self.path.image_name} {i + self.path.image_base} — {Path(source).name}'
+                if self.path.program == 'CP2K' else f'Image {i} — {Path(source).parent.name}/{Path(source).name}')
         form.addRow('Fixed surrounding structure', self.reference)
         row = QHBoxLayout()
         layout.addLayout(row)
@@ -287,7 +297,7 @@ class VaspNebDialog(QDialog):
 
     @gui_operation('Preparing NEB caterpillar')
     def rebuild_caterpillar(self, *_):
-        from .vasp_neb import parse_atom_indices, caterpillar_frame
+        from .neb_path import parse_atom_indices, caterpillar_frame
         from .atom_appearance import AtomAppearance
         from matplotlib import colormaps
         from matplotlib.colors import to_hex
@@ -299,7 +309,7 @@ class VaspNebDialog(QDialog):
             source = deepcopy(self.path.frames[reference])
             current_doc = getattr(self.source_window, 'doc', None)
             current_frame = getattr(self.source_window, 'frame', None)
-            if (current_doc is not None and str(current_doc.path) in self.path.sources
+            if (self.path.owns_selection(current_doc)
                     and current_frame is not None and current_frame.symbols == source.symbols):
                 source.atom_appearance = deepcopy(current_frame.atom_appearance)
             source.info['bond_model'] = self.options.bond_model
@@ -321,7 +331,7 @@ class VaspNebDialog(QDialog):
                 color=colors[atom['image']] if self.image_colors.isChecked() else old.color,
                 opacity=old.opacity, representation='Ball and stick', size_scale=old.size_scale,
                 label_mode='Custom' if self.image_labels.isChecked() else 'None',
-                label_text=f'{atom["source_atom"] + 1}:{atom["image"]}' if self.image_labels.isChecked() else '')
+                label_text=f'{atom["source_atom"] + 1}:{atom["image"] + self.path.image_base}' if self.image_labels.isChecked() else '')
         surroundings = source.clone()
         for index in indices:
             old = surroundings.atom_appearance.get(index, AtomAppearance())
@@ -366,7 +376,7 @@ class VaspNebDialog(QDialog):
                 self.track_drawing._tube_segments(segments, .015, .65).PickableOff()
         main_scene = getattr(self.source_window, 'scene', None)
         if not self._has_scene:
-            if main_scene is not None:
+            if main_scene is not None and (self.path.program == 'VASP' or self.path.owns_selection(current_doc)):
                 self._copy_main_camera()
             else:
                 self.scene.ResetCamera()
@@ -380,9 +390,10 @@ class VaspNebDialog(QDialog):
         self.caterpillar_frame = frame
         self._applied_path_controls = self._path_controls()
         self.scene.ResetCameraClippingRange()
-        self.scene_note.setText(f'{len(indices)} migrating atom(s) × {len(self.path.frames)} images; '
-            f'surroundings from image {reference}. Atom labels: index (1-based) : image. '
-            + ('Image colors: dark purple → yellow (initial → final).' if self.image_colors.isChecked() else 'Element colors.'))
+        self.scene_note.setText(f'{len(indices)} migrating atom(s) × {len(self.path.frames)} images · '
+            f'Surroundings from {self.path.image_name.lower()} {reference + self.path.image_base}. '
+            f'Labels show atom number and {self.path.image_name.lower()} number. '
+            + ('Dark purple → yellow (initial → final).' if self.image_colors.isChecked() else 'Element colors.'))
         if self._initialized:
             self.canvas.render()
         return True
@@ -435,7 +446,7 @@ class VaspNebDialog(QDialog):
         dialog.setWindowTitle('Export migration GIF')
         if not dialog.exec():
             return
-        default = Path(self.path.sources[0]).with_name('neb_migration.gif')
+        default = self._export_name('migration.gif')
         filename, _ = QFileDialog.getSaveFileName(self, 'Save migration GIF', str(default), 'GIF (*.gif)')
         if not filename:
             return
@@ -505,13 +516,20 @@ class VaspNebDialog(QDialog):
             self.canvas.Initialize()
         self.canvas.render()
 
+    def _export_name(self, suffix):
+        if self.path.program == 'CP2K':
+            name = f'cp2k_neb_step_{self.path.band_step}_{suffix}'
+        else:
+            name = ('neb_' if suffix == 'migration.gif' else 'vasp_neb_') + suffix
+        return self.path.output_path.with_name(name)
+
     def export_csv(self):
-        from .vasp_neb import export_path_csv
-        default = Path(self.path.sources[0]).with_name('vasp_neb_path.csv')
-        filename, _ = QFileDialog.getSaveFileName(self, 'Export VASP NEB path', str(default), 'CSV (*.csv)')
+        from .neb_path import export_path_csv
+        default = self._export_name('path.csv')
+        filename, _ = QFileDialog.getSaveFileName(self, 'Export NEB path', str(default), 'CSV (*.csv)')
         if filename:
             try:
-                run_data_task(self, 'Exporting VASP NEB path',
+                run_data_task(self, 'Exporting NEB path',
                     lambda: export_path_csv(self.path, filename), cancellable=True)
             except LoadCancelled:
                 return
@@ -519,7 +537,7 @@ class VaspNebDialog(QDialog):
                 QMessageBox.warning(self, 'Could not export path', str(exc))
 
     def save_caterpillar(self):
-        default = Path(self.path.sources[0]).with_name('vasp_neb_caterpillar.png')
+        default = self._export_name('caterpillar.png')
         filename, _ = QFileDialog.getSaveFileName(self, 'Save caterpillar', str(default), 'PNG (*.png)')
         if not filename:
             return
@@ -561,6 +579,10 @@ class VaspNebDialog(QDialog):
     def closeEvent(self, event):
         self._shutdown()
         super().closeEvent(event)
+
+
+class VaspNebDialog(NebPathDialog):
+    """Inspect final images selected from VASP output files."""
 
 
 def show_vasp_neb(window):

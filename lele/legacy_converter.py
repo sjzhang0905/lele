@@ -200,7 +200,8 @@ def detect_format(path: Path, *, check_volume: bool = True) -> Detection:
         return Detection("siesta_ani", "SIESTA ANI trajectory")
     if suffix in (".xyz", ".extxyz"):
         probe=read_probe(path)
-        if re.search(r'(?m)^\s*i\s*=\s*\d+\s*,',probe):
+        if (re.search(r'(?m)^\s*i\s*=\s*\d+\s*,',probe) or
+                re.search(r'-pos-Replica_nr_\d+(?:-\d+)?\.(?:ext)?xyz$', name, re.I)):
             return Detection('cp2k_xyz','CP2K XYZ trajectory')
         if looks_like_xtb_trajectory(probe,name):
             return Detection("xtb_trj", "xTB optimization trajectory")

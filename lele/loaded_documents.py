@@ -44,6 +44,8 @@ class LoadedDocumentActions:
     def _document_heading(self, document):
         name = self._document_labels.get(id(document), document.path.name)
         kind = document.format_name + (' · results only' if not document.frames else '')
+        if document.format_name == 'CP2K NEB path' and document.frames:
+            kind += f' · step {document.frames[0].info.get("cp2k_neb_step", "?")}'
         return f'{name}  ({kind})'
 
     def _document_index(self, document):
@@ -51,6 +53,10 @@ class LoadedDocumentActions:
 
     def _loaded_file_menu(self, document):
         menu = QMenu(self.files_tree)
+        from .cp2k_band_files import is_band_candidate
+        if is_band_candidate(document):
+            menu.addAction('CP2K NEB path…', lambda: self.show_cp2k_neb(document))
+            menu.addSeparator()
         from .trajectory_link import association_role
         if association_role(document):
             menu.addAction('Associate file…', lambda: self._associate_loaded_file(document))
@@ -73,19 +79,24 @@ class LoadedDocumentActions:
             return False
         if filename is None:
             if role == 'output':
-                title, types = ('Associate position trajectory',
-                                'Position trajectories (*.xyz *.extxyz *.log *.trj);;All files (*)')
+                title, types = ('Associate position trajectory or CP2K input',
+                                'Trajectories and inputs (*.xyz *.extxyz *.log *.trj *.inp *.restart input);;All files (*)')
             else:
-                title, types = ('Associate calculation output',
-                                'Calculation outputs (*.out *.log *.output *.txt);;All files (*)')
+                title, types = ('Associate calculation output or CP2K input',
+                                'Calculation files (*.out *.log *.output *.txt *.inp *.restart input);;All files (*)')
             filename, _ = QFileDialog.getOpenFileName(self, title, str(document.path.parent), types)
         if not filename:
             return False
         other = Path(filename).expanduser().resolve()
+        from .cell_reference import accepts_cell_reference, merge_references
+        if (accepts_cell_reference(document) and
+                (other.suffix.lower() in ('.inp', '.in', '.restart', '.cell', '.cif') or
+                 '.restart-' in other.name.lower() or other.name.lower() == 'input')):
+            return self._associate_unit_cell(document, other)
         output, positions = (document.path, other) if role == 'output' else (other, document.path)
         companion = next((d for d in self.documents if d is not document and d.path == other
                           and not d.modified and not d.annotations), None)
-        reference = document.cell_reference or (companion.cell_reference if companion else None)
+        reference = merge_references(companion.cell_reference if companion else {}, document.cell_reference)
         try:
             linked = run_data_task(self, 'Matching trajectory to calculation steps',
                                    lambda: link_trajectory(output, positions, cell_reference=reference),
@@ -118,7 +129,7 @@ class LoadedDocumentActions:
         if filename is None:
             filename, _ = QFileDialog.getOpenFileName(
                 self, 'Associate unit cell', str(document.path.parent),
-                'CP2K cell history or reference cell (*.cell *.CELL *.cif *.CIF *.inp *.INP *.restart *.restart-*);;All files (*)')
+                'CP2K input, cell history or reference cell (*.cell *.CELL *.cif *.CIF *.inp *.INP *.in input *.restart *.restart-*);;All files (*)')
         if not filename:
             return False
         try:
@@ -133,15 +144,24 @@ class LoadedDocumentActions:
             QMessageBox.warning(self, 'Could not associate unit cell', str(error))
             return False
         view = self._document_views.get(id(document))
-        if view is not None:
+        lattice = (('cell' in reference or 'cells_by_step' in reference)
+                   and not document.cell_reference.get('missing_history'))
+        if view is not None and lattice:
             view.options.boundary_enabled = True
             view.options.boundary_preserve_origin = False
             view.options.boundary_bounds = ONE_CELL
             view.camera = None
         target = self.frame_index if document is self.doc else getattr(view, 'frame_index', 0)
-        self.change_frame(target, switch_doc=index, reset_camera=True)
-        self.boundary_panel.set_values(ONE_CELL, False)
-        self.statusBar().showMessage(f'Unit cell associated with {document.path.name}: {Path(filename).name}', 8000)
+        self.change_frame(target, switch_doc=index, reset_camera=lattice)
+        if lattice:
+            self.boundary_panel.set_values(ONE_CELL, False)
+        spec = reference.get('input_constraints', {})
+        detail = ' · CP2K fixed atoms by index' if spec.get('selectors') else ''
+        if spec.get('notes'):
+            detail += ' · ' + ' '.join(spec['notes'])
+        if document.cell_reference.get('missing_history'):
+            detail += ' · Associate the numbered .cell history for lattice vectors'
+        self.statusBar().showMessage(f'Associated {Path(filename).name} with {document.path.name}{detail}', 10000)
         return True
 
     def _loaded_file_context_menu(self, position):

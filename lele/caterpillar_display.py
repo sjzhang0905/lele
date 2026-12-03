@@ -1,7 +1,6 @@
 """Editable snapshots and lazy animation frames of the visible NEB composite."""
 from collections import defaultdict
 from copy import deepcopy
-from pathlib import Path
 
 import numpy as np
 
@@ -48,7 +47,9 @@ class CaterpillarDisplay:
         else:
             edges = []
         self.edges = [[np.asarray(p).tolist(), np.asarray(q).tolist()] for p, q in edges]
-        self.path = Path(dialog.path.sources[0]).with_name('NEB-caterpillar')
+        name = (f'CP2K-step-{dialog.path.band_step}-caterpillar'
+                if dialog.path.program == 'CP2K' else 'NEB-caterpillar')
+        self.path = dialog.path.output_path.with_name(name)
         self.options = deepcopy(dialog.options)
         self.options.boundary_enabled = False
         self.options.hydrogen_bonds = False

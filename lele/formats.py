@@ -355,6 +355,9 @@ def load_document(filename: str | Path, max_frames: int | None = MAX_FRAMES, *, 
 def _load_complete_document(filename, max_frames):
     from .nmr_input import standalone_nmr_kind,read_nmr_results
     path=Path(filename).expanduser().resolve()
+    if path.suffix.lower() == '.zip':
+        from .cp2k_neb import read_cp2k_neb
+        return read_cp2k_neb(path, max_images=max_frames).document()
     special=standalone_nmr_kind(path) if path.suffix.lower() in ('.out','.log','.data','.txt') else None
     if special:
         nmr=read_nmr_results(path,'nmr_output')
