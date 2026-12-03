@@ -6,6 +6,11 @@ from PySide6.QtWidgets import QHBoxLayout, QLabel, QToolButton, QWidget
 
 RECORDING = Path(__file__).with_name('assets') / 'best_friend.mp3'
 CREDIT = '波来岛PineNana《最好的朋友》'
+SOURCE_URL = 'https://www.bilibili.com/video/BV1Bfht6sEQp/'
+TERMS_ZH = 'LELE 已获授权使用这份录音，仅限非商业用途。录音不适用 MIT 许可证。'
+TERMS_EN = 'Used with permission for non-commercial use only. The MIT license does not cover this recording.'
+NOTICE_HTML = (f'{CREDIT} · <a href="{SOURCE_URL}">哔哩哔哩 (Bilibili)</a>'
+               f'<br>{TERMS_ZH}<br>{TERMS_EN}')
 
 
 class WelcomeMusic(QWidget):
@@ -28,6 +33,7 @@ class WelcomeMusic(QWidget):
         ''')
         self.button.clicked.connect(self.toggle)
         self.credit = QLabel(CREDIT, self)
+        self.credit.setToolTip(TERMS_ZH + '\n' + TERMS_EN)
         self.credit.setStyleSheet('color: #675777; font-size: 13px;')
         self.issue = QLabel(self)
         self.issue.setTextFormat(Qt.TextFormat.PlainText)
@@ -45,7 +51,17 @@ class WelcomeMusic(QWidget):
         self.button.setAccessibleName(action + ' · ' + CREDIT)
 
     def _make_player(self):
-        from PySide6.QtMultimedia import QAudioOutput, QMediaPlayer
+        import os
+        import sys
+        from PySide6.QtGui import QGuiApplication
+        # Native audio discovery can crash on headless Linux without PipeWire.
+        # Allow an explicitly configured backend and leave desktops unchanged.
+        if (sys.platform == 'linux' and QGuiApplication.platformName() in ('offscreen', 'minimal')
+                and not os.environ.get('QT_AUDIO_BACKEND')):
+            raise RuntimeError('No audio backend configured for this headless Linux session.')
+        from PySide6.QtMultimedia import QAudioOutput, QMediaDevices, QMediaPlayer
+        if QMediaDevices.defaultAudioOutput().isNull():
+            raise RuntimeError('Connect an audio output device and try again.')
         player = QMediaPlayer(self)
         self._audio = QAudioOutput(self)
         player.setAudioOutput(self._audio)

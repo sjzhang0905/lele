@@ -8,6 +8,7 @@ from PySide6.QtWidgets import (QComboBox, QDialogButtonBox, QLabel, QTabWidget,
 from . import APP_REPOSITORY_URL, __version__
 from .dialog_policy import QDialog
 from .license_info import ALGORITHMS, DEPENDENCIES, QT_URL, bundled_notice, installed_terms
+from .welcome_music import NOTICE_HTML
 
 
 def _link(url, label):
@@ -33,7 +34,9 @@ class LicensesDialog(QDialog):
         self.tabs = QTabWidget()
         layout.addWidget(self.tabs)
         project = _browser()
-        project.setHtml(f'<h2>LELE {escape(__version__)}</h2>' +
+        project.setHtml(f'<h2>LELE {escape(__version__)}</h2>'
+                        f'<h3>Welcome music</h3><p>{NOTICE_HTML}</p>'
+                        '<h3>LELE software</h3>' +
                         _notice(bundled_notice('LELE.txt')) + _link(APP_REPOSITORY_URL, 'Repository') +
                         f'<h3>Python {escape(python_version())}</h3><p>Python Software Foundation License. '
                         + _link('https://docs.python.org/3/license.html', 'Python license and history') +

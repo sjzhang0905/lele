@@ -60,6 +60,25 @@ def test_help_displays_distributed_notices_and_data_sources(gui):
     assert w._licenses_window is None
 
 
+def test_welcome_recording_credit_and_link_in_help(gui):
+    from PySide6.QtWidgets import QLabel
+    source = 'https://www.bilibili.com/video/BV1Bfht6sEQp/'
+    help_window = gui.window.help_dialog()
+    licenses = gui.window.show_licenses()
+    try:
+        label, = [w for w in help_window.findChildren(QLabel) if source in w.text()]
+        project = licenses.tabs.widget(0)
+        assert label.openExternalLinks() and project.openExternalLinks()
+        assert f'href="{source}"' in label.text() and f'href="{source}"' in project.toHtml()
+        for text in (label.text(), project.toPlainText()):
+            assert '波来岛PineNana《最好的朋友》' in text
+            assert '仅限非商业用途' in text and 'non-commercial use only' in text
+            assert '录音不适用 MIT 许可证' in text
+    finally:
+        help_window.close()
+        licenses.close()
+
+
 def test_neb_toolbar_and_xrd_button_export_real_svg(gui, tmp_path, monkeypatch):
     from lele import figure_export
     from lele.vasp_neb import build_neb_path, natural_path_key

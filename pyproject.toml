@@ -9,8 +9,9 @@ description = "LELE - Local Environment and Lattice Explorer"
 readme = "README.md"
 requires-python = ">=3.11,<3.13"
 authors = [{name = "sjzhang0905", email = "sjzhang0905@hotmail.com"}]
-license = "MIT"
-license-files = ["LICENSE"]
+# The second term applies only to assets/best_friend.mp3 in the distribution.
+license = "MIT AND LicenseRef-LELE-Welcome-Music"
+license-files = ["LICENSE", "SOURCE_NOTICE.md"]
 
 [project.urls]
 Repository = "https://github.com/sjzhang0905/lele"

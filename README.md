@@ -24,3 +24,5 @@ Run the tests with `python -m pytest tests -q`.
 [Repository](https://github.com/sjzhang0905/lele) · [Development and releases](docs/GITHUB_PREPARATION_CN.md) · [Contact](mailto:sjzhang0905@hotmail.com)
 
 [MIT License](LICENSE) · [Third-party notices](SOURCE_NOTICE.md)
+
+The welcome screen plays [波来岛PineNana《最好的朋友》](https://www.bilibili.com/video/BV1Bfht6sEQp/) on request. LELE uses this recording with permission for non-commercial use only. The MIT license does not cover the recording.

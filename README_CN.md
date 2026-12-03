@@ -24,3 +24,5 @@ python -m lele
 [源码仓库](https://github.com/sjzhang0905/lele) · [开发与发布说明](docs/GITHUB_PREPARATION_CN.md) · [联系作者](mailto:sjzhang0905@hotmail.com)
 
 [MIT 许可证](LICENSE) · [第三方声明](SOURCE_NOTICE.md)
+
+点击欢迎页左下角的 ♫ 可播放 [波来岛PineNana《最好的朋友》](https://www.bilibili.com/video/BV1Bfht6sEQp/)。LELE 已获授权使用这份录音，仅限非商业用途。录音不适用源码的 MIT 许可证。
