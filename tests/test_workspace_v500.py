@@ -276,3 +276,28 @@ def test_choose_strengths_for_plot_without_dropping_unweighted_table():
     assert first_spectrum(doc) == ('UV-Vis',1)
     assert first_spectrum(doc, 'UV-Vis') == ('UV-Vis',1)
     assert len(doc.electronic_spectra[0].transitions) == 1
+
+
+def test_welcome_reflows_before_scroll_ranges_are_updated():
+    from PySide6.QtWidgets import QApplication
+    from lele.welcome import WelcomePage
+
+    app = QApplication.instance() or QApplication([])
+    page = WelcomePage()
+    try:
+        # Reproduce a wide system font without requiring it on the runner.
+        for group in page.shortcut_groups:
+            group.setMinimumWidth(180)
+        page.resize(1020, 600)
+        page.show()
+        app.processEvents()
+        assert page._columns == 4
+        for width, expected in ((760, 2), (510, 1), (1020, 4), (760, 2)):
+            page.resize(width, 600)
+            app.processEvents()
+            assert page._columns == expected
+            assert page.horizontalScrollBar().maximum() == 0
+            assert page.body.width() == page.viewport().width()
+    finally:
+        page.close()
+        page.deleteLater()

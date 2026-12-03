@@ -314,9 +314,11 @@ class WelcomePage(QScrollArea):
         self._columns = columns
 
     def resizeEvent(self, event):
+        # QScrollArea computes its ranges in resizeEvent. Reflow first, so
+        # shrinking from four columns does not retain the wider minimum size.
+        if hasattr(self, '_columns'):
+            self._reflow_shortcuts()
         super().resizeEvent(event)
         if hasattr(self, 'music'):
             self.music.setGeometry(0, self.height() - self.music.height(),
                                    self.viewport().width(), self.music.height())
-        if hasattr(self, 'shortcut_groups'):
-            self._reflow_shortcuts()
