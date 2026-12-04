@@ -70,10 +70,13 @@ def test_welcome_recording_credit_and_link_in_help(gui):
         project = licenses.tabs.widget(0)
         assert label.openExternalLinks() and project.openExternalLinks()
         assert f'href="{source}"' in label.text() and f'href="{source}"' in project.toHtml()
-        for text in (label.text(), project.toPlainText()):
+        terms = 'Used with permission for non-commercial use only. The MIT license does not cover this recording.'
+        contents = project.toPlainText()
+        assert contents.index('Windows executable') < contents.index('Welcome music')
+        for text in (label.text(), contents):
             assert '波来岛PineNana《最好的朋友》' in text
-            assert '仅限非商业用途' in text and 'non-commercial use only' in text
-            assert '录音不适用 MIT 许可证' in text
+            assert text.rstrip().endswith(terms)
+            assert '仅限非商业用途' not in text and '录音不适用' not in text
     finally:
         help_window.close()
         licenses.close()

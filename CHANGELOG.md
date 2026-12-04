@@ -2,7 +2,7 @@
 
 ## 5.0.0 · 2026-12-03
 
-- **欢迎页音乐** GitHub 源码和安装包附带 [波来岛PineNana《最好的朋友》](https://www.bilibili.com/video/BV1Bfht6sEQp/)。Help 显示来源和授权范围。录音仅限非商业使用，不适用源码的 MIT 许可证。
+- **欢迎页音乐** 将鼠标移到左下角的 ♫ 按钮上即可看到 [波来岛PineNana《最好的朋友》](https://www.bilibili.com/video/BV1Bfht6sEQp/) 的署名和曲名。Help → Licenses and acknowledgements 的 LELE 页末尾列出来源及英文授权说明。录音仅限非商业使用，不适用源码的 MIT 许可证。
 - **工作区** 左侧改为 Data、Atoms、Style、Field、Geometry，底部选择区改为 Selected、Fragments、Query。文件和计算步在 Data 浏览。File → Open 也能打开项目，Ctrl+Alt+O 保留为专选项目的快捷键。
 - **操作入口** Edit 集中原子、约束、成键、替换坐标和晶胞操作。Geometry 负责坐标变换、真空层和拟合面。View 集中视角、灯光、图例、偶极矩和画布文字。能量、几何与扫描曲线留在 Data，纯 VTST dimer 的曲线按钮会显示 Dimer curves。
 - **分析** Analysis 按结构与路径、场与表面、电子结构、光谱与振动分组。功函数仍在 Analysis → Work function。IR、Raman 和 UV-Vis 使用同一入口。原始跃迁与轨道贡献 CSV 统一从 Excited-state transitions 导出，可选当前或全部计算。无坐标页显示可用分析的路径。

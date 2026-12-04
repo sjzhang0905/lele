@@ -35,14 +35,14 @@ class LicensesDialog(QDialog):
         layout.addWidget(self.tabs)
         project = _browser()
         project.setHtml(f'<h2>LELE {escape(__version__)}</h2>'
-                        f'<h3>Welcome music</h3><p>{NOTICE_HTML}</p>'
                         '<h3>LELE software</h3>' +
                         _notice(bundled_notice('LELE.txt')) + _link(APP_REPOSITORY_URL, 'Repository') +
                         f'<h3>Python {escape(python_version())}</h3><p>Python Software Foundation License. '
                         + _link('https://docs.python.org/3/license.html', 'Python license and history') +
                         '</p><h3>Windows executable</h3><p>LELE uses the PyInstaller bootloader. '
                         + _link('https://pyinstaller.org/en/stable/license.html',
-                                'PyInstaller license and bootloader exception') + '</p>')
+                                'PyInstaller license and bootloader exception') +
+                        f'</p><h3>Welcome music</h3><p>{NOTICE_HTML}</p>')
         self.tabs.addTab(project, 'LELE')
 
         packages = QWidget()

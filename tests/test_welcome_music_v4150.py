@@ -93,7 +93,9 @@ def test_music_stays_at_bottom_left_of_welcome_canvas():
         page.show()
         music = page.music
         assert music.parentWidget() is page and music._player is None
-        assert music.credit.text() == '波来岛PineNana《最好的朋友》'
+        credit = '波来岛PineNana《最好的朋友》'
+        assert music.button.text() == '♫' and music.button.toolTip() == credit
+        assert not any(credit in label.text() for label in page.findChildren(QLabel))
         assert all(t.text() != 'Shortcuts' for t in page.findChildren(QLabel))
         assert len(page.shortcut_groups) == 4
         for width, height in [(1130, 800), (540, 305), (725, 550)]:
@@ -104,19 +106,24 @@ def test_music_stays_at_bottom_left_of_welcome_canvas():
             assert music.isVisible() and music.geometry().bottom() == page.height() - 1
             assert music.geometry().top() > page.viewport().geometry().bottom()
             assert music.x() == 0 and music.button.x() <= 30
-            assert music.button.geometry().right() < music.credit.x()
+            assert music.button.isVisible() and not music.issue.text()
         assert len(events) == 1
         p = setup_player(music)
         music.button.click()
         assert p.starts == 1 and music._active
+        assert music.button.text() == '■' and music.button.toolTip() == credit
         assert p.url == QUrl.fromLocalFile(str(RECORDING.resolve()))
         music._media_status(p.MediaStatus.EndOfMedia)
         assert not music._active and p.starts == 1
         music.button.click()
         music.button.click()
         assert p.starts == 2 and p.stopped and p.url.isEmpty()
+        assert music.button.text() == '♫' and music.button.toolTip() == credit
         music._play_error(None, 'Codec unavailable')
         assert music.issue.text() and not music._active
+        assert music.issue.toolTip() == 'Codec unavailable' and music.button.toolTip() == credit
+        music.button.click()
+        assert not music.issue.toolTip() and music.button.toolTip() == credit
     finally:
         page.close()
 
@@ -139,7 +146,7 @@ def test_load_stops_then_hides_song_and_never_resumes(tmp_path):
             assert not music._active and p.stopped and p.url.isEmpty()
             loader.complete()
             wait_for(lambda: w.doc is not None)
-            assert not music.button.isVisible() and not music.credit.isVisible()
+            assert not music.button.isVisible() and not music.isVisible()
             w.canvas_stack.setCurrentWidget(w.welcome_page)
             app.processEvents()
             assert music.isVisible() and p.starts == 1 and not music._active
