@@ -7,10 +7,9 @@ from PySide6.QtWidgets import QHBoxLayout, QLabel, QToolButton, QWidget
 RECORDING = Path(__file__).with_name('assets') / 'best_friend.mp3'
 CREDIT = '波来岛PineNana《最好的朋友》'
 SOURCE_URL = 'https://www.bilibili.com/video/BV1Bfht6sEQp/'
-TERMS_ZH = 'LELE 已获授权使用这份录音，仅限非商业用途。录音不适用 MIT 许可证。'
 TERMS_EN = 'Used with permission for non-commercial use only. The MIT license does not cover this recording.'
 NOTICE_HTML = (f'{CREDIT} · <a href="{SOURCE_URL}">哔哩哔哩 (Bilibili)</a>'
-               f'<br>{TERMS_ZH}<br>{TERMS_EN}')
+               f'<br>{TERMS_EN}')
 
 
 class WelcomeMusic(QWidget):
@@ -26,20 +25,17 @@ class WelcomeMusic(QWidget):
         self.button = QToolButton(self)
         self.button.setFixedSize(28, 28)
         self.button.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.button.setToolTip(CREDIT)
         self.button.setStyleSheet('''
             QToolButton { color: #55426f; background: #f1ecf7; font-size: 16px;
                           border: 1px solid #d9cce7; border-radius: 14px; }
             QToolButton:hover, QToolButton:focus { background: #e4d9f1; }
         ''')
         self.button.clicked.connect(self.toggle)
-        self.credit = QLabel(CREDIT, self)
-        self.credit.setToolTip(TERMS_ZH + '\n' + TERMS_EN)
-        self.credit.setStyleSheet('color: #675777; font-size: 13px;')
         self.issue = QLabel(self)
         self.issue.setTextFormat(Qt.TextFormat.PlainText)
         self.issue.setStyleSheet('color: #995436; font-size: 12px;')
         row.addWidget(self.button)
-        row.addWidget(self.credit)
         row.addWidget(self.issue, 1)
         self._set_active(False)
 
@@ -47,7 +43,6 @@ class WelcomeMusic(QWidget):
         self._active = active
         self.button.setText('■' if active else '♫')
         action = 'Stop' if active else 'Play once'
-        self.button.setToolTip(action)
         self.button.setAccessibleName(action + ' · ' + CREDIT)
 
     def _make_player(self):
@@ -81,6 +76,7 @@ class WelcomeMusic(QWidget):
                 return
             self._path = Path(path)
         self.issue.clear()
+        self.issue.setToolTip('')
         self._set_active(True)
         try:
             if self._player is None:
@@ -99,7 +95,6 @@ class WelcomeMusic(QWidget):
         self._set_active(False)
         self.issue.setText('Audio unavailable')
         self.issue.setToolTip(message)
-        self.button.setToolTip(message)
 
     def stop(self):
         if self._player is not None:
