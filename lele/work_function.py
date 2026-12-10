@@ -121,7 +121,7 @@ def read_planar_table(path):
 _FERMI = re.compile(r'\bE-fermi\s*:\s*(\S+)', re.I)
 
 
-def read_fermi(path, frame=None):
+def read_fermi(path, frame=None, *, reference="LOCPOT"):
     """Use the last OUTCAR Fermi energy and reject conflicting slab geometry.
 
     A matching geometry alone cannot confirm identical run settings. Tables
@@ -155,10 +155,10 @@ def read_fermi(path, frame=None):
             if 'ions per type' in line and '=' in line:
                 counts = [int(n) for n in line.split('=')[-1].split()]
                 if any(n < 0 for n in counts) or sum(counts) != len(frame.symbols):
-                    raise ValueError('OUTCAR and LOCPOT have different atom counts.')
+                    raise ValueError(f'OUTCAR and {reference} have different atom counts.')
             elif 'NIONS' in line and (m := re.search(r'NIONS\s*=\s*(\d+)', line)):
                 if int(m[1]) != len(frame.symbols):
-                    raise ValueError('OUTCAR and LOCPOT have different atom counts.')
+                    raise ValueError(f'OUTCAR and {reference} have different atom counts.')
             elif 'VRHFIN' in line and (m := re.search(r'VRHFIN\s*=\s*([A-Z][a-z]?)', line)):
                 species.append(m[1])
             elif 'direct lattice vectors' in line:
@@ -171,17 +171,17 @@ def read_fermi(path, frame=None):
         if len(species) >= len(counts):
             symbols = [s for s, n in zip(species[-len(counts):], counts) for _ in range(n)]
             if symbols != list(frame.symbols):
-                raise ValueError('OUTCAR and LOCPOT have different elements or atom order.')
+                raise ValueError(f'OUTCAR and {reference} have different elements or atom order.')
         elif len(counts) == len(groups := [len(list(g)) for _, g in groupby(frame.symbols)]):
             if counts != groups:
-                raise ValueError('OUTCAR and LOCPOT have different atom groups.')
+                raise ValueError(f'OUTCAR and {reference} have different atom groups.')
     if cell is not None and not np.allclose(frame.cell, cell, rtol=1.e-6, atol=1.e-4):
-        raise ValueError('The last OUTCAR cell does not match LOCPOT.')
+        raise ValueError(f'The last OUTCAR cell does not match {reference}.')
     if positions is not None:
         delta = (positions - frame.positions) @ np.linalg.inv(frame.cell)
         delta = (delta - np.rint(delta)) @ frame.cell
         if not np.isfinite(delta).all() or np.any(np.linalg.norm(delta, axis=1) > 0.01):
-            raise ValueError('The last OUTCAR positions do not match LOCPOT within 0.01 Å.')
+            raise ValueError(f'The last OUTCAR positions do not match {reference} within 0.01 Å.')
     if last is None:
         raise ValueError('No E-fermi record in this OUTCAR.')
     try:

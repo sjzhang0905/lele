@@ -20,7 +20,7 @@ class RenderOptions:
     space_filling_scale: float = 1.0
     bond_scale: float = 0.05
     bond_model: str = 'Chemcraft pair ranges'
-    bond_cutoff: float = 0.88
+    bond_cutoff: float = 0.93
     background: str = WHITE_BACKGROUND
     bonds: bool = True
     hydrogen_bonds: bool = False

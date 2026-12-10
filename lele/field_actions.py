@@ -463,6 +463,9 @@ class FieldActions:
             lo, hi = float(volume.data.min()), float(volume.data.max())
             unit = volume.unit or 'source-file units'
             note = f'{volume.data.shape} · {unit}\nRange {lo:.6g} to {hi:.6g}.'
+            frame = getattr(self, 'frame', None)
+            if frame is not None and frame.info.get('field_atoms_deleted'):
+                note += '\nOriginal grid retained after atom deletion. Values were not recalculated.'
             provenance=volume.provenance
             if provenance.get('operation')=='field_arithmetic':
                 note+='\nFormula: '+str(provenance.get('formula',''))
@@ -590,7 +593,7 @@ class FieldActions:
         elif doc.modified:
             self.wavecar_generate.setToolTip('Reopen the original source before reconstruction; the structure has been edited.')
         elif not doc.frames:
-            self.wavecar_generate.setToolTip('Geometry is unavailable. Open WAVECAR alongside a matching POSCAR, CONTCAR or supported OUTCAR.')
+            self.wavecar_generate.setToolTip('Right-click this WAVECAR in Data and choose Associate periodic structure…')
         else:
             self.wavecar_generate.setToolTip('Reconstruct the selected stored state on an FFT grid. Unsupported layouts are checked before display.')
         self._wavecar_state_changed()

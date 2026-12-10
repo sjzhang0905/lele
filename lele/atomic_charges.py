@@ -242,3 +242,49 @@ def describe_charges(symbols, info):
 
 def charge_description(frame):
     return describe_charges(frame.symbols, frame.info)
+
+
+@dataclass(frozen=True)
+class SelectedCharges:
+    header: str
+    cells: tuple
+    summary: str
+
+
+def selected_charges(frame, indices):
+    """Summarize unique sites with valid associated values, before rounding.
+
+    Use only the requested indices, even on very large structures. New or
+    substituted atoms may not have an assignment. They have no numeric weight.
+    """
+    meta = frame.info.get(META)
+    if not meta:
+        return None
+    population = meta.get('quantity') == 'population'
+    decimals = min(10, max(6, int(meta.get('decimals', 3))))
+    rows = frame.info.get(ROWS, ())
+    complete = len(rows) == len(frame.symbols)
+    cells, numbers = [], []
+
+    def formatted(value):
+        if round(value, decimals) == 0:
+            return f'{0:.{decimals}f}'
+        return f'{value:.{decimals}f}' if population else f'{value:+.{decimals}f}'
+
+    for atom in dict.fromkeys(indices):
+        row = rows[atom] if complete else None
+        if not row or row[0] != frame.symbols[atom] or row[1] is None or not math.isfinite(row[1]):
+            cells.append('—')
+        else:
+            cells.append(formatted(row[1]))
+            numbers.append(row[1])
+    header = 'Population (electrons)' if population else 'Charge (e)'
+    if not cells:
+        return SelectedCharges(header, (), '')
+    unit = 'electrons' if population else 'e'
+    total = math.fsum(numbers)
+    summary = (f'Sum {formatted(total)} {unit} · Mean {formatted(total / len(numbers))} {unit}'
+               if numbers else 'Sum — · Mean —')
+    if len(cells) != len(numbers):
+        summary += f' · {len(numbers)}/{len(cells)} assigned'
+    return SelectedCharges(header, tuple(cells), summary)

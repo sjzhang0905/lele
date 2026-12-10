@@ -55,19 +55,27 @@ class SelectionTableModel(QAbstractTableModel):
     def set_frame(self, frame, selection):
         indices = selected_indices(frame, selection) if frame is not None else []
         species = frame.info.get('site_occupancies') if frame is not None else None
-        source = (frame.symbols if frame is not None else None, species)
+        charges = None
+        if frame is not None and frame.info.get('charge_assignment'):
+            from .atomic_charges import selected_charges
+            charges = selected_charges(frame, indices)
+        source = (frame.symbols if frame is not None else None, species, charges is not None)
         same_rows = (self._row_source is not None and source[0] is self._row_source[0]
-                     and source[1] is self._row_source[1] and indices == self.indices)
+                     and source[1] is self._row_source[1] and source[2] == self._row_source[2]
+                     and indices == self.indices)
         if same_rows:
             rows = self.rows
         elif species is None:
             rows = [(index, frame.symbols[index], 1., position) for position, index in enumerate(indices)]
+        elif charges is not None:
+            from .site_occupancy import site_species
+            rows = [(i, '/'.join(site_species(frame, i)), 1., j) for j, i in enumerate(indices)]
         else:
             from .site_occupancy import site_species
             rows = [(index, symbol, occupancy, position) for position, index in enumerate(indices)
                     for symbol, occupancy in site_species(frame, index).items()]
         direct = None
-        if frame is not None and any(frame.pbc):
+        if charges is None and frame is not None and any(frame.pbc):
             import numpy as np
             try:
                 # Preserve unwrapped coordinates, matching Cartesian values.
@@ -84,10 +92,14 @@ class SelectionTableModel(QAbstractTableModel):
         if fixed_axes is not None:
             headers.extend(['Free X', 'Free Y', 'Free Z'])
             kinds.extend(('fixed', i) for i in range(3))
+        if charges is not None:
+            headers = ['Index', 'Element', charges.header]
+            kinds = [('index', 0), ('element', 0), ('charge', 0)]
         reset = len(rows) != len(self.rows) or headers != self.headers
         if reset:
             self.beginResetModel()
         self.frame, self.rows, self.indices = frame, rows, indices
+        self.charges = charges
         self._row_source = source
         self.direct, self.fixed_axes, self.fixed_basis = direct, fixed_axes, fixed_basis
         self.headers, self.column_kinds = headers, kinds
@@ -143,6 +155,8 @@ class SelectionTableModel(QAbstractTableModel):
             return str(atom + 1)
         if kind == 'element':
             return symbol
+        if kind == 'charge':
+            return self.charges.cells[selected_row]
         if kind == 'occupancy':
             return f'{100 * occupancy:.8g}'
         if kind == 'cartesian':
@@ -200,6 +214,8 @@ def selection_plain_text(model):
 
 
 class SelectionPanel(QWidget):
+    contextChanged = Signal()
+
     def __init__(self, parent=None):
         super().__init__(parent)
         layout = QVBoxLayout(self)
@@ -235,10 +251,12 @@ class SelectionPanel(QWidget):
                              f'Occ. % is site occupancy. {AXIS_LEGEND}')
         layout.addWidget(self.text, 1)
         self.note_label = QLabel()
+        self.note_label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         self.note_label.setWordWrap(True)
         self.note_label.setMaximumHeight(65)
         self.note_label.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         layout.addWidget(self.note_label)
+        self._coordinate_tip = self.text.toolTip()
         self._summary_indices = None
         self._text_dirty = False
         self._last_text = ''
@@ -270,12 +288,19 @@ class SelectionPanel(QWidget):
             if isinstance(constraint_notes, str):
                 constraint_notes = [constraint_notes]
             notes.extend(str(note) for note in constraint_notes if note)
+        if self.model.charges is not None:
+            notes = [self.model.charges.summary] if self.model.indices else []
+            self.text.setToolTip('One value per selected site. — means unassigned and is excluded '
+                                 'from the sum and mean. Select text and press Ctrl+C to copy.')
+        else:
+            self.text.setToolTip(self._coordinate_tip)
         self.note_label.setText(' '.join(notes))
         self.note_label.setToolTip('\n'.join(notes))
         self.note_label.setVisible(bool(notes))
         self._text_dirty = True
         if self.isVisible():
             self._refresh_text()
+        self.contextChanged.emit()
 
     def copy_coordinates(self):
         if self.model.frame is None or not self.model.indices:

@@ -18,16 +18,16 @@ def carbon_pair(distance=1.85):
 
 def test_default_cutoff_removes_long_cc_contact_and_is_applied_once():
     options = RenderOptions()
-    assert options.bond_cutoff == .88
+    assert options.bond_cutoff == .93
     assert options.bond_scale == .05  # Thickness is independent of connectivity.
     limit = chemcraft_limit('C', 'C')
     assert limit == pytest.approx(1.89226636602779)
-    assert bond_limits(['C'], options.bond_cutoff)[('C', 'C')] == pytest.approx(limit * .88)
+    assert bond_limits(['C'], options.bond_cutoff)[('C', 'C')] == pytest.approx(limit * .93)
     assert find_bonds(carbon_pair(), 1.0) == [(0, 1)]
     assert find_bonds(carbon_pair(), options.bond_cutoff) == []
-    # 1.60 Å remains below the single-scaled limit (1.665 Å), but would be
-    # incorrectly removed if .88 were multiplied a second time (1.465 Å).
-    assert find_bonds(carbon_pair(1.60), options.bond_cutoff) == [(0, 1)]
+    # 1.70 Å remains below the single-scaled limit (1.760 Å), but would be
+    # incorrectly removed if .93 were multiplied a second time (1.637 Å).
+    assert find_bonds(carbon_pair(1.70), options.bond_cutoff) == [(0, 1)]
 
 
 def bond_segments(renderer, frame):
@@ -41,8 +41,8 @@ def test_gui_controls_use_default_and_really_change_drawn_bonds(gui):
     gui.attach(frame)
     w = gui.window
     before = frame.positions.copy()
-    assert w.cutoff_spin.value() == .88 and w.cutoff_slider.value() == 88
-    assert w.renderer.options.bond_cutoff == .88
+    assert w.cutoff_spin.value() == .93 and w.cutoff_slider.value() == 93
+    assert w.renderer.options.bond_cutoff == .93
     assert bond_segments(w.renderer, frame) == []
     thickness = w.render_options.bond_scale
     w.cutoff_spin.setValue(1.0)
@@ -63,8 +63,8 @@ def test_model_switch_back_to_chemcraft_uses_new_default(gui):
     w.bond_model_combo.setCurrentText('Covalent radii')
     assert w.cutoff_spin.value() == 1.18
     w.bond_model_combo.setCurrentText('Chemcraft pair ranges')
-    assert w.render_options.bond_cutoff == .88
-    assert w.cutoff_spin.value() == .88 and w.cutoff_slider.value() == 88
+    assert w.render_options.bond_cutoff == .93
+    assert w.cutoff_spin.value() == .93 and w.cutoff_slider.value() == 93
 
 
 @pytest.mark.parametrize('cutoff', [1.0, 1.37, .88])

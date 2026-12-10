@@ -1,12 +1,40 @@
-from PySide6.QtCore import QAbstractTableModel,QModelIndex,Qt,QTimer
+from PySide6.QtCore import QAbstractTableModel,QModelIndex,Qt,QTimer,Signal
 from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QDoubleSpinBox, QFormLayout,
-                               QLabel, QPushButton, QTableView, QVBoxLayout)
+                               QApplication, QLabel, QPushButton, QTableView, QToolTip, QVBoxLayout)
 from .dialog_policy import QDialog, QFileDialog, QMessageBox
 from .bond_statistics import bond_sample, export_bond_csv
 from .operations import run_data_task
 from .output_text import LoadCancelled
 from .site_occupancy import site_species
 import numpy as np
+
+
+class SummaryLine(QLabel):
+    copyRequested = Signal()
+
+    def __init__(self):
+        super().__init__()
+        self.setWordWrap(True)
+        self.setTextFormat(Qt.TextFormat.PlainText)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self.setToolTip('Click to copy all statistics. Enter or Space also copies.')
+        self.setAccessibleName('Copy bond-length statistics')
+
+    def mouseReleaseEvent(self, event):
+        if event.button() == Qt.MouseButton.LeftButton and self.rect().contains(event.position().toPoint()):
+            self.copyRequested.emit()
+            event.accept()
+        else:
+            super().mouseReleaseEvent(event)
+
+    def keyPressEvent(self, event):
+        if event.key() in (Qt.Key.Key_Space, Qt.Key.Key_Return, Qt.Key.Key_Enter):
+            self.copyRequested.emit()
+            event.accept()
+        else:
+            super().keyPressEvent(event)
+
 
 class BondRows(QAbstractTableModel):
     def __init__(self,parent):
@@ -46,7 +74,9 @@ class BondStatistics(QDialog):
         for label,w in [('Element 1',self.first),('Element 2',self.second),('Minimum',self.low),('Maximum',self.high)]:
             form.addRow(label,w)
         form.addRow(self.bonded)
-        self.summary=QLabel();self.summary.setWordWrap(True);layout.addWidget(self.summary)
+        self.summary=SummaryLine()
+        self.summary.copyRequested.connect(self.copy_summary)
+        layout.addWidget(self.summary)
         self.table=QTableView();self.model=BondRows(self);self.table.setModel(self.model);layout.addWidget(self.table,1)
         self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         self.table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
@@ -62,6 +92,13 @@ class BondStatistics(QDialog):
             sig.connect(self._schedule_refresh)
         self.refresh()
 
+    def copy_summary(self):
+        if self.timer.isActive():
+            self.refresh()
+        QApplication.clipboard().setText(self.summary.text())
+        QToolTip.showText(self.summary.mapToGlobal(self.summary.rect().bottomLeft()),
+                          'Statistics copied', self.summary, self.summary.rect(), 1400)
+
     def _schedule_refresh(self):
         self.table.setEnabled(False)
         self.export_button.setEnabled(True)
@@ -74,7 +111,8 @@ class BondStatistics(QDialog):
         try:
             rows=run_data_task(self,'Measuring element pairs',lambda: bond_sample(self.frame,*args,bonded=bonded,cutoff=self.cutoff),cancellable=True)
             ds=np.array([r[-1] for r in rows])
-            message=(f'{len(rows)} bonds · Min {ds.min():.5f} · Max {ds.max():.5f} · Mean {ds.mean():.5f} · '
+            label = 'bond' if len(rows) == 1 else 'bonds'
+            message=(f'{len(rows)} {label} · Min {ds.min():.5f} · Max {ds.max():.5f} · Mean {ds.mean():.5f} · '
                      f'Median {np.median(ds):.5f} · Population SD {ds.std():.5f} Å') if rows else '0 bonds in this range.'
         except (ValueError,MemoryError,LoadCancelled) as exc:
             rows=[];message=str(exc) or 'Measurement cancelled.'
@@ -82,7 +120,7 @@ class BondStatistics(QDialog):
         self.measured_elements = args[:2]
         self.table.setEnabled(True)
         self.export_button.setEnabled(bool(rows))
-        self.note.setText('Click a row to select its atoms on the canvas. Each pair and lattice shift is counted once per cell. Site occupancies are unweighted.')
+        self.note.setText('Click the summary to copy it. Click a row to select its atoms. Each pair and lattice shift is counted once per cell. Site occupancies are unweighted.')
 
     def select_pair(self, index):
         if not index.isValid() or self.timer.isActive():

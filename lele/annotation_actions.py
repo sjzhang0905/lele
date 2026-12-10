@@ -92,7 +92,7 @@ class AnnotationActions:
     def _can_add_esp_extrema(self, document):
         if not document.frames or not document.volumes:
             return False
-        from .field_mapping import is_esp_field
+        from .field_mapping import esp_surface
         from .field_pair import TITLES
         if document.format_name == TITLES['esp']:
             return True
@@ -100,15 +100,7 @@ class AnnotationActions:
         view = self._document_views.get(id(document))
         if view is None:
             return False
-        for layer in view.options.volume_surfaces:
-            mapped = layer.get('map_dataset', -1)
-            if 0 <= mapped < len(document.volumes):
-                source = document.volumes[mapped]
-                surface = layer.get('dataset', -1)
-                if (surface != mapped and (surface >= 0 or document.volume is not source)
-                        and is_esp_field(source)):
-                    return True
-        return False
+        return any(esp_surface(document, layer) is not None for layer in view.options.volume_surfaces)
 
     def _add_esp_extrema(self, document):
         from .esp_extrema_dialog import EspExtremaDialog
@@ -123,11 +115,11 @@ class AnnotationActions:
             if dialog.exec() != QDialog.DialogCode.Accepted or dialog.rows is None:
                 return False
             return self._place_esp_extrema(document, dialog.rows, dialog.unit.currentData(),
-                                           dialog.height.value(), color_value(dialog.color))
+                                           dialog.height.value(), color_value(dialog.color), dialog.info)
         finally:
             dialog.deleteLater()
 
-    def _place_esp_extrema(self, document, rows, unit, height, color):
+    def _place_esp_extrema(self, document, rows, unit, height, color, info=None):
         import numpy as np
         from .annotations import extremum_display_transform
         from .esp_extrema import make_extremum_labels
@@ -143,7 +135,7 @@ class AnnotationActions:
         forward, right, up = camera_basis(self.scene.GetActiveCamera())
         rotation, _ = extremum_display_transform(document.volume, self.renderer)
         labels = make_extremum_labels(rows, unit, height, color,
-                                      np.column_stack((right, up, -forward)), rotation)
+                                      np.column_stack((right, up, -forward)), rotation, info)
         self.cancel_pointer_action()
         self._record_annotation_undo()
         document.annotations.extend(labels)

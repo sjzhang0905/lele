@@ -107,7 +107,7 @@ def test_gui_model_rebuilds_all_frames_and_keeps_manual_overrides(gui):
     assert all(visible_bonds(f, 1.18) == [(0, 2)] for f in w.doc.frames)
     assert all(f.bond_snapshot is None for f in w.doc.frames)
     w.bond_model_combo.setCurrentText('Chemcraft pair ranges')
-    assert w.cutoff_spin.value() == 0.88
+    assert w.cutoff_spin.value() == 0.93
     assert all(visible_bonds(f, w.render_options.bond_cutoff) == [(0, 2)] for f in w.doc.frames)
 
 
@@ -125,7 +125,7 @@ def test_reference_controls_restore_independently_between_files(gui, tmp_path):
     w.atom_slider.setValue(150)
     w.change_frame(0, switch_doc=0)
     assert w.bond_model_combo.currentText() == 'Chemcraft pair ranges'
-    assert w.cutoff_spin.value() == 0.88
+    assert w.cutoff_spin.value() == 0.93
     assert w.sf_radii_combo.currentText() == 'Ionic' and w.atom_slider.value() == 120
     w.change_frame(0, switch_doc=1)
     assert w.bond_model_combo.currentText() == 'Covalent radii'

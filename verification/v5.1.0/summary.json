@@ -1,0 +1,65 @@
+{
+  "version": "5.1.0",
+  "date": "2026-12-05",
+  "base_archive": "LELE_v5.0.0_20261204.zip",
+  "base_archive_sha256": "729f44ed0c48b7573be0f4a0b0565282a38a4526292d964817d2a40a906ff41d",
+  "main_window": {
+    "previous": {
+      "lines": 1986,
+      "methods": 154
+    },
+    "current": {
+      "lines": 1487,
+      "methods": 100
+    }
+  },
+  "tests": {
+    "platform": "Linux x86_64, Qt offscreen and VTK EGL",
+    "python": "3.12.16",
+    "passed": 2903,
+    "subtests_passed": 78,
+    "skipped": 1,
+    "skipped_case": "Live Windows Explorer",
+    "failed": 0,
+    "errors": 0,
+    "test_time_seconds": 232.407,
+    "warnings": {
+      "spglib_deprecations": 30,
+      "ase_crystal_setting": 1
+    }
+  },
+  "new_tests": 36,
+  "versions": {
+    "PySide6": "6.12.0",
+    "vtk": "9.7.2",
+    "numpy": "2.3.5",
+    "ase": "3.29.0",
+    "scipy": "1.17.0",
+    "spglib": "2.8.0",
+    "matplotlib": "3.10.8",
+    "pytest": "9.2.0",
+    "pyscf": "2.15.1",
+    "h5py": "3.16.0"
+  },
+  "independent_vasp_validation": {
+    "pairs": 6,
+    "orbital_spin_traces": 186,
+    "pdos_values": 66186,
+    "max_named_channel_error": 0.0,
+    "details": "dos_pairs.json",
+    "check": "check_doscar.py"
+  },
+  "distribution": {
+    "wheel": "dist/lele_explorer-5.1.0-py3-none-any.whl",
+    "wheel_sha256": "0f98d15650b965713849c6a6d6a1f9e3367548a6f32079b21d2b2bada8b84bc2",
+    "package_files": 271,
+    "wheel_install_succeeded": true,
+    "welcome_page_DOS_command": true,
+    "installed_wheel_figure_exports": [
+      "png",
+      "svg",
+      "pdf"
+    ],
+    "recorded_audio_sha256": "8d97b4397d75a230aa4d74a4e8a01d31a9c8054b5e509281763336e941876d13"
+  }
+}

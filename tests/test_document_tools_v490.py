@@ -96,7 +96,7 @@ def test_connectivity_rule_updates_do_not_need_a_window():
     frame = Frame(['H', 'H'], [[0., 0., 0.], [0., 0., .75]], bond_added={(0, 1)})
     frame.bond_snapshot = frozenset()
     opts = RenderOptions()
-    assert not change_bond_search(opts, 'bond_cutoff', .88, [frame])
+    assert not change_bond_search(opts, 'bond_cutoff', .93, [frame])
     assert frame.bond_snapshot == frozenset()
     assert change_bond_search(opts, 'bond_model', 'Covalent radii', [frame])
     assert opts.bond_cutoff == 1.18 and frame.bond_snapshot is None

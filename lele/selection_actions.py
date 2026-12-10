@@ -4,6 +4,80 @@ from .dialog_policy import QDialog, QMessageBox
 
 
 class SelectionActions:
+    def _atom_context_from_canvas(self,x,y):
+        if self.frame is None:return
+        if self._annotation_context_from_canvas(x, y):return
+        from .interaction import vtk_display_from_qt
+        rw=self.vtk.GetRenderWindow();width,height=rw.GetSize()
+        try:dx,dy=vtk_display_from_qt(x,y,self.vtk.width(),self.vtk.height(),width,height)
+        except ValueError:return
+        atom=self.renderer.pick_index(dx,dy,width,height)
+        if atom is None:self._right_click_clear();return
+        if atom not in self.selection:
+            self.selection=[atom];self._sync_selection_to_table();self.refresh_scene()
+        from .structure_edit_dialogs import AtomIndexDialog
+        editable=self._active_vibration is None and not self._alignment_enabled()
+        dialog=AtomIndexDialog(self.frame,atom,self.selection,editable=editable,parent=self)
+        if dialog.exec()==QDialog.DialogCode.Accepted and editable:
+            if dialog.operation=='species':self.apply_atom_species(atom,dialog.species.requested_rows())
+            elif dialog.operation == 'swap_positions':
+                from .position_edits import apply
+                apply(self, swap=(atom, dialog.swap))
+            else:self.apply_atom_index(atom,dialog.index.value()-1,swap=dialog.swap if dialog.operation=='swap' else None)
+
+    def apply_atom_species(self,atom,rows):
+        if not self._geometry_edit_allowed() or self.frame is None:return False
+        from .site_occupancy import change_site_species,description
+        candidate=self.frame.clone()
+        try:changed=change_site_species(candidate,atom,rows)
+        except ValueError as exc:
+            QMessageBox.warning(self,'Invalid element / occupancy',str(exc));return False
+        if not changed:return False
+        self._record_undo()
+        candidate.bond_snapshot=self.frame.bond_snapshot
+        candidate.periodic_bond_snapshot=self.frame.periodic_bond_snapshot
+        self.doc.frames[self.frame_index]=candidate
+        # A grid calculated for the old nuclear species is no longer attached
+        # to this edited structure; undo restores the original grid and frame.
+        self.doc.volume=None;self.doc.modified=True
+        self._refresh_after_geometry_edit()
+        self._refresh_frame_tree_label()
+        self.statusBar().showMessage(f'Atom #{atom+1}: {description(candidate,atom)}. Current frame updated; Ctrl+Z to undo.',7000)
+        return True
+
+    def apply_atom_index(self,atom,target,*,swap=None):
+        if not self._geometry_edit_allowed() or self.frame is None:return
+        from .atom_indices import index_order,reorder_atoms
+        try:order=index_order(len(self.frame.symbols),atom,target,swap=swap)
+        except ValueError as exc:QMessageBox.warning(self,'Invalid atom index',str(exc));return
+        if order==list(range(len(order))):return
+        self._record_undo();mapping=reorder_atoms(self.frame,order)
+        self.selection=[mapping[i] for i in self.selection]
+        self.doc.modified=True;self._refresh_after_geometry_edit(preserve_results=True)
+        self.statusBar().showMessage('Atom indices updated; positions and properties follow their atoms. Ctrl+Z to undo.',5000)
+
+    def delete_selected_atoms(self):
+        if not self._geometry_edit_allowed():
+            return
+        if self.frame is None or not self.selection:
+            return
+        from .selection_geometry import delete_selected_atoms as remove_atoms
+        self._record_undo()
+        count = remove_atoms(self.frame, self.selection)
+        had_volume = self.doc.volume is not None
+        # A deletion leaves every grid point in place. Keep all channels,
+        # mapping layers and masks. The frame flag follows undo and project saves.
+        if had_volume:
+            self.frame.info['field_atoms_deleted'] = True
+        self.doc.modified = True
+        self.selection = []
+        self._fragment_gesture = None
+        self.change_frame(self.frame_index)
+        message = f'Deleted {count} atom(s) in the current frame. Ctrl+Z to restore.'
+        if had_volume:
+            message += ' Original fields retained without recalculation.'
+        self.statusBar().showMessage(message, 6000)
+
     def set_selected_atoms_fixed(self, fixed):
         if self.frame is None or not self.selection or self._text_editor_active() or not self._geometry_edit_allowed():
             return

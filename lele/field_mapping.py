@@ -14,6 +14,24 @@ DEFAULT_PALETTE = 'VMD RWB'
 DEFAULT_ESP_RANGE = (-.03, .03)
 
 
+def esp_surface(document, layer):
+    """Density grid of a surface colored by an identified ESP dataset."""
+    if document is None:
+        return None
+    mapped = layer.get('map_dataset', -1)
+    if not isinstance(mapped, int) or not 0 <= mapped < len(document.volumes):
+        return None
+    source = document.volumes[mapped]
+    index = layer.get('dataset', -1)
+    if index == -1:
+        density = document.volume
+    elif isinstance(index, int) and 0 <= index < len(document.volumes):
+        density = document.volumes[index]
+    else:
+        return None
+    return density if density is not source and is_esp_field(source) else None
+
+
 def is_esp_field(volume):
     """Recognize an explicitly assigned or named potential in the generic layer editor."""
     return (volume.provenance.get('pair_role') == 'ESP' or volume.unit in ('V', 'Hartree/e')

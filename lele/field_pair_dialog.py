@@ -15,6 +15,8 @@ class FieldPairDialog(QDialog):
 
     def __init__(self, mode, directory, parent=None):
         super().__init__(parent)
+        from .overall_settings import location, read_defaults
+        self.defaults = read_defaults(location(parent)) if mode == 'esp' and hasattr(parent, '_style_storage_path') else {}
         self.mode = mode
         self.directory = str(directory)
         self.sources = [None, None]
@@ -107,6 +109,11 @@ class FieldPairDialog(QDialog):
         field = self.sources[i].volumes[data[0]]
         low, high = float(field.data.min()), float(field.data.max())
         value = proposed_level(field, ROLES[self.mode][i], (low, high))
+        if self.mode == 'esp' and i == 0:
+            from .overall_settings import saved_esp
+            saved = saved_esp(self.defaults, 'value', field.unit)
+            if saved is not None and low < saved < high:
+                value = saved
         self.levels[i].setText(f'{value:.10g}')
         self.ranges[i].setText(f'Range {low:.7g} to {high:.7g}  ·  {field.unit}')
 

@@ -7,7 +7,7 @@ from PySide6.QtWidgets import (QComboBox, QDialogButtonBox, QDoubleSpinBox, QFor
 
 from .color_controls import color_value, set_color_swatch
 from .dialog_policy import QColorDialog, QDialog, QFileDialog
-from .esp_extrema import read_extrema_points
+from .esp_extrema import read_extrema_file
 from .operations import run_data_task
 from .output_text import LoadCancelled
 
@@ -19,7 +19,7 @@ class EspExtremaDialog(QDialog):
         super().__init__(parent)
         self.setWindowTitle('Add ESP extrema')
         self.resize(495, 255)
-        self.rows = None
+        self.rows = self.info = None
         self.directory = str(document.path.parent)
         layout = QVBoxLayout(self)
         form = QFormLayout()
@@ -28,7 +28,7 @@ class EspExtremaDialog(QDialog):
         row = QHBoxLayout()
         self.path = QLineEdit()
         self.path.setReadOnly(True)
-        self.path.setPlaceholderText('X Y Z value, one point per row')
+        self.path.setPlaceholderText('XYZ value table or extrema PDB')
         browse = QPushButton('Browse…')
         browse.clicked.connect(self.browse)
         row.addWidget(self.path, 1)
@@ -49,7 +49,7 @@ class EspExtremaDialog(QDialog):
         set_color_swatch(self.color, text_color, 'Extremum text color')
         self.color.clicked.connect(self.choose_color)
         form.addRow('Text color', self.color)
-        self.note = QLabel('The fourth column is displayed in its original units, rounded to one decimal place.')
+        self.note = QLabel('Choose an XYZ value table or a PDB with ESP values in the B-factor field.')
         self.note.setWordWrap(True)
         layout.addWidget(self.note)
         buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
@@ -67,18 +67,22 @@ class EspExtremaDialog(QDialog):
 
     def browse(self):
         path, _ = QFileDialog.getOpenFileName(self, 'Choose ESP extrema', self.directory,
-                                              'Point data (*.dat *.txt *.csv);;All files (*)')
+                                              'Extrema (*.pdb *.PDB *.dat *.txt *.csv);;All files (*)')
         if path:
             self.load_file(path)
 
     def load_file(self, path):
         self.path.setText(str(path))
         self.directory = str(Path(path).parent)
-        self.rows = None
+        self.rows = self.info = None
+        pdb = Path(path).suffix.lower() == '.pdb'
+        self.unit.setEnabled(not pdb)
+        if pdb:
+            self.unit.setCurrentIndex(0)
         self.add_button.setEnabled(False)
         try:
-            self.rows = run_data_task(self, 'Reading ESP extrema', lambda: read_extrema_points(path),
-                                      cancellable=True)
+            self.rows, self.info = run_data_task(self, 'Reading ESP extrema', lambda: read_extrema_file(path),
+                                                 cancellable=True)
         except LoadCancelled:
             self.note.setText('Import cancelled.')
             return
@@ -86,6 +90,12 @@ class EspExtremaDialog(QDialog):
             self.note.setText(str(exc))
             return
         values = self.rows[:, 3]
-        self.note.setText(f'{len(values)} points · values from {values.min():.1f} to {values.max():.1f} '
-                          'in the original units.')
+        n = self.info.decimals
+        units = self.info.value_unit or 'in the original units'
+        note = f'{len(values)} points · values from {values.min():.{n}f} to {values.max():.{n}f} {units}.'
+        if pdb:
+            note += ' PDB coordinates in Å. Values from the B-factor column.'
+            if any(self.info.kinds):
+                note += f' {self.info.kinds.count("maximum")} maxima, {self.info.kinds.count("minimum")} minima.'
+        self.note.setText(note)
         self.add_button.setEnabled(True)

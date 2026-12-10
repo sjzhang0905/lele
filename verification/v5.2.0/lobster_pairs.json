@@ -1,0 +1,24 @@
+[
+  {
+    "reference": "pymatgen 2026.10.31",
+    "bonds": 6,
+    "orbital_pairs": 0,
+    "points": 401,
+    "spins": 2,
+    "signed_traces": 12,
+    "samples": 4812,
+    "max_abs_difference": 0.0,
+    "per_spin_EF_check_eV": 0.0
+  },
+  {
+    "reference": "pymatgen 2026.10.31",
+    "bonds": 1,
+    "orbital_pairs": 36,
+    "points": 401,
+    "spins": 2,
+    "signed_traces": 74,
+    "samples": 29674,
+    "max_abs_difference": 0.0,
+    "per_spin_EF_check_eV": 0.0
+  }
+]

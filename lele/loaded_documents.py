@@ -91,6 +91,12 @@ class LoadedDocumentActions:
     def _document_heading(self, document):
         name = self._document_labels.get(id(document), document.path.name)
         kind = document.format_name + (' · results only' if not document.frames else '')
+        if getattr(self._document_views.get(id(document)), 'cohp', None) is not None:
+            kind += ' · COHP'
+        if getattr(self._document_views.get(id(document)), 'dos', None) is not None:
+            kind += ' · DOS'
+        if getattr(self._document_views.get(id(document)), 'bands', None) is not None:
+            kind += ' · Bands'
         if document.format_name == 'CP2K NEB path' and document.frames:
             kind += f' · step {document.frames[0].info.get("cp2k_neb_step", "?")}'
         return f'{name}  ({kind})'
@@ -100,6 +106,9 @@ class LoadedDocumentActions:
 
     def _loaded_file_menu(self, document):
         menu = QMenu(self.files_tree)
+        if document.wavecar is not None:
+            from .wavecar_structure import associate as associate_wavecar
+            menu.addAction('Associate periodic structure…', lambda: associate_wavecar(self, document))
         from .cp2k_band_files import is_band_candidate
         if is_band_candidate(document):
             menu.addAction('CP2K NEB path…', lambda: self.show_cp2k_neb(document))
@@ -112,6 +121,13 @@ class LoadedDocumentActions:
             menu.addSeparator()
         if document.frames and not document.frames[0].info.get('neb_display_only'):
             menu.addAction('Associate atomic charges…', lambda: self._associate_charges(document))
+            if document.format_name.upper().startswith(('VASP', 'POSCAR', 'CONTCAR')):
+                from .dos_workflow import add_dos_actions
+                add_dos_actions(menu, self, document)
+                from .cohp_workflow import add_cohp_actions
+                from .band_workflow import add_band_actions
+                add_cohp_actions(menu, self, document)
+                add_band_actions(menu, self, document)
         if self._can_add_esp_extrema(document):
             menu.addAction('Add ESP extrema…', lambda: self._add_esp_extrema(document))
         menu.addAction('Rename…', lambda: self._rename_loaded_document(document))
@@ -296,6 +312,8 @@ class LoadedDocumentActions:
         for dialog in list(self._analysis_windows):
             if getattr(dialog, '_lele_document', None) is document:
                 dialog.close()
+        if self.renderer is not None and self.doc is document:
+            self.renderer.cohp = None
         active = self.doc
         self._remember_document_view()
         expanded = self._loaded_tree_expansion_state()

@@ -1,5 +1,5 @@
 """Atom index and slab vacuum editors with explicit current-geometry previews."""
-from PySide6.QtWidgets import QWidget, QTabWidget, QVBoxLayout, QFormLayout, QLabel, QSpinBox, QDoubleSpinBox, QComboBox, QDialogButtonBox, QPushButton
+from PySide6.QtWidgets import QWidget, QTabWidget, QVBoxLayout, QHBoxLayout, QFormLayout, QLabel, QSpinBox, QDoubleSpinBox, QComboBox, QDialogButtonBox, QPushButton
 from .dialog_policy import QDialog, QMessageBox
 from .site_occupancy import description
 from .vacuum import slab_vacuum
@@ -72,14 +72,29 @@ class AtomIndexDialog(QDialog):
         self.swap=None
         if len(selection)==2 and atom in selection:
             self.swap=next(i for i in selection if i!=atom)
-            button=QPushButton(f'Swap indices #{selection[0]+1} ↔ #{selection[1]+1}')
-            button.setEnabled(editable);button.clicked.connect(self._swap);index_layout.addWidget(button);self.swap_button=button
+            swap_row = QHBoxLayout()
+            pair = f'#{selection[0]+1} ↔ #{selection[1]+1}'
+            self.swap_button = QPushButton(f'Swap indices {pair}')
+            self.swap_button.setEnabled(editable)
+            self.swap_button.setToolTip('Exchange atom numbers. Coordinates and properties follow each atom.')
+            self.swap_button.clicked.connect(self._swap)
+            swap_row.addWidget(self.swap_button)
+            self.swap_positions_button = QPushButton(f'Swap positions {pair}')
+            self.swap_positions_button.setEnabled(editable)
+            self.swap_positions_button.setToolTip('Exchange coordinates. Each atom keeps its index, element and fixed axes.')
+            self.swap_positions_button.clicked.connect(self._swap_positions)
+            swap_row.addWidget(self.swap_positions_button)
+            index_layout.addLayout(swap_row)
         index_layout.addStretch()
         self.buttons=QDialogButtonBox(QDialogButtonBox.StandardButton.Ok|QDialogButtonBox.StandardButton.Cancel)
         self.buttons.accepted.connect(self._apply);self.buttons.rejected.connect(self.reject);layout.addWidget(self.buttons)
         self.tabs.currentChanged.connect(self._sync_apply)
         self.species.validityChanged.connect(self._sync_apply)
         self._sync_apply();self.resize(500,440)
+
+    def _swap_positions(self):
+        self.operation = 'swap_positions'
+        self.accept()
 
     def _swap(self):self.operation='swap';self.accept()
 

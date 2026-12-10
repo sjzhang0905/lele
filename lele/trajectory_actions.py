@@ -45,6 +45,9 @@ class TrajectoryAnalysisActions:
 
     def _prepare_analysis_scene(self):
         if self.renderer is None: return
+        link = getattr(self._document_views.get(id(self.doc)), 'cohp', None)
+        self.renderer.cohp = (link if link and link.frame_index == self.frame_index
+                              and self._active_vibration is None else None)
         self.renderer.alignment = self._trajectory_alignments.get(id(self.doc)) if self._alignment_enabled() else None
         self.renderer.mode_vectors = None
         if self._active_vibration is not None and self.vibration_controls.arrows_check.isChecked():

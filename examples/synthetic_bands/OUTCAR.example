@@ -1,0 +1,5 @@
+Synthetic OUTCAR excerpt for testing only
+ NIONS = 2
+ ions per type = 1 1
+ E-fermi : 4.25
+ E-fermi : 5.00

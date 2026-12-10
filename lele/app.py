@@ -11,26 +11,26 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from . import APP_NAME, APP_FULL_NAME, APP_TITLE, __version__
-from .settings import read_style_presets, update_style_preset
 
-from PySide6.QtCore import Qt, QTimer, QSignalBlocker, QStandardPaths, QEvent, QElapsedTimer
+from PySide6.QtCore import Qt, QTimer, QSignalBlocker, QEvent, QElapsedTimer
 from PySide6.QtWidgets import (
     QApplication, QMainWindow, QMenuBar, QVBoxLayout, QFormLayout, QLabel,
     QDoubleSpinBox, QPushButton, QScrollArea,
     QPlainTextEdit, QLineEdit, QTextEdit, QAbstractSpinBox,
 )
-from PySide6.QtGui import QColor, QIcon
-from .dialog_policy import QDialog, QMessageBox, QFileDialog, QInputDialog, QColorDialog, show_dialog
+from PySide6.QtGui import QIcon
+from .dialog_policy import QDialog, QMessageBox, QFileDialog, QInputDialog, show_dialog
 
 from .render_options import RenderOptions
 from .backend_loader import get_backend_loader
 from .startup_actions import StartupActions
-from .operations import run_data_task,ui_operation,gui_operation,ui_checkpoint,ui_busy
+from .operations import run_data_task, gui_operation
 from .output_text import LoadCancelled
 from .selection_plane_actions import SelectionPlaneActions
-from .color_controls import set_color_swatch
 from .panel_controls import PanelComboBox
-from .style_presets import BUILTIN_PRESETS, CUSTOM_KEY, STYLE_KEYS, apply_preset, snapshot
+from .analysis_actions import AnalysisActions
+from .style_actions import StyleActions, QColor, QColorDialog  # legacy color picker imports
+from .playback_actions import PlaybackActions
 from .restored_actions import RestoredActions
 from .trajectory_actions import TrajectoryAnalysisActions
 from .document_view import DocumentViewActions
@@ -52,7 +52,12 @@ if TYPE_CHECKING:
 ICON_PATH = Path(__file__).with_name('assets') / 'lele.ico'
 
 
-class LELEWindow(LoadedDocumentActions, BatchExportActions, AnnotationActions, SelectionActions, CoordinateUpdateActions, FieldActions, RestoredActions, TrajectoryAnalysisActions, DocumentViewActions, SelectionPlaneActions, CrystalActions, ElementRuleActions, EditHistoryActions, ProjectActions, FileLoadActions, StartupActions, QMainWindow):
+class LELEWindow(LoadedDocumentActions, BatchExportActions, AnnotationActions,
+                 SelectionActions, CoordinateUpdateActions, FieldActions,
+                 RestoredActions, TrajectoryAnalysisActions, DocumentViewActions,
+                 SelectionPlaneActions, CrystalActions, ElementRuleActions,
+                 EditHistoryActions, ProjectActions, FileLoadActions, StartupActions,
+                 AnalysisActions, StyleActions, PlaybackActions, QMainWindow):
     def menuBar(self):
         """Keep menu actions in the sidebar without reserving a full-width row."""
         if not hasattr(self, '_sidebar_menu_bar'):
@@ -392,74 +397,6 @@ class LELEWindow(LoadedDocumentActions, BatchExportActions, AnnotationActions, S
         self._update_gif_action()
         self._refresh_frame_tree_label()
 
-    def show_frequencies(self):
-        if self.doc is not None and not self.doc.vibrations and getattr(self.doc.calculation_results,'phonon_sets',None):
-            self.assign_qe_phonon_reference();return
-        if self.doc is None or not self.doc.vibrations:
-            self.statusBar().showMessage('No supported harmonic frequencies in the current file.', 5000)
-            return
-        self.sidebar_tabs.setCurrentWidget(self.files_page)
-        preferred=next((i for i,a in reversed(list(enumerate(self.doc.vibrations))) if a.purpose=='Final frequency verification'),0)
-        self.select_vibration(self.current_doc, preferred, 0)
-
-    def select_vibration(self, doc_index, analysis_index, mode_index, *, autoplay=True):
-        from .vibration_navigation import select_vibration
-        select_vibration(self, doc_index, analysis_index, mode_index, autoplay=autoplay)
-
-    def _leave_vibration(self):
-        self.vibration_timer.stop()
-        self._active_vibration = self._vibration_reference = None
-        self._vibration_phase = 0.
-        self.vibration_controls.hide()
-        self.tabs.setTabText(self.tabs.indexOf(self.atom_table), 'Coordinates')
-        self.fps_spin.setEnabled(True)
-        if self.renderer is not None:
-            self.renderer.fixed_bonds = None
-            self.renderer.mode_vectors = None
-
-    def toggle_vibration(self):
-        if self._active_vibration is None:
-            return
-        if self.vibration_timer.isActive():
-            self.vibration_timer.stop()
-            self.vibration_controls.play_button.setText('Play')
-        else:
-            _, analysis, mode = self._active_vibration
-            if not self.doc.vibrations[analysis].modes[mode].can_animate:
-                return
-            self._vibration_clock.start()
-            self.vibration_timer.start()
-            self.vibration_controls.play_button.setText('Pause')
-
-    def stop_vibration(self):
-        self.vibration_timer.stop()
-        self._vibration_phase = 0.
-        self.vibration_controls.play_button.setText('Play')
-        self._render_vibration()
-
-    def _advance_vibration(self):
-        if ui_busy():return
-        if self._active_vibration is None:
-            return
-        from math import tau
-        elapsed = self._vibration_clock.restart() / 1000.
-        self._vibration_phase = (self._vibration_phase + elapsed * tau
-                                 * self.vibration_controls.speed.value()) % tau
-        self._render_vibration()
-
-    def _vibration_preview(self):
-        _, analysis, mode = self._active_vibration
-        return self.doc.vibrations[analysis].modes[mode].preview_frame(
-            self.frame,self._vibration_phase,self.vibration_controls.amplitude.value(),self.render_options.bond_cutoff)
-
-    def _render_vibration(self):
-        if self._active_vibration is None:
-            return
-        self._prepare_analysis_scene()
-        self.renderer.set_scene(self._vibration_preview(), None)
-        self.scene.ResetCameraClippingRange()
-        self.vtk.GetRenderWindow().Render()
-
     def _geometry_edit_allowed(self):
         if self._alignment_enabled():
             self.statusBar().showMessage('Turn off trajectory display alignment before editing coordinates or bonds.', 5000)
@@ -592,34 +529,6 @@ class LELEWindow(LoadedDocumentActions, BatchExportActions, AnnotationActions, S
         super().resizeEvent(event)
         self._queue_summary_alignment()
 
-    def show_bond_statistics(self):
-        if self.frame is None:return
-        from .bond_statistics_dialog import BondStatistics
-        return self._show_analysis_window(BondStatistics(self.frame,self.render_options.bond_cutoff,
-            f'{self.doc.path.name} · frame {self.frame_index+1}',self))
-
-    def show_short_contacts(self):
-        if self.frame is None:
-            return
-        from .short_contacts_dialog import ShortContactsDialog
-        context = f'{self.doc.path.name} · Frame {self.frame_index+1}'
-        if self._active_vibration is not None:
-            context = f'{self.doc.path.name} · Frequency reference {self._active_vibration[1]+1}'
-        dialog = ShortContactsDialog(self.frame, context, self, getattr(self, '_short_contact_threshold', .6))
-        def update_threshold(value):
-            import numpy as np
-            self._short_contact_threshold = value
-            if self.frame is not None:
-                from .periodic_geometry import short_contacts
-                count = (len(dialog.contacts) if self.frame is source and
-                         np.array_equal(source.positions, dialog.frame.positions) and
-                         source.pbc == dialog.frame.pbc and np.array_equal(source.cell, dialog.frame.cell)
-                         else short_contacts(self.frame, value)[0])
-                self.short_contacts_button.setText(f'Short contacts {count}')
-        source = self.frame
-        dialog.thresholdChanged.connect(update_threshold)
-        return self._show_analysis_window(dialog)
-
     @gui_operation('Updating structure view')
     def refresh_scene(self, reset_camera=False):
         self._ensure_workspace()
@@ -731,194 +640,6 @@ class LELEWindow(LoadedDocumentActions, BatchExportActions, AnnotationActions, S
             self.axes_widget.SetEnabled(1)
             self.renderer.attach_corner_labels(self.axes_widget.GetRenderer())
             self.axes_widget.InteractiveOff()
-
-    def _set_standard_label_font(self, text):
-        self.render_options.label_font_file = ''
-        self._set_option('label_font', text)
-
-    def pick_label_colour(self):
-        picked = QColorDialog.getColor(QColor(self.render_options.label_color),
-                                       self, 'Atom label text color')
-        if picked.isValid():
-            self._set_option('label_color', picked.name())
-
-    @staticmethod
-    def _style_storage_path():
-        base = QStandardPaths.writableLocation(
-            QStandardPaths.StandardLocation.AppConfigLocation)
-        return Path(base) / 'style_presets.json'
-
-    def _read_user_style_presets(self):
-        return read_style_presets(self._style_storage_path())
-
-    def _sync_style_widgets(self):
-        opts = self.render_options
-        controls = [self.style_combo, self.atom_slider, self.bond_slider,
-                    self.atom_palette_combo, self.bond_palette_combo,
-                    self.finish_combo, self.highlight_slider, self.highlight_brightness_slider,
-                    self.bond_check, self.sf_radii_combo]
-        blockers = [QSignalBlocker(widget) for widget in controls]
-        try:
-            self.style_combo.setCurrentText(opts.style)
-            self.atom_slider.setCenter(100 if opts.style == 'Space filling' else 45)
-            self.atom_slider.setValue(round((opts.space_filling_scale if opts.style == 'Space filling' else opts.atom_scale) * 100))
-            self.sf_radii_combo.setCurrentText(opts.space_filling_radii)
-            self.sf_radii_combo.setEnabled(opts.style == 'Space filling')
-            self.bond_slider.setValue(opts.bond_scale * 100)
-            self.atom_palette_combo.setCurrentText(opts.atom_palette)
-            self.bond_palette_combo.setCurrentText(opts.bond_palette)
-            self.finish_combo.setCurrentText(opts.surface_finish)
-            self.highlight_slider.setValue(round(opts.highlight_size))
-            self.highlight_brightness_slider.setValue(round(opts.highlight_brightness))
-            self.bond_check.setChecked(opts.bonds)
-        finally:
-            del blockers
-        self._sync_color_controls()
-
-    def _sync_color_controls(self, *_):
-        opts = self.render_options
-        if hasattr(self, 'bg_btn'):
-            set_color_swatch(self.bg_btn, opts.background, 'Background color')
-        if hasattr(self, 'label_color_btn'):
-            set_color_swatch(self.label_color_btn, opts.label_color, 'Label text color')
-        if hasattr(self, 'element_color_btn'):
-            from .style_presets import element_palette_color
-            symbol = self.element_combo.currentText()
-            set_color_swatch(self.element_color_btn,
-                             element_palette_color(opts, symbol) if symbol else None,
-                             (symbol + ' color') if symbol else 'Element color')
-            self.element_color_btn.setEnabled(bool(symbol))
-
-    def _choose_style_preset(self, _index):
-        key = self.preset_combo.currentData()
-        if key == CUSTOM_KEY:
-            values = self._custom_style_state
-        elif key in BUILTIN_PRESETS:
-            values = BUILTIN_PRESETS[key]
-        else:
-            values = self._user_style_presets.get(key)
-        if values is None:
-            return
-        apply_preset(self.render_options, values)
-        self._sync_style_widgets()
-        if self.frame is not None:
-            self.refresh_scene()
-
-    def _save_style_preset(self):
-        name, ok = QInputDialog.getText(self, 'Save display preset', 'Preset name:')
-        name = name.strip()
-        if not ok or not name:
-            return
-        if name == CUSTOM_KEY or name in BUILTIN_PRESETS:
-            QMessageBox.warning(self, 'Reserved name', 'Please choose a different preset name.')
-            return
-        if name in self._user_style_presets:
-            result = QMessageBox.question(self, 'Overwrite preset',
-                                          f'Replace saved preset "{name}"?')
-            if result != QMessageBox.StandardButton.Yes:
-                return
-        values = snapshot(self.render_options)
-        try:
-            update_style_preset(self._style_storage_path(), name, values)
-        except (OSError, ValueError) as exc:
-            QMessageBox.warning(self, 'Save failed', str(exc))
-            return
-        self._user_style_presets[name] = values
-        self.delete_style_button.setEnabled(True)
-        index = self.preset_combo.findData(name)
-        if index < 0:
-            self.preset_combo.addItem(f'My style: {name}', name)
-            index = self.preset_combo.findData(name)
-        self.preset_combo.setCurrentIndex(index)
-        self.statusBar().showMessage(f'Saved display preset: {name}', 3500)
-
-    def _delete_style_preset(self):
-        names = list(self._user_style_presets)
-        if not names:
-            return
-        active = self.preset_combo.currentData()
-        name, ok = QInputDialog.getItem(self, 'Delete saved preset', 'Choose a preset to delete:',
-                                        names, names.index(active) if active in names else 0, False)
-        if not ok or name not in self._user_style_presets:
-            return
-        try:
-            update_style_preset(self._style_storage_path(), name, None)
-        except (OSError, ValueError) as exc:
-            QMessageBox.warning(self, 'Delete failed', str(exc))
-            return
-        del self._user_style_presets[name]
-        for view in self._document_views.values():
-            if view.preset == name:
-                view.preset = CUSTOM_KEY
-                view.custom_style = snapshot(view.options)
-        with QSignalBlocker(self.preset_combo):
-            if self.preset_combo.currentData() == name:
-                self._custom_style_state = snapshot(self.render_options)
-                self.preset_combo.setCurrentIndex(self.preset_combo.findData(CUSTOM_KEY))
-            self.preset_combo.removeItem(self.preset_combo.findData(name))
-        self.delete_style_button.setEnabled(bool(self._user_style_presets))
-        self.statusBar().showMessage(f'Deleted display preset: {name}', 3500)
-
-    def _set_option(self, option, value):
-        if option in ('bond_cutoff', 'bond_model'):
-            self._change_bond_search(option, value)
-            return
-        setattr(self.render_options, option, value)
-        if option == 'style':
-            self._sync_style_widgets()
-        if option in STYLE_KEYS:
-            self._custom_style_state = snapshot(self.render_options)
-            with QSignalBlocker(self.preset_combo):
-                self.preset_combo.setCurrentIndex(self.preset_combo.findData(CUSTOM_KEY))
-        if option in ('background', 'label_color', 'element_colors', 'atom_palette'):
-            self._sync_color_controls()
-        if option in ('highlight_size', 'highlight_brightness', 'surface_finish'):
-            if self.renderer is not None and self.frame is not None:
-                self.renderer.refresh_surface_finish()
-                self.vtk.GetRenderWindow().Render()
-            return
-        if self.frame is not None:
-            self.refresh_scene()
-
-    def _change_bond_search(self, option, value):
-        from .document_display import change_bond_search
-        frames = [frame for _, frame in self._rule_targets(self.doc, self.current_doc)] if self.doc else []
-        def report(index, total):
-            ui_checkpoint('Rebuilding automatic bonds', value=index, total=total)
-        with ui_operation(self, 'Rebuilding automatic bonds'):
-            changed = change_bond_search(self.render_options, option, value, frames, report)
-        cutoff = self.render_options.bond_cutoff
-        with QSignalBlocker(self.cutoff_slider):
-            self.cutoff_slider.setCenter(118 if self.render_options.bond_model == 'Covalent radii' else 88)
-            self.cutoff_slider.setValue(round(cutoff * 100))
-        with QSignalBlocker(self.cutoff_spin):
-            self.cutoff_spin.setValue(cutoff)
-        if changed and self.doc is not None:
-            note = 'Automatic bonds rebuilt for the new cutoff; manual bonds retained.'
-            if self.render_options.element_pair_rules:
-                note += ' Explicit element-pair rules keep their own distance ranges.'
-            self.statusBar().showMessage(note, 6500)
-        if self.renderer is not None:
-            self.renderer.periodic_preview = self.renderer.fixed_bonds = None
-        if self.frame is not None:
-            self.refresh_scene()
-
-    def pick_element_colour(self):
-        symbol = self.element_combo.currentText()
-        if not symbol:
-            return
-        colors = self.render_options.element_colors
-        from .style_presets import element_palette_color
-        picked = QColorDialog.getColor(QColor(element_palette_color(self.render_options,symbol)),
-                                       self, f'{symbol} color')
-        if picked.isValid():
-            self._set_option('element_colors', {**colors, symbol: picked.name()})
-
-    def pick_background(self):
-        current = QColor(self.render_options.background)
-        picked = QColorDialog.getColor(current, self, 'Background color')
-        if picked.isValid():
-            self._set_option('background', picked.name())
 
     def _pick_from_canvas(self, x: float, y: float):
         """Handle a native Qt click, including placement on the camera focal plane."""
@@ -1137,26 +858,6 @@ class LELEWindow(LoadedDocumentActions, BatchExportActions, AnnotationActions, S
         if self.surface_hide_check.isChecked():
             return
         self.delete_selected_atoms()
-
-    def delete_selected_atoms(self):
-        if not self._geometry_edit_allowed():
-            return
-        if self.frame is None or not self.selection:
-            return
-        from .selection_geometry import delete_selected_atoms as remove_atoms
-        self._record_undo()
-        count = remove_atoms(self.frame, self.selection)
-        had_volume = self.doc.volume is not None
-        # A field computed for the input structure no longer belongs to this model.
-        self.doc.volume = None
-        self.doc.modified = True
-        self.selection = []
-        self._fragment_gesture = None
-        self.change_frame(self.frame_index)
-        message = f'Deleted {count} atom(s) in the current frame. Ctrl+Z to restore.'
-        if had_volume:
-            message += ' The input volumetric field was detached.'
-        self.statusBar().showMessage(message, 6000)
 
     def select_connected_fragment(self):
         """Select a complete fragment, building editable periodic images if needed."""
@@ -1519,55 +1220,6 @@ class LELEWindow(LoadedDocumentActions, BatchExportActions, AnnotationActions, S
         self._refresh_after_geometry_edit()
         self.statusBar().showMessage('Origin and axes reset with a proper rotation; coordinates, cell and grid transformed together. Ctrl+Z to undo.',7000)
 
-    def _atom_context_from_canvas(self,x,y):
-        if self.frame is None:return
-        if self._annotation_context_from_canvas(x, y):return
-        from .interaction import vtk_display_from_qt
-        rw=self.vtk.GetRenderWindow();width,height=rw.GetSize()
-        try:dx,dy=vtk_display_from_qt(x,y,self.vtk.width(),self.vtk.height(),width,height)
-        except ValueError:return
-        atom=self.renderer.pick_index(dx,dy,width,height)
-        if atom is None:self._right_click_clear();return
-        if atom not in self.selection:
-            self.selection=[atom];self._sync_selection_to_table();self.refresh_scene()
-        from .structure_edit_dialogs import AtomIndexDialog
-        editable=self._active_vibration is None and not self._alignment_enabled()
-        dialog=AtomIndexDialog(self.frame,atom,self.selection,editable=editable,parent=self)
-        if dialog.exec()==QDialog.DialogCode.Accepted and editable:
-            if dialog.operation=='species':self.apply_atom_species(atom,dialog.species.requested_rows())
-            else:self.apply_atom_index(atom,dialog.index.value()-1,swap=dialog.swap if dialog.operation=='swap' else None)
-
-    def apply_atom_species(self,atom,rows):
-        if not self._geometry_edit_allowed() or self.frame is None:return False
-        from .site_occupancy import change_site_species,description
-        candidate=self.frame.clone()
-        try:changed=change_site_species(candidate,atom,rows)
-        except ValueError as exc:
-            QMessageBox.warning(self,'Invalid element / occupancy',str(exc));return False
-        if not changed:return False
-        self._record_undo()
-        candidate.bond_snapshot=self.frame.bond_snapshot
-        candidate.periodic_bond_snapshot=self.frame.periodic_bond_snapshot
-        self.doc.frames[self.frame_index]=candidate
-        # A grid calculated for the old nuclear species is no longer attached
-        # to this edited structure; undo restores the original grid and frame.
-        self.doc.volume=None;self.doc.modified=True
-        self._refresh_after_geometry_edit()
-        self._refresh_frame_tree_label()
-        self.statusBar().showMessage(f'Atom #{atom+1}: {description(candidate,atom)}. Current frame updated; Ctrl+Z to undo.',7000)
-        return True
-
-    def apply_atom_index(self,atom,target,*,swap=None):
-        if not self._geometry_edit_allowed() or self.frame is None:return
-        from .atom_indices import index_order,reorder_atoms
-        try:order=index_order(len(self.frame.symbols),atom,target,swap=swap)
-        except ValueError as exc:QMessageBox.warning(self,'Invalid atom index',str(exc));return
-        if order==list(range(len(order))):return
-        self._record_undo();mapping=reorder_atoms(self.frame,order)
-        self.selection=[mapping[i] for i in self.selection]
-        self.doc.modified=True;self._refresh_after_geometry_edit(preserve_results=True)
-        self.statusBar().showMessage('Atom indices updated; positions and properties follow their atoms. Ctrl+Z to undo.',5000)
-
     def configure_vacuum(self):
         if not self._geometry_edit_allowed() or self.frame is None:return
         if self.doc.volume is not None:
@@ -1618,99 +1270,6 @@ class LELEWindow(LoadedDocumentActions, BatchExportActions, AnnotationActions, S
         scoped = hasattr(self, 'surface_hide_check') and self.surface_hide_check.isChecked()
         if not (scoped and self._text_editor_active()):
             self._step_edit_history(redo=True, surfaces_only=scoped)
-
-    def show_vasp_neb(self):
-        from .vasp_neb_dialog import show_vasp_neb
-        return show_vasp_neb(self)
-
-    def show_cp2k_neb(self, document=None):
-        from .cp2k_neb_dialog import show_cp2k_neb
-        return show_cp2k_neb(self, document or self.doc)
-
-    def _step_previous(self):
-        sequence=self._navigation_indices()
-        if sequence:self.change_frame(sequence.step(self.frame_index, -1))
-
-    def _step_next(self):
-        if ui_busy():return
-        doc = self.doc
-        if doc is not None:
-            sequence=self._navigation_indices()
-            if sequence:self.change_frame(sequence.step(self.frame_index, 1, wrap=True))
-
-    def _navigation_indices(self):
-        from .workflow_ui import sequence_for
-        return sequence_for(self)
-
-    def _frame_number_changed(self,n):
-        sequence=self._navigation_indices()
-        if sequence:self.change_frame(sequence.frame_at(n - 1))
-
-    def _jump_to_result_sequence(self,document,index,sequence=(),label=''):
-        if index is None or not any(doc is document for doc in self.documents):return
-        if self.doc is not document:
-            self._activate_document(next(i for i, doc in enumerate(self.documents) if doc is document))
-        from .workflow_ui import shared_sequence
-        self._result_sequence = (document, shared_sequence(self, document, sequence), label) if sequence else None
-        self._jump_to_result_frame(document,index)
-
-    def _orca_dialog(self,kind):
-        if self.doc is None:return
-        from .orca_analysis_dialogs import NebDialog,GoatDialog,SocDialog,HessianDialog
-        doc=self.doc
-        jump=lambda i,seq,label:self._jump_to_result_sequence(doc,i,seq,label)
-        if kind=='neb':
-            if not doc.neb_runs:return
-            dialog=NebDialog(doc,jump,self)
-        elif kind=='goat':
-            if not doc.conformer_ensembles:return
-            dialog=GoatDialog(doc,jump,self)
-        elif kind=='soc':
-            if not doc.soc_results:return
-            dialog=SocDialog(doc,self)
-        else:
-            dialog=HessianDialog(doc,jump,lambda ai:self.select_vibration(next(i for i,d in enumerate(self.documents) if d is doc),ai,0),self)
-        return self._show_analysis_window(dialog)
-
-    def show_neb_results(self):return self._orca_dialog('neb')
-    def show_scan_curve(self):
-        doc = self.doc
-        if doc is None or doc.calculation_results is None or not getattr(doc.calculation_results, 'scans', []):
-            return
-        from .orca_scan_dialog import ScanDialog
-        return self._show_analysis_window(ScanDialog(doc, lambda index: self._jump_to_scan_frame(doc, index), self))
-
-    def _jump_to_scan_frame(self, doc, index):
-        for run in getattr(doc.calculation_results, 'scans', []):
-            selected = next((point for point in run.points if point.frame_index == index), None)
-            if selected is not None:
-                sequence = [point.frame_index for point in run.points
-                            if point.frame_index is not None and point.converged == selected.converged]
-                label = f'Scan {run.index + 1} · ' + ('converged endpoints' if selected.converged else 'incomplete points')
-                return self._jump_to_result_sequence(doc, index, sequence, label)
-        return self._jump_to_result_frame(doc, index)
-
-    def show_goat_results(self):return self._orca_dialog('goat')
-    def show_soc_results(self):return self._orca_dialog('soc')
-    def show_hessian_results(self):return self._orca_dialog('hessian')
-
-    def _update_play_rate(self):
-        if self.playback.isActive():
-            self.playback.start(1000 // self.fps_spin.value())
-
-    def _pause_frame_playback(self):
-        self.playback.stop()
-        self.play_btn.setText('Play')
-
-    def toggle_play(self):
-        if self.frame is None:return
-        if self._active_vibration is not None:
-            return
-        if self.playback.isActive():
-            self._pause_frame_playback()
-        else:
-            self.playback.start(1000 // self.fps_spin.value())
-            self.play_btn.setText('Pause')
 
     def _set_projection_mode(self, mode):
         if self.frame is None:
@@ -1772,89 +1331,6 @@ class LELEWindow(LoadedDocumentActions, BatchExportActions, AnnotationActions, S
         self.projection_actions['Orthographic'].setChecked(True)
         self.reset_camera()
 
-    def _show_analysis_window(self, dialog):
-        dialog.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
-        dialog._lele_document = self.doc
-        self._analysis_windows.append(dialog)
-        dialog.finished.connect(lambda _=0: self._analysis_windows.remove(dialog)
-                                if dialog in self._analysis_windows else None)
-        show_dialog(dialog)
-        return dialog
-
-    def show_atom_legend(self):
-        if self.frame is None or self.renderer is None:
-            self.statusBar().showMessage('Open a structure before showing its atom legend.',5000);return
-        from .atom_legend_dialog import AtomLegendDialog
-        return self._show_analysis_window(AtomLegendDialog(self))
-
-    def show_calculation_overview(self):
-        if self.doc is None:
-            return
-        from .results_dialog import CalculationOverview
-        return self._show_analysis_window(CalculationOverview(self.doc, self))
-
-    def show_orbital_energies(self, checked=False, *, document=None):
-        doc = document if document is not None else self.doc
-        if doc is None:
-            return
-        from .orbital_dialog import OrbitalDialog
-        return self._show_analysis_window(OrbitalDialog(doc, self))
-
-    def show_transition_results(self):
-        if self.doc is None:
-            return
-        from .transition_dialog import TransitionDialog
-        return self._show_analysis_window(TransitionDialog(self.doc, self))
-
-    def show_nmr_results(self):
-        if self.doc is None or not self.doc.nmr_results:return
-        from .nmr_dialog import NMRDialog
-        doc=self.doc;dialog=NMRDialog(doc,self)
-        dialog.atomRequested.connect(lambda result,number:self._locate_nmr_atom(doc,result,number))
-        return self._show_analysis_window(dialog)
-
-    def _locate_nmr_atom(self,document,result_index,number):
-        import numpy as np
-        if not any(doc is document for doc in self.documents):return
-        result=document.nmr_results[result_index];index=result.frame_index;reference=result.reference
-        if index is None or reference is None or not 0<=index<len(document.frames):
-            self.statusBar().showMessage('No matching source structure for this NMR dataset.',7000);return
-        frame=document.frames[index]
-        from .atom_indices import atom_mapping
-        mapping = atom_mapping(reference, frame)
-        if (mapping is None or frame.positions.shape!=reference.positions.shape
-                or not np.allclose(frame.positions[list(mapping)],reference.positions,rtol=0,atol=1.e-8)):
-            self.statusBar().showMessage('The source structure has been edited; NMR atom locations refer to the original output.',7000);return
-        if not 1<=number<=len(frame.symbols):return
-        self._jump_to_result_frame(document,index)
-        selected = mapping[number-1]
-        self.selection=[selected];self.renderer.periodic_preview=None;self._sync_selection_to_table();self.refresh_scene()
-        self.sidebar_tabs.setCurrentWidget(self.atom_panel);self.atom_panel.reveal_atom(selected)
-
-    def _jump_to_result_frame(self, document, frame_index):
-        index = next((i for i, doc in enumerate(self.documents) if doc is document), None)
-        if index is None or not 0 <= frame_index < len(document.frames):
-            return
-        self.playback.stop()
-        self.play_btn.setText('Play')
-        self.change_frame(frame_index, switch_doc=index)
-
-    def show_energy_curve(self):
-        from .result_availability import dimer_only, has_curve_data
-        if not has_curve_data(self.doc):
-            return
-        if dimer_only(self.doc):
-            return self.show_dimer_results()
-        from .convergence_dialog import ConvergenceDialog
-        doc = self.doc
-        return self._show_analysis_window(ConvergenceDialog(doc,
-            lambda index: self._jump_to_result_frame(doc, index), self))
-
-    def show_dimer_results(self):
-        from .dimer_dialog import DimerDialog
-        doc = self.doc
-        return self._show_analysis_window(DimerDialog(doc, lambda i: self._jump_to_result_frame(doc,i), self))
-
     def save_png(self,suffix=None):
         from .view_exports import save_png
         return save_png(self, suffix)
@@ -1877,30 +1353,6 @@ class LELEWindow(LoadedDocumentActions, BatchExportActions, AnnotationActions, S
     def export_dialog(self):
         from .view_exports import export_dialog
         return export_dialog(self)
-
-    def _set_light_enabled(self, index, enabled):
-        values = list(self.render_options.light_enabled)
-        values[index] = bool(enabled)
-        self.render_options.light_enabled = tuple(values)
-        if self.renderer is not None:
-            self.renderer.apply_lighting()
-            self.vtk.GetRenderWindow().Render()
-
-    def show_stm(self):
-        from .result_availability import can_simulate_stm
-        if self.doc is None or not can_simulate_stm(self.doc):
-            return
-        from .stm_dialog import STMDialog
-        dialog = STMDialog(self.doc, self)
-        return self._show_analysis_window(dialog)
-
-    def show_xrd(self):
-        from .core import valid_lattice
-        if self.frame is None or not all(self.frame.pbc) or not valid_lattice(self.frame):
-            return
-        from .xrd_dialog import XrdDialog
-        dialog = XrdDialog(self.frame.clone(), source_path=self.doc.path, parent=self)
-        return self._show_analysis_window(dialog)
 
     def show_licenses(self):
         from .licenses_dialog import LicensesDialog
