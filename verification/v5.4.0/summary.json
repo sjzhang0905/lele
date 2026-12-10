@@ -1,0 +1,104 @@
+{
+  "version": "5.4.0",
+  "date": "2026-12-10",
+  "base": "LELE_v5.3.0_20261206.zip",
+  "base_sha256": "be655a70a413e8aeda8837b20a416085e4caba3778496ead94d785b3c3e492b5",
+  "tests": {
+    "platform": "Linux x86_64, Qt offscreen and VTK EGL",
+    "passed": 2982,
+    "skipped": 2,
+    "subtests_passed": 78,
+    "warnings": 31,
+    "failures": 0,
+    "focused_checks_passed": 128,
+    "skipped_cases": [
+      {
+        "test": "tests.test_independent_orbitals_v320",
+        "reason": "collection skipped"
+      },
+      {
+        "test": "test_read_live_explorer_namespace_on_windows",
+        "reason": "Requires a Windows desktop with Explorer"
+      }
+    ],
+    "junit": "pytest.xml"
+  },
+  "external_sample_checks": {
+    "MoS2": {
+      "fermi_eV": 6.3852,
+      "auto_picked_atoms_1_based": {
+        "27": [
+          2
+        ],
+        "28": [
+          1
+        ]
+      },
+      "combined_degenerate_atoms_1_based": [
+        1,
+        2
+      ],
+      "manual_sulfur_sites_1_based": [
+        3,
+        4,
+        5,
+        6
+      ],
+      "manual_weight_range": [
+        0.0,
+        1.0
+      ]
+    },
+    "PDB": {
+      "points": 8,
+      "maxima": 5,
+      "minima": 3,
+      "unit": "eV",
+      "range_eV": [
+        -6.1,
+        -4.71
+      ],
+      "project_round_trip": true
+    }
+  },
+  "installed_render_checks": {
+    "legend_entries": 16,
+    "DOS_axis_rect_difference": 0.0,
+    "bands_axis_rect_difference": 0.0,
+    "exports": [
+      "DOS SVG",
+      "DOS CSV",
+      "bands PNG"
+    ],
+    "gaussian_matches_scipy_sigma_1": true
+  },
+  "settings_across_two_application_sessions": true,
+  "standalone_wavecar_geometry_UI_tests": [
+    "POSCAR",
+    "CONTCAR",
+    "CIF",
+    "CP2K INP"
+  ],
+  "edit_UI_checks": [
+    "two adjacent right-click actions",
+    "swap with indices and flags retained",
+    "POSCAR coordinate export",
+    "constrained 0.05 Å displacement",
+    "undo and redo"
+  ],
+  "main_window": {
+    "base": {
+      "lines": 1487,
+      "direct_methods": 100
+    },
+    "current": {
+      "lines": 1438,
+      "direct_methods": 97
+    }
+  },
+  "distribution": {
+    "wheel": "lele_explorer-5.4.0-py3-none-any.whl",
+    "wheel_sha256": "a20c801572da58ac5f3ded8be65d9952630036d2679ba5f7938e01f2b30d67f0",
+    "package_files_verified": 294
+  }
+}

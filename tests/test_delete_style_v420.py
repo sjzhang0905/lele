@@ -54,7 +54,7 @@ def test_cancel_or_write_error_keeps_preset_then_last_deletion_persists(gui, tmp
     def fail(*_):
         raise OSError('Disk full')
     with monkeypatch.context() as m:
-        m.setattr('lele.app.update_style_preset', fail)
+        m.setattr('lele.style_actions.update_style_preset', fail)
         m.setattr(QMessageBox, 'warning', lambda *_: None)
         w.delete_style_button.click()
     assert path.read_bytes() == original and w.preset_combo.currentData() == 'Saved'

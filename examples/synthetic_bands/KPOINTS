@@ -1,0 +1,9 @@
+Two disjoint paths
+3
+Line-mode
+Reciprocal
+0 0 0 ! GAMMA
+.5 0 0 ! X
+
+0 .5 0 ! Y
+0 0 0 ! GAMMA

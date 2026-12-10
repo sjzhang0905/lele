@@ -89,7 +89,9 @@ class DocumentViewActions:
         state = self._document_views.get(id(document))
         return state is not None and state.camera is not None
 
-    _new_document_view = staticmethod(new_document_view)
+    def _new_document_view(self, document, surface_layers=None):
+        from .overall_settings import location, read_defaults
+        return new_document_view(document, surface_layers, defaults=read_defaults(location(self)))
 
     def _activate_document(self, index):
         document = self.documents[index]
@@ -158,7 +160,8 @@ class DocumentViewActions:
             controls.append((widget, method, state.controls.get(name, self._default_view_controls[name])))
         blockers = [QSignalBlocker(widget) for widget, _, _ in controls]
         try:
-            self.cutoff_slider.setCenter(118 if opts.bond_model == 'Covalent radii' else 88)
+            from .document_display import chemcraft_cutoff
+            self.cutoff_slider.setCenter(118 if opts.bond_model == 'Covalent radii' else round(100*chemcraft_cutoff(self.frame)))
             for widget, method, value in controls:
                 getattr(widget, method)(value)
         finally:

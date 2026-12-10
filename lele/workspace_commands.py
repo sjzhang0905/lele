@@ -50,7 +50,7 @@ def document_commands(document, frame, documents, *, editable, batch_running=Fal
         'overview_action': loaded,
         'bond_statistics_action': atoms,
         'vasp_neb_action': next(vasp_files, None) is not None and next(vasp_files, None) is not None,
-        'cp2k_neb_action': True,  # These four commands can select external files.
+        'cp2k_neb_action': True,  # These commands can select external files.
         'work_function_action': True,
         'esp_action': True,
         'electron_hole_action': True,
@@ -82,6 +82,7 @@ def selection_commands(frame, count, *, editable):
         'fragment_action': selected,
         'copy_action': selected,
         'select_fixed_action': atoms,
+        'random_displace_action': can_edit and selected,
         'fix_atoms_action': can_edit and selected,
         'unfix_atoms_action': can_edit and selected,
         'apply_coordinates_action': can_edit,

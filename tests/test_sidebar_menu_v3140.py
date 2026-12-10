@@ -28,7 +28,7 @@ def test_default_size_controls_are_two_and_one_steps_smaller(gui):
     assert options.bond_scale == preset['bond_scale'] == .05
     assert gui.window.atom_slider.value()==45
     assert gui.window.bond_slider.value()==5
-    assert options.bond_cutoff == .88
+    assert options.bond_cutoff == .93
 
 
 def test_alternating_supercell_keeps_coordinates_and_camera_then_undoes(gui):

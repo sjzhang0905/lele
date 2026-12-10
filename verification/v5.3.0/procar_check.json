@@ -1,0 +1,12 @@
+{
+  "raw_points": 180,
+  "states": 8640,
+  "rows_per_state": 6,
+  "raw_weights_including_totals": 518400,
+  "max_energy_error_eV": 0.0,
+  "max_occupation_error": 0.0,
+  "max_weight_error": 2.95639037695139e-08,
+  "pymatgen_points": 168,
+  "pymatgen_orbital_weights": 435456,
+  "max_orbital_error_vs_pymatgen": 2.95639037695139e-08
+}

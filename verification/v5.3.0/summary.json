@@ -1,0 +1,68 @@
+{
+  "version": "5.3.0",
+  "date": "2026-12-06",
+  "base_archive": "LELE_v5.2.0_20261206.zip",
+  "base_archive_sha256": "60cf6d360f3febbfe7aa5f9fcd58ece40308e25f12121ac51d9f35c4a46a6dbb",
+  "tests": {
+    "platform": "Linux x86_64, Qt offscreen, VTK EGL",
+    "python": "3.12.16",
+    "suite": "pytest.xml",
+    "passed": 2974,
+    "skipped": 1,
+    "subtests_passed": 78,
+    "warnings": 31,
+    "skipped_case": "Live Windows Explorer",
+    "new_band_tests_passed": 37,
+    "failures": 0,
+    "errors": 0
+  },
+  "versions": {
+    "PySide6": "6.12.0",
+    "vtk": "9.7.2",
+    "numpy": "2.3.5",
+    "ase": "3.29.0",
+    "scipy": "1.17.0",
+    "spglib": "2.8.0",
+    "matplotlib": "3.10.8",
+    "pytest": "9.2.0",
+    "pyscf": "2.15.1",
+    "h5py": "3.16.0",
+    "pymatgen-core": "2026.10.31"
+  },
+  "procar_check": {
+    "independent_numeric_check": "procar_check.json",
+    "script": "check_procar.py",
+    "actual_sample": "Scalar, paired POSCAR and line-mode KPOINTS, manual EF",
+    "synthetic_checks": [
+      "Collinear and spinor projections",
+      "OUTCAR",
+      "Path breaks",
+      "Equivalent k points",
+      "Changed geometry",
+      "Partial filling"
+    ]
+  },
+  "main_window": {
+    "app_py_unchanged": true,
+    "lines": 1487,
+    "methods": 100
+  },
+  "distribution": {
+    "wheel": "dist/lele_explorer-5.3.0-py3-none-any.whl",
+    "sha256": "312420be9b00cb6a797cf05f321437f70ca3c9af9f5aaaa0b13a605d67760e0b",
+    "matched_package_files": 288,
+    "wheel_install_ok": true,
+    "installed_checks": [
+      "VASP right-click association",
+      "Point picking at VBM and CBM",
+      "Nearby bands",
+      "Combined projected weights",
+      "Canvas selection",
+      "PNG",
+      "SVG",
+      "CSV",
+      "Unload"
+    ],
+    "recorded_audio_sha256": "8d97b4397d75a230aa4d74a4e8a01d31a9c8054b5e509281763336e941876d13"
+  }
+}

@@ -113,7 +113,7 @@ class OrbitalPicker(QDialog):
             self.batch_button.setToolTip('Ctrl / Shift selects bands of the current spin and k-point. Each band is written separately using the Field component.')
             self.batch_button.setEnabled(bool(document.frames and not document.modified and self.wave.reconstruction_supported and self.wave.path.is_file()))
             if not self.batch_button.isEnabled():
-                self.batch_button.setToolTip('Requires a verified scalar WAVECAR and an unmodified matching structure (for example POSCAR in the same folder).')
+                self.batch_button.setToolTip('Requires a verified scalar WAVECAR and an unmodified matching structure (use Associate periodic structure… on the WAVECAR).')
             self.batch_button.clicked.connect(self._export_bands)
         self.buttons.accepted.connect(self.accept)
         self.buttons.rejected.connect(self.reject)

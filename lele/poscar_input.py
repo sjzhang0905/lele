@@ -59,3 +59,34 @@ def simple_poscar(path):
         info['vasp_fixed_axes'] = fixed
     symbols = [s for s, n in groups for _ in range(n)]
     return Frame(symbols, positions, cell, (True,) * 3, info=info)
+
+
+def paired_poscar(path, count, source):
+    """Use a symbol-bearing VASP 5/6 POSCAR. Never look for a POTCAR."""
+    import numpy as np
+    from ase.data import atomic_numbers
+    with path.open(encoding='utf-8-sig', errors='replace') as stream:
+        for _ in range(5):
+            stream.readline()
+        names = stream.readline().split()
+        counts = stream.readline().split('!')[0].split()
+    if (not names or len(counts) != len(names)
+            or not all(atomic_numbers.get(s.split('/')[0].split('_')[0]) for s in names)
+            or not all(n.isdigit() for n in counts)):
+        raise ValueError('Choose a VASP 5/6 POSCAR with element names and atom counts.')
+    expected = sum(map(int, counts))
+    if count != expected:
+        raise ValueError(f'{source} has {count} ions, POSCAR has {expected}. Select a pair from the same calculation.')
+    if count > path.stat().st_size // 5:
+        raise ValueError('The POSCAR coordinate block is truncated.')
+    frame = simple_poscar(path)
+    if frame is None:
+        from ase.io.vasp import read_vasp_configuration
+        from .formats import _frame_from_ase, _with_poscar_groups
+        with path.open(encoding='utf-8-sig', errors='replace') as stream:
+            atoms = read_vasp_configuration(stream)
+        frame = _with_poscar_groups(_frame_from_ase(atoms), path)
+    if (len(frame.symbols) != count or not np.isfinite(frame.cell).all()
+            or not np.isfinite(frame.positions).all() or abs(np.linalg.det(frame.cell)) < 1.e-10):
+        raise ValueError('Invalid POSCAR coordinates or cell.')
+    return frame

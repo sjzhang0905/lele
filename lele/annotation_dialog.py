@@ -33,6 +33,8 @@ class AnnotationDialog(QDialog):
         form.addRow('Font', self.font)
         self.offsets = []
         if extremum:
+            if annotation.kind:
+                form.addRow('Surface extremum', QLabel(annotation.kind.capitalize()))
             form.addRow('Point (Å)', QLabel('   '.join(f'{x:.6g}' for x in annotation.point)))
             row = QHBoxLayout()
             for axis, position, point in zip('XYZ', annotation.position, annotation.point):

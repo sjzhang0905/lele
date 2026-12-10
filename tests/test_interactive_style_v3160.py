@@ -85,7 +85,7 @@ def test_release_flushes_geometry_when_paint_still_queued(gui):
 
 def test_slider_centers_keyboard_and_exact_cutoff_roundtrip(gui):
     w = gui.window
-    for slider, physical, low, high in ((w.atom_slider,45,20,180),(w.bond_slider,5,3,35),(w.cutoff_slider,88,10,500)):
+    for slider, physical, low, high in ((w.atom_slider,45,20,180),(w.bond_slider,5,3,35),(w.cutoff_slider,83,10,500)):
         assert slider.value() == physical
         assert 2*slider.track.value() == slider.track.maximum() + slider.track.minimum()
         slider.track.setValue(slider.track.minimum())

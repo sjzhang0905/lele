@@ -1,0 +1,100 @@
+{
+  "reference": "ASE 3.29.0 VaspDos.site_dos, named channels",
+  "total_traces": 186,
+  "files": [
+    {
+      "elements": [
+        "Mo",
+        "S",
+        "S"
+      ],
+      "layout": "Scalar · s, p, d · orbital components",
+      "points": 301,
+      "fermi_eV": -2.13591432,
+      "orbital_spin_traces": 27,
+      "max_abs_error": 0.0,
+      "doscar_sha256": "05faea302ee13a8f586da0de44dbc77ee814962eba68b6d7f26be14b9b9ad346",
+      "poscar_sha256": "cbd4079ef4269c83cbbf15314bf786d8e71ad02a73105b3774a4ed43413de7ca",
+      "poscar": "https://github.com/Forerain/vasp_examples/blob/8ddae4764276baad7d3e10301139040ea62293a8/5-MoS2_static/POSCAR",
+      "doscar": "https://github.com/Forerain/vasp_examples/blob/8ddae4764276baad7d3e10301139040ea62293a8/5-MoS2_static/DOSCAR"
+    },
+    {
+      "elements": [
+        "Ge",
+        "Ge"
+      ],
+      "layout": "Collinear ↑, ↓ · s, p, d · orbital components",
+      "points": 301,
+      "fermi_eV": 5.21477416,
+      "orbital_spin_traces": 36,
+      "max_abs_error": 0.0,
+      "doscar_sha256": "59052db8a4ffd2e060fda98e2b8425ba5636810fd2b6b88921d7262903474cc5",
+      "poscar_sha256": "4c5448f8d3857a216d7d4260ae91e7b581be68f5da9bcf2121f4f62f877782d9",
+      "poscar": "https://github.com/caizefeng/BayesianOpt4dftu/blob/647b4cf82e5edc5e4319f366d00bb4fb06727f27/examples/1d/hse/scf/POSCAR",
+      "doscar": "https://github.com/caizefeng/BayesianOpt4dftu/blob/647b4cf82e5edc5e4319f366d00bb4fb06727f27/examples/1d/hse/scf/DOSCAR"
+    },
+    {
+      "elements": [
+        "Si",
+        "Si"
+      ],
+      "layout": "Scalar · s, p, d · shell totals. Individual px, py, pz or d components require lm output (e.g. LORBIT = 11).",
+      "points": 2001,
+      "fermi_eV": 5.50000488,
+      "orbital_spin_traces": 6,
+      "max_abs_error": 0.0,
+      "doscar_sha256": "1dcc7745889b204088d08f1626fe52d3f0efb85ca7ffa1b3a5c3e350ec7da977",
+      "poscar_sha256": "bd69530dffe7ecc4ed13cd78081fcb13e790989baa8485b5ac6da415e9bd0847",
+      "poscar": "https://github.com/materials-theory/ws_py/blob/ca00c446a551b4777c91a13871692d42306e5561/examples/plot/2_dos/POSCAR",
+      "doscar": "https://github.com/materials-theory/ws_py/blob/ca00c446a551b4777c91a13871692d42306e5561/examples/plot/2_dos/DOSCAR"
+    },
+    {
+      "elements": [
+        "Fe"
+      ],
+      "layout": "Collinear ↑, ↓ · s, p, d · orbital components",
+      "points": 301,
+      "fermi_eV": 5.38157468,
+      "orbital_spin_traces": 18,
+      "max_abs_error": 0.0,
+      "doscar_sha256": "29e64272edc4fe5834c44c49a386743fc9c038c3e67f2e1de5d67958271979c0",
+      "poscar_sha256": "e52bd815e206e187b766e9c3e5d6f8b49a1ff29d8643aecc8fbb0423ecd92238",
+      "poscar": "https://github.com/Tosykie/SQS_Fe-Ni_Alloys_OER/blob/95d2c6cac4e846ef990ae69b40c167d272c24c01/SQS/bulk/Fe/BCC/dos/POSCAR",
+      "doscar": "https://github.com/Tosykie/SQS_Fe-Ni_Alloys_OER/blob/95d2c6cac4e846ef990ae69b40c167d272c24c01/SQS/bulk/Fe/BCC/dos/DOSCAR"
+    },
+    {
+      "elements": [
+        "Ni",
+        "Ni",
+        "Ni",
+        "Ni",
+        "Ni",
+        "C",
+        "O"
+      ],
+      "layout": "Scalar · s, p, d · orbital components",
+      "points": 301,
+      "fermi_eV": 1.72265971,
+      "orbital_spin_traces": 63,
+      "max_abs_error": 0.0,
+      "doscar_sha256": "b74efd81c1e441c86e2e86ba232dc9d000f799d9483c5bb654ef11011b971038",
+      "poscar_sha256": "5812ea767f84c5f53fafdb7aa622cd1d17801e8f54318d3eb17763cf9e272ade",
+      "poscar": "https://github.com/moliyes/personal/blob/8077d4b376d53b6246baa5305228aa5860c1437c/vasp_calculation_workflow/app/vaspkit.1.5.1/examples/LDOS_PDOS/Partial_DOS_of_CO_on_Ni_111_surface/POSCAR",
+      "doscar": "https://github.com/moliyes/personal/blob/8077d4b376d53b6246baa5305228aa5860c1437c/vasp_calculation_workflow/app/vaspkit.1.5.1/examples/LDOS_PDOS/Partial_DOS_of_CO_on_Ni_111_surface/DOSCAR"
+    },
+    {
+      "elements": [
+        "Be"
+      ],
+      "layout": "Noncollinear ρ, mx, my, mz · s, p, d · orbital components",
+      "points": 301,
+      "fermi_eV": -5.08228795,
+      "orbital_spin_traces": 36,
+      "max_abs_error": 0.0,
+      "doscar_sha256": "9d81567e93b12355cb9e293ab324d4da25fd615386fea3c9185206bb54059054",
+      "poscar_sha256": "e36bcb9206cd198020d09178a6bc5a3bb02a73ff113dda84f70d7d217eccd5cd",
+      "poscar": "https://github.com/Photonico/H-Beryllene_20250718/blob/fdb41b2265b8b8d5947f3b383c0da2a75c6b72cd/9.0_topology/a-Beryllene/trim/POSCAR",
+      "doscar": "https://github.com/Photonico/H-Beryllene_20250718/blob/fdb41b2265b8b8d5947f3b383c0da2a75c6b72cd/9.0_topology/a-Beryllene/trim/DOSCAR"
+    }
+  ]
+}

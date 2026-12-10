@@ -1,0 +1,72 @@
+{
+  "version": "5.2.0",
+  "date": "2026-12-06",
+  "base_archive": "LELE_v5.1.0_20261205.zip",
+  "base_archive_sha256": "ab8a59707e07e1b912502e0e43910a64f34f093677883db08bf2d9ea8cab8c97",
+  "tests": {
+    "platform": "Linux x86_64, Qt offscreen, VTK EGL",
+    "python": "3.12.16",
+    "pytest.xml": {
+      "passed": 2935,
+      "skipped": 3,
+      "subtests_passed": 78,
+      "warnings": 31
+    },
+    "external.xml": {
+      "passed": 2,
+      "skipped": 0,
+      "covers": "Wavefunction and rotation checks initially missing their inputs"
+    },
+    "combined": {
+      "passed": 2937,
+      "subtests_passed": 78,
+      "skipped": 1,
+      "skipped_case": "Live Windows Explorer",
+      "new_tests_passed": 34,
+      "failures": 0,
+      "errors": 0
+    }
+  },
+  "versions": {
+    "PySide6": "6.12.0",
+    "vtk": "9.7.2",
+    "numpy": "2.3.5",
+    "ase": "3.29.0",
+    "scipy": "1.17.0",
+    "spglib": "2.8.0",
+    "matplotlib": "3.10.8",
+    "pytest": "9.2.0",
+    "pyscf": "2.15.1",
+    "h5py": "3.16.0",
+    "pymatgen-core": "2026.10.31"
+  },
+  "lobster_check": {
+    "details": "lobster_pairs.json",
+    "script": "check_pair.py",
+    "spin_summed_signed_samples": 34486,
+    "max_abs_curve_difference": 0.0,
+    "geometry": "Artificial coordinates only. No matching POSCAR for the original pairs.",
+    "COHP_entry": "Context menu of a loaded VASP structure only"
+  },
+  "main_window": {
+    "app_py_unchanged": true,
+    "lines": 1487,
+    "methods": 100
+  },
+  "distribution": {
+    "wheel": "dist/lele_explorer-5.2.0-py3-none-any.whl",
+    "sha256": "a60fef5f1447c8260c8dfc6a2b7f2c70e61e41e68e21279aa216a3168f5b6a0a",
+    "matched_package_files": 280,
+    "wheel_install_ok": true,
+    "installed_checks": [
+      "VASP right-click command",
+      "COHP and orbital plots",
+      "bond totals on canvas",
+      "PNG",
+      "PDF",
+      "SVG",
+      "CSV"
+    ],
+    "recorded_audio_sha256": "8d97b4397d75a230aa4d74a4e8a01d31a9c8054b5e509281763336e941876d13"
+  }
+}

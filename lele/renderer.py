@@ -98,6 +98,7 @@ class MoleculeRenderer(CrystalRendering):
         self._finished_properties = []
         self.frame: Frame | None = None
         self.source_frame: Frame | None = None
+        self.cohp = None
         self.volume: Volume | None = None
         self.field_warnings = []
         self.field_actors = []
@@ -323,6 +324,9 @@ class MoleculeRenderer(CrystalRendering):
         elif 'vtst_dimer_mode' in source_frame.info:
             self._mode_arrows(source_frame.info['vtst_dimer_mode'], None)
         self._render_lattice_planes()
+        if self.cohp is not None:
+            from .cohp_canvas import draw_cohp_labels
+            draw_cohp_labels(self, self.cohp)
         report(6)
         if reset_camera:
             self.renderer.ResetCamera()

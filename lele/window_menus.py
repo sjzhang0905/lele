@@ -78,6 +78,10 @@ def _edit(w, menu):
     w.paste_action = _add(w, menu, 'Paste atoms at next click', w.begin_paste_atoms, 'Ctrl+V')
     w.delete_action = _add(w, menu, 'Delete selection', w._delete_shortcut, 'Delete')
     w.apply_coordinates_action = _add(w, menu, 'Apply new coordinates…', w.apply_new_coordinates_dialog)
+    def displace_selected():
+        from .position_edits import apply
+        apply(w)
+    w.random_displace_action = _add(w, menu, 'Randomly displace selected atoms (0.05 Å)', displace_selected)
     fixed = menu.addMenu('Constraints')
     w.fix_atoms_action = _add(w, fixed, 'Fix selected atoms',
                               lambda: w.set_selected_atoms_fixed(True), 'Ctrl+F')
@@ -117,6 +121,12 @@ def _view(w, menu):
         action = _add(w, menu, axis, lambda a=axis: w.align_camera(a))
         action.setStatusTip(f'View from +{axis} without changing coordinates')
         w.axis_actions[axis] = action
+    def save_defaults(reset=False):
+        from .overall_settings import save
+        save(w, reset=reset)
+    overall = menu.addMenu('Overall settings')
+    _add(w, overall, 'Save current display as defaults', save_defaults)
+    _add(w, overall, 'Restore factory defaults', lambda: save_defaults(reset=True))
     menu.addSection('Scene')
     lights = menu.addMenu('Lighting')
     w.light_actions = []

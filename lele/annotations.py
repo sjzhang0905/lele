@@ -52,6 +52,9 @@ class EspExtremum(TextAnnotation):
     """One fixed data point and its independently positioned energy label."""
     point: list = field(default_factory=lambda: [0., 0., 0.])
     value: float = 0.
+    decimals: int = 1
+    value_unit: str = ''
+    kind: str = ''
 
     def __post_init__(self):
         point = np.asarray(self.point, float)
@@ -59,7 +62,13 @@ class EspExtremum(TextAnnotation):
             raise ValueError('An ESP extremum requires three finite coordinates and a finite value.')
         self.point = point.tolist()
         self.value = float(self.value)
-        self.text = f'{self.value:.1f}'
+        if self.decimals not in (1, 2) or self.kind not in ('', 'maximum', 'minimum'):
+            raise ValueError('Invalid ESP extremum display format.')
+        if not isinstance(self.value_unit, str) or len(self.value_unit) > 32:
+            raise ValueError('Invalid ESP extremum unit.')
+        self.text = f'{self.value:.{self.decimals}f}'
+        if self.value_unit:
+            self.text += ' ' + self.value_unit
         super().__post_init__()
 
 
