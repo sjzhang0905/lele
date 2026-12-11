@@ -117,8 +117,10 @@ def settings(d):
         form.addRow(w)
     d.font_size = number(7,24,10)
     d.stroke = number(.2,5.,1.15,2,.1)
+    d.sigma = number(0., 100., 0., 2, .25)
+    d.sigma.setToolTip('Display smoothing in k-point samples within each path segment. Gaps and reported energies use the original data.')
     d.boost = number(.1,12.,4.2,1,.2)
-    for name,w in [('Font size',d.font_size),('Line width',d.stroke),('Added width',d.boost)]:
+    for name,w in [('Font size',d.font_size),('Line width',d.stroke),('Added width',d.boost),('Gaussian σ (k points)',d.sigma)]:
         form.addRow(name,w)
         w.valueChanged.connect(d.queue)
     box.addLayout(form)

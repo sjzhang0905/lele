@@ -188,6 +188,8 @@ class FieldProfileDialog(QDialog):
         self.plot_button.clicked.connect(self.calculate)
         row.addWidget(self.plot_button)
         self.auto_y.toggled.connect(self._scale_y)
+        from .curve_style import CurveControls
+        self.curve_style = CurveControls(layout, self._draw_profile, 1.65)
         self.figure = Figure(figsize=(7, 4), layout='constrained', facecolor='white')
         self.canvas = FigureCanvasQTAgg(self.figure)
         self.axes = self.figure.add_subplot(111)
@@ -251,11 +253,17 @@ class FieldProfileDialog(QDialog):
         self.export.setEnabled(True)
         self.toolbar.setEnabled(True)
         self.toolbar.update()
+        self._draw_profile()
+
+    def _draw_profile(self):
+        profile = self.profile
+        if profile is None or self.dirty:
+            return
         ax = self.axes
         ax.clear()
         ax.set_axisbelow(True)
         ax.grid(True, alpha=.24)
-        ax.plot(profile.distance, profile.values, color='#146597', linewidth=1.65,
+        self.curve_style.plot(ax, profile.distance, profile.values, color='#146597',
                 marker='o' if np.isfinite(profile.values).sum() <= 60 else None, markersize=3.4)
         if self.mode == 'planes' and self.family.currentIndex() == 4 and np.any(profile.distance == 0):
             ax.axvline(0, color='#566677', linewidth=1., linestyle='--')

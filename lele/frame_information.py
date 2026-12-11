@@ -111,7 +111,11 @@ def frame_information(doc, frame, frame_index=0, *, energy_index=None, vibration
         else:lines.append(f"Energy: {energy:.8f} {unit} ({frame.info.get('energy_source','reader result')})")
         if 'qe_total_energy_ry' in frame.info:lines.append(f'QE source total energy: {frame.info["qe_total_energy_ry"]:.10f} Ry')
     if frame.info.get('source_kind') in ('vasp_out', 'vasp_xdatcar'):
-        if 'vasp_nelect' in frame.info:lines.append(f'Valence electrons (NELECT): {frame.info["vasp_nelect"]:g}')
+        if 'vasp_nelect' in frame.info:
+            label = 'Printed electron count' if 'vasp_nelect_initial' in frame.info or frame.info.get('vasp_lcep') else 'Valence electrons (NELECT)'
+            lines.append(f'{label}: {frame.info["vasp_nelect"]:.10g}')
+        from .vasp_electrochemistry import frame_lines
+        lines.extend(frame_lines(frame.info))
     supercell = frame.info.get('supercell')
     if supercell is not None:
         repeats = ' × '.join(str(n) for n in supercell['repeats'])

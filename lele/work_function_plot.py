@@ -7,7 +7,7 @@ FERMI = '#79509d'
 INK = '#20334a'
 
 
-def plot_potential(figure, result, *, smoothed=False, title='', ylim=None, fontsize=13):
+def plot_potential(figure, result, *, smoothed=False, title='', ylim=None, fontsize=13, width=1.65, sigma=0.):
     """A missing Fermi energy produces a potential preview only."""
     x, vacuum, fermi = result.distance, result.vacuum, result.fermi
     y = result.smooth if smoothed else result.raw
@@ -25,7 +25,8 @@ def plot_potential(figure, result, *, smoothed=False, title='', ylim=None, fonts
     ax.spines[['top', 'right']].set_visible(False)
     ax.spines[['bottom', 'left']].set_color('#8392a2')
     ax.tick_params(colors=INK, labelsize=.84*fontsize, pad=5, direction='out')
-    ax.plot(x, y, color=CURVE, lw=1.65, zorder=3,
+    from .curve_style import gaussian_samples
+    ax.plot(x, gaussian_samples(y, sigma), color=CURVE, lw=width, zorder=3,
             label=('Smoothed' if smoothed else 'Planar mean') if fermi is None else None)
     ax.axhline(vacuum, color=VACUUM, ls='--', lw=1.2, zorder=4,
                label=rf'$E_{{\rm vac}}$ ≈ {vacuum:.3f} eV')

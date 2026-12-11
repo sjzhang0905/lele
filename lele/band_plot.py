@@ -20,6 +20,19 @@ class Style:
     width: float = 1.15
     boost: float = 4.2
     legend: bool = False
+    sigma: float = 0.
+
+
+def displayed_energies(data, sigma):
+    if sigma <= 0:
+        return data.energies
+    from scipy.ndimage import gaussian_filter1d
+    spins, nk, bands = data.energies.shape
+    segments = data.energies.reshape(spins, -1, data.path.per_segment, bands)
+    values = gaussian_filter1d(segments, sigma, axis=2, mode='nearest')
+    # Preserve the actual energies at symmetry points and either side of breaks.
+    values[:, :, (0, -1), :] = segments[:, :, (0, -1), :]
+    return values.reshape(spins, nk, bands)
 
 
 def _edges(ax, data, gap, zero, font):
@@ -78,6 +91,8 @@ def draw_bands(figure, data, gap, style, weights=None, selection_note='', state=
     if style.ef_line and data.fermi is not None:
         ax.axhline(data.fermi-zero, color='#596979', ls='--', lw=.9, zorder=2.8)
     channels = range(len(data.spins)) if style.spin is None else (style.spin,)
+    displayed = displayed_energies(data, style.sigma)
+    ax._lele_band_energies = displayed
     nb = data.energies.shape[2]
     palette = colormaps['tab20']
     for sp in channels:
@@ -86,7 +101,7 @@ def draw_bands(figure, data, gap, style, weights=None, selection_note='', state=
                            else to_rgba(spin_color) for b in range(nb)])
         # A separate polyline for each run, including repeated points. Keep
         # the original x coordinates on the two sides of a discontinuity.
-        e = (data.energies[sp]-zero).T
+        e = (displayed[sp]-zero).T
         pts = np.stack([np.broadcast_to(path.x, e.shape), e], axis=-1)
         lines = pts.reshape(-1, path.per_segment,2)
         color = ('#B6C0C9' if weights is not None else
@@ -132,17 +147,18 @@ def draw_bands(figure, data, gap, style, weights=None, selection_note='', state=
         ax.legend(handles=handles,ncols=len(handles),loc='upper right',fontsize=size).set_in_layout(False)
     if state is not None and state[0] in channels:
         spin, _, band = state
-        selected = np.column_stack((path.x, data.energies[spin,:,band]-zero))
+        selected = np.column_stack((path.x, displayed[spin,:,band]-zero))
         chosen = LineCollection(selected.reshape(-1, path.per_segment, 2), colors='#B37300',
                                 linewidths=style.width + 1, zorder=3, gid='picked-band')
         ax.add_collection(chosen)
-        ax.scatter(path.x[state[1]],data.energies[state]-zero,marker='o',s=104,
+        ax.scatter(path.x[state[1]],displayed[state]-zero,marker='o',s=104,
                    edgecolors='#122F44',facecolors='#FFCF42',zorder=8,linewidths=1.65)
     return ax
 
 
 def nearest_states(ax, data, zero, x, y, spin=None, radius=7.):
     """Pick actual line segments by screen distance and snap to a sampled endpoint."""
+    energies = getattr(ax, '_lele_band_energies', data.energies)
     starts = data.path.starts
     xp = ax.transData.transform(np.column_stack((data.path.x,np.zeros(len(data.path.x)))))[:,0]
     ends = starts+1
@@ -151,7 +167,7 @@ def nearest_states(ax, data, zero, x, y, spin=None, radius=7.):
     hits = []
     for s in range(len(data.spins)) if spin is None else (spin,):
         for k in starts[valid]:
-            e = data.energies[s,k:k+2,:]-zero
+            e = energies[s,k:k+2,:]-zero
             yy = ax.transData.transform(np.column_stack([np.zeros(e.size),e.ravel()]))[:,1].reshape(e.shape)
             dx,dy = xp[k+1]-xp[k], yy[1]-yy[0]
             f = np.clip(((x-xp[k])*dx + (y-yy[0])*dy)/(dx*dx+dy*dy),0,1)

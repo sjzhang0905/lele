@@ -20,6 +20,7 @@ class RenderOptions:
     space_filling_scale: float = 1.0
     bond_scale: float = 0.05
     bond_model: str = 'Chemcraft pair ranges'
+    bond_lengths: bool = False
     bond_cutoff: float = 0.93
     background: str = WHITE_BACKGROUND
     bonds: bool = True
@@ -38,6 +39,8 @@ class RenderOptions:
     field_legend_font_size: int = 12
     field_legend_x: float = .5
     field_legend_y: float = .02
+    esp_legend_unit: str = ''
+    esp_source_unit: str = ''
     volume_iso: float = 0.035
     volume_opacity: float = DEFAULT_SURFACE_OPACITY
     volume_signs: str = "Both"

@@ -35,7 +35,7 @@ def test_header_comments_bohr_coordinates_and_signs(tmp_path):
 
 
 @pytest.mark.parametrize('unit,expected', [('source units',''), ('Hartree/e','Hartree/e'), ('V','V')])
-def test_esp_range_unit_and_explicit_auto(gui, tmp_path, unit, expected):
+def test_esp_range_unit_and_explicit_auto(gui, tmp_path, unit, expected, monkeypatch):
     from lele.field_mapping_dialog import FieldMappingWidget
     w = gui.window
     frame = Frame(['H'], [[0, 0, 0]])
@@ -62,6 +62,23 @@ def test_esp_range_unit_and_explicit_auto(gui, tmp_path, unit, expected):
     widget.minimum.setText('-.7')
     assert widget.settings_value()['map_range'] == [-.7, 1.]
     widget.deleteLater()
+
+    from PySide6.QtWidgets import QComboBox
+    from lele.dialog_policy import QDialog
+    from lele.esp_units import factor
+    def choose(dialog):
+        controls = {box.accessibleName(): box for box in dialog.findChildren(QComboBox)}
+        if unit == 'source units':
+            assert not controls['ESP display unit'].isEnabled()
+            controls['ESP source unit'].setCurrentText('a.u.')
+        controls['ESP display unit'].setCurrentText('kJ/mol')
+        return QDialog.DialogCode.Accepted
+    monkeypatch.setattr(QDialog, 'exec', choose)
+    w._edit_field_legend()
+    converted = w.renderer.field_scalar_bars[0]
+    assert converted.GetTitle() == 'kJ/mol'
+    assert converted.GetLookupTable().GetRange()[1] == pytest.approx(.03 * factor(unit if expected else 'a.u.', 'kJ/mol'))
+    np.testing.assert_array_equal(paired.volumes[1].data, x)
 
 
 def test_right_click_inactive_file_edit_move_undo_and_restore(gui, tmp_path, monkeypatch):
@@ -174,3 +191,23 @@ def test_field_transform_and_real_hq_export(tmp_path):
     finally:
         manager.clear()
         window.Finalize()
+
+
+@pytest.mark.parametrize(('unit', 'value'), [('eV', 27.211386), ('a.u.', 1.),
+                                              ('kcal/mol', 627.50947), ('kJ/mol', 2625.49964)])
+def test_esp_color_scale_and_extrema_convert_without_changing_source(unit, value):
+    from types import SimpleNamespace
+    from lele.esp_extrema import ExtremaInfo
+    from lele.field_legend import field_legend
+    from lele.surface_rendering import color_lookup
+    volume = Volume(np.zeros((2, 2, 2)), np.zeros(3), np.eye(3), 'ESP', 'Hartree/e')
+    lut = color_lookup('VMD RWB', (-1., 1.))
+    bar = field_legend(volume, lut, volume.unit, 0, '#FFFFFF', SimpleNamespace(esp_legend_unit=unit))
+    assert bar.GetTitle() == unit
+    np.testing.assert_allclose(bar.GetLookupTable().GetRange(), (-value, value), rtol=1.e-6)
+    np.testing.assert_allclose(lut.GetRange(), (-1., 1.))
+    assert bar.GetLookupTable().GetColor(0) == pytest.approx(lut.GetColor(0))
+    label, = make_extremum_labels([[0, 0, 0, -1.]], 'Å', .3, '#ffffff', np.eye(3), np.eye(3),
+                                  ExtremaInfo(2, 'Hartree', (), unit))
+    assert label.value == -1. and label.text.endswith(' ' + unit)
+    assert float(label.text.split()[0]) == pytest.approx(-value, rel=2.e-5)

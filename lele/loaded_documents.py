@@ -130,6 +130,9 @@ class LoadedDocumentActions:
                 add_band_actions(menu, self, document)
         if self._can_add_esp_extrema(document):
             menu.addAction('Add ESP extrema…', lambda: self._add_esp_extrema(document))
+            from .annotations import EspExtremum
+            if any(isinstance(item, EspExtremum) for item in document.annotations):
+                menu.addAction('ESP extrema units…', lambda: self._edit_extrema_units(document))
         menu.addAction('Rename…', lambda: self._rename_loaded_document(document))
         menu.addAction('Remove from loaded files', lambda: self._unload_document(document))
         menu.addSeparator()

@@ -163,6 +163,8 @@ class NebPathDialog(QDialog):
         self.summary.setWordWrap(True)
         layout.addWidget(self.summary)
         self.figure = Figure(figsize=(8, 4), tight_layout=True)
+        from .curve_style import CurveControls
+        self.curve_style = CurveControls(layout, self.redraw_curve, 1.4)
         self.plot = FigureCanvasQTAgg(self.figure)
         layout.addWidget(NavigationToolbar2QT(self.plot, self))
         layout.addWidget(self.plot, 1)
@@ -188,7 +190,7 @@ class NebPathDialog(QDialog):
         self.figure.clear()
         axes = self.figure.add_subplot(111)
         x = path.distances if self.coordinate.currentIndex() == 0 else np.arange(len(path.frames)) + path.image_base
-        axes.plot(x, path.relative_energies, 'o-', color='#2876ad', linewidth=1.4, markersize=6)
+        self.curve_style.plot(axes, x, path.relative_energies, 'o-', color='#2876ad', markersize=6)
         highest = int(np.argmax(path.energies))
         axes.plot([x[highest]], [path.relative_energies[highest]], '*', color='#c43b32', markersize=13,
                   label=f'Highest sampled {path.image_name.lower()} {highest + path.image_base}')

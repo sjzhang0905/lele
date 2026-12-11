@@ -286,3 +286,35 @@ def test_cancelled_csv_keeps_the_existing_file(tmp_path):
         export_bond_csv(target, ('C', 'O'), [(0, 1, (0, 0, 0), 1.234)])
     assert target.read_bytes() == b'previous result'
     assert list(tmp_path.iterdir()) == [target]
+
+
+def test_single_atom_bond_filter_and_visible_periodic_length(gui, tmp_path):
+    from lele.bond_statistics import bond_sample
+    from lele.core import Frame
+    from lele.bond_length_labels import add_length_labels
+    from vtkmodules.vtkRenderingCore import vtkRenderer
+    from types import SimpleNamespace
+    frame = Frame(['H', 'H', 'H'], [[.15, 0, 0], [2., 0, 0], [3.85, 0, 0]],
+                  np.eye(3)*4, (True, False, False))
+    rows = bond_sample(frame, 'H', 'H', 0., .6, first_atom=2, second_atom=0)
+    assert len(rows) == 1
+    i, j, shift, length = rows[0]
+    assert (i, j, shift) == (2, 0, (1, 0, 0)) and length == pytest.approx(.3)
+    draw = SimpleNamespace(renderer=vtkRenderer(), dynamic=[], options=gui.window.render_options, crystal_cuts=[])
+    a, b = frame.positions[i], frame.positions[j] + np.asarray(shift) @ frame.cell
+    add_length_labels(draw, [(a, b), (b, a)])
+    poly = draw.dynamic[0].GetMapper().GetInput()
+    assert poly.GetNumberOfPoints() == 1
+    assert poly.GetPointData().GetAbstractArray('Bond lengths').GetValue(0) == '0.300 Å'
+    np.testing.assert_allclose(poly.GetPoint(0), [4, 0, 0])
+
+
+def test_fixed_atom_counts_both_opposite_periodic_neighbours():
+    from lele.bond_statistics import bond_sample
+    from lele.core import Frame
+    frame = Frame(['Cu'], [[0., 0., 0.]], np.diag([2.5, 10., 10.]), (True, False, False))
+    for bonded in (True, False):
+        cell = bond_sample(frame, 'Cu', 'Cu', 2.49, 2.51, bonded=bonded)
+        site = bond_sample(frame, 'Cu', 'Cu', 2.49, 2.51, bonded=bonded, first_atom=0)
+        assert len(cell) == 1
+        assert {row[2] for row in site} == {(-1, 0, 0), (1, 0, 0)}

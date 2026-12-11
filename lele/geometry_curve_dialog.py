@@ -68,6 +68,8 @@ class GeometryCurveDialog(QDialog):
         self.table.horizontalHeader().setStretchLastSection(True)
         self.table.setMaximumHeight(185); layout.addWidget(self.table)
         self.figure = Figure(figsize=(9, 5), tight_layout=True)
+        from .curve_style import CurveControls
+        self.curve_style = CurveControls(layout, self.redraw, 1.5)
         self.canvas = FigureCanvasQTAgg(self.figure)
         layout.addWidget(NavigationToolbar2QT(self.canvas, self)); layout.addWidget(self.canvas, 1)
         self.note = QLabel('Click a curve point to display its source frame. Undefined values leave gaps.')
@@ -175,7 +177,7 @@ class GeometryCurveDialog(QDialog):
             cells = [self.parameter_label(parameter), 'Nearest' if parameter.nearest_images else 'As printed', str(len(valid)), *stats]
             for column, value in enumerate(cells): self.table.setItem(row, column, QTableWidgetItem(value))
             # NaNs intentionally break lines between undefined geometries.
-            line, = axes[parameter.unit].plot(np.arange(1, len(values)+1), values, '.-',
+            line, = self.curve_style.plot(axes[parameter.unit], np.arange(1, len(values)+1), values, '.-',
                         label=self.parameter_label(parameter), color=colors[row % len(colors)], picker=7)
             self.line_frames[line] = self.sequence
         for unit, ax in axes.items():

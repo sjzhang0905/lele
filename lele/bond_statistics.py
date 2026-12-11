@@ -66,14 +66,15 @@ def _chemical_bonds(frame, cutoff):
             yield i, j, np.asarray(shift) + floors[i] - floors[j], np.linalg.norm(vector)
 
 
-def bond_sample(frame, first, second, low, high, *, bonded=False, cutoff=1.):
+def bond_sample(frame, first, second, low, high, *, bonded=False, cutoff=1., first_atom=None, second_atom=None):
     if not 0 <= low <= high or not np.isfinite([low, high]).all():
         raise ValueError('Choose a nonnegative range with minimum ≤ maximum.')
     species = [site_species(frame, i) for i in range(len(frame.symbols))]
-    left = np.array([i for i, site in enumerate(species) if first in site], dtype=int)
-    right = np.array([i for i, site in enumerate(species) if second in site], dtype=int)
+    left = np.array([i for i, site in enumerate(species) if first in site and (first_atom is None or i == first_atom)], dtype=int)
+    right = np.array([i for i, site in enumerate(species) if second in site and (second_atom is None or i == second_atom)], dtype=int)
     if not len(left) or not len(right):
         return []
+    left_sites, right_sites = set(left), set(right)
     tolerance = 1.e-10
     candidates = (_chemical_bonds(frame, cutoff) if bonded
                   else _pairs_in_range(frame, left, right, high + tolerance))
@@ -87,9 +88,13 @@ def bond_sample(frame, first, second, low, high, *, bonded=False, cutoff=1.):
             continue
         forward = (i, j, shift)
         reverse = (j, i, tuple(-v for v in shift))
-        matches = first in species[i] and second in species[j]
-        reversed_matches = first in species[j] and second in species[i]
+        matches = i in left_sites and j in right_sites
+        reversed_matches = j in left_sites and i in right_sites
         if matches and reversed_matches:
+            if i == j and (first_atom is not None or second_atom is not None):
+                # Both neighbours touch this particular atom in the reference cell.
+                rows[forward] = rows[reverse] = float(distance)
+                continue
             pair = min(forward, reverse)
         elif matches:
             pair = forward

@@ -1,0 +1,49 @@
+{
+  "version": "5.5.0",
+  "date": "2026-12-11",
+  "base_version": "5.4.0",
+  "base_commit": "c32c940ce856f8fac3dcca60eda85c6f54a6b433",
+  "tests": {
+    "platform": "Linux x86_64, CPython 3.12, Qt offscreen, VTK EGL",
+    "passed": 2977,
+    "subtests_passed": 78,
+    "skipped": 17,
+    "warnings": 31,
+    "failures": 0,
+    "errors": 0,
+    "junit": "pytest.xml"
+  },
+  "external_constant_potential_vaspsol_outcar_checks": {
+    "inputs_checked": 2,
+    "complete_ionic_steps": [
+      1,
+      191
+    ],
+    "fields_compared_to_printed_output": [
+      "cell",
+      "Cartesian coordinates",
+      "force maximum and RMS",
+      "electron count",
+      "free energy (TOTEN)",
+      "energy(sigma->0)",
+      "ordered Fermi energy records",
+      "Ediel_sol"
+    ],
+    "last_frame_matches_trajectory": true,
+    "termination": [
+      "normal timing summary",
+      "termination not printed"
+    ]
+  },
+  "distribution": {
+    "wheel": "lele_explorer-5.5.0-py3-none-any.whl",
+    "wheel_sha256": "16fc8e5003a13e5c5b0d7590b581b322f90b985b2b770d86788b2acef1df905c",
+    "runtime_files_matched_between_checkout_wheel_and_install": 299,
+    "installed_version_and_gui_entry_point_verified": true,
+    "installed_gui_checks": [
+      "constant-potential electron-count plot styling and raw CSV",
+      "band picking after smoothing with original eigenvalues retained",
+      "single-atom bond statistics and canvas distance labels"
+    ]
+  }
+}

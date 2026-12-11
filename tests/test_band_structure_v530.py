@@ -212,3 +212,21 @@ def test_export_raw_samples(tmp_path):
     assert a['segment']!=b['segment'] and a['energy_eV']!=b['energy_eV']
     assert a['selected_atoms']=='2' and float(a['plot_eV'])==1.
     assert float(a['projected_fraction'])==pytest.approx(.9)
+
+
+def test_display_smoothing_preserves_spins_breaks_and_raw_data():
+    from types import SimpleNamespace
+    from lele.band_plot import displayed_energies
+    from lele.curve_style import gaussian_samples
+    # Each spin and path has a distinct baseline; endpoints are symmetry points.
+    energies = np.tile([0., 4., 0., 100., 102., 100.], (2, 1)).reshape(2, 6, 1)
+    energies[1] += 200.
+    original = energies.copy()
+    data = SimpleNamespace(energies=energies, path=SimpleNamespace(per_segment=3))
+    result = displayed_energies(data, 1.)
+    np.testing.assert_array_equal(result[:, [0, 2, 3, 5]], original[:, [0, 2, 3, 5]])
+    assert 0. < result[0, 1, 0] < 4. and 100. < result[0, 4, 0] < 102.
+    np.testing.assert_allclose(result[1] - result[0], 200.)
+    np.testing.assert_array_equal(energies, original)
+    np.testing.assert_allclose(gaussian_samples([1., 1., np.nan, 50., 50.], 3),
+                               [1., 1., np.nan, 50., 50.], equal_nan=True)

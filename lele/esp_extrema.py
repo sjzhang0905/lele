@@ -14,6 +14,7 @@ class ExtremaInfo:
     decimals: int = 1
     value_unit: str = ''
     kinds: tuple = ()
+    display_unit: str = ''
 
 
 def read_extrema_points(path):
@@ -81,5 +82,5 @@ def make_extremum_labels(rows, unit, height, color, camera_rotation, display_rot
         point = np.asarray([x, y, z]) * scale
         labels.append(EspExtremum('', point + offset, height=height, color=color,
                                   point=point, value=value, decimals=info.decimals,
-                                  value_unit=info.value_unit, kind=info.kinds[i] if info.kinds else ''))
+                                  value_unit=info.value_unit, display_unit=info.display_unit, kind=info.kinds[i] if info.kinds else ''))
     return labels

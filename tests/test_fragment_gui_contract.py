@@ -6,10 +6,7 @@ import unittest
 from types import SimpleNamespace
 import numpy as np
 from lele.core import Frame
-from lele.periodic_geometry import periodic_basis, periodic_fragment
-from lele.fragment import (
-    selected_fragments, apply_fragment_rotation, apply_fragment_translation,
-    screen_rotation, screen_translation)
+from lele.fragment_actions import FragmentActions
 
 
 class Camera:
@@ -19,7 +16,7 @@ class Camera:
     def GetParallelScale(self): return 5.
 
 
-class Dummy:
+class Dummy(FragmentActions):
     def _begin_annotation_gesture(self, *_): return False
     def _move_annotation_gesture(self, *_): return False
     def _end_annotation_gesture(self, *_): return False
@@ -55,15 +52,8 @@ def handlers():
     tree = ast.parse(app.read_text())
     cls = next(node for node in tree.body if isinstance(node, ast.ClassDef)
                and node.name == 'LELEWindow')
-    names = {'_fragment_begin','_fragment_move','_fragment_end','select_connected_fragment',
-             '_geometry_edit_allowed'}
-    methods = [node for node in cls.body if isinstance(node, ast.FunctionDef) and node.name in names]
-    space = {'selected_fragments': selected_fragments,
-             'apply_fragment_rotation': apply_fragment_rotation,
-             'apply_fragment_translation': apply_fragment_translation,
-             'screen_rotation': screen_rotation,
-             'screen_translation': screen_translation, 'periodic_basis': periodic_basis,
-             'periodic_fragment': periodic_fragment, '__package__': 'lele'}
+    methods = [node for node in cls.body if isinstance(node, ast.FunctionDef) and node.name == '_geometry_edit_allowed']
+    space = {'__package__': 'lele'}
     exec(compile(ast.fix_missing_locations(ast.Module(body=methods, type_ignores=[])), str(app), 'exec'),space)
     return space
 
@@ -71,10 +61,7 @@ def handlers():
 class GestureApplicationTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        for name, method in handlers().items():
-            if name in ('_fragment_begin','_fragment_move','_fragment_end','select_connected_fragment',
-                        '_geometry_edit_allowed'):
-                setattr(Dummy, name, method)
+        Dummy._geometry_edit_allowed = handlers()['_geometry_edit_allowed']
 
     def test_alt_rotation_changes_only_one_molecule_and_undo_once(self):
         win = Dummy()

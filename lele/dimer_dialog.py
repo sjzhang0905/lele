@@ -73,6 +73,8 @@ class DimerDialog(QDialog):
         layout.addWidget(note)
         self.figure = Figure(tight_layout=True)
         self.canvas = FigureCanvasQTAgg(self.figure)
+        from .curve_style import CurveControls
+        self.curve_style = CurveControls(layout, self.redraw, 1.5)
         self.axes = self.figure.subplots(2, 1, sharex=True)
         layout.addWidget(FigureExportToolbar(self.canvas,self))
         layout.addWidget(self.canvas, 2)
@@ -104,7 +106,7 @@ class DimerDialog(QDialog):
             axis.clear()
             key = combo.currentData()
             values = [row.get(key, np.nan) for row in rows]
-            line, = axis.plot(np.arange(1,len(rows)+1), values, '.-', picker=5)
+            line, = self.curve_style.plot(axis, np.arange(1,len(rows)+1), values, '.-', picker=5)
             self.lines.append(line)
             axis.set_ylabel(combo.currentText())
             if key == 'curvature':

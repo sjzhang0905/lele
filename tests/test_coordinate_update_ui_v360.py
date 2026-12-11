@@ -137,3 +137,50 @@ def test_reader_validation_error_is_shown_without_enabling_apply(gui, tmp_path):
     assert dialog.summary.text() == 'Unsupported input detail'
     assert path.read_text() == INPUT
     dialog.reject()
+
+
+def test_force_preview_for_external_cp2k_then_backup(gui, tmp_path):
+    from lele.coordinate_update import save_coordinate_update
+    from lele.dialog_policy import QMessageBox
+    source = Frame(['H', 'H'], [[0, 0, 0], [1, 0, 0]], np.eye(3)*5, (True,)*3)
+    target = tmp_path/'test.restart'
+    original = """&GLOBAL
+  PROJECT test
+&END
+&FORCE_EVAL
+  &SUBSYS
+    &CELL
+      ABC 4 4 4
+    &END
+    &TOPOLOGY
+      COORD_FILE_FORMAT XYZ
+      COORD_FILE_NAME original.xyz
+      CONNECTIVITY OFF
+      NUMBER_OF_ATOMS 1
+    &END
+    &KIND H
+    &END
+  &END
+&END
+"""
+    target.write_text(original)
+    external = tmp_path/'original.xyz'
+    external.write_text('1\nsource\nH 0 0 0\n')
+    dialog = CoordinateUpdateDialog(tmp_path/'active.xyz', source, gui.window)
+    gui.addCleanup(dialog.close)
+    dialog.local_path = target
+    with patch.object(QMessageBox, 'question', return_value=QMessageBox.StandardButton.No) as prompt:
+        dialog._prepare()
+        assert prompt.call_count == 1 and dialog.plan is None
+    with patch.object(QMessageBox, 'question', return_value=QMessageBox.StandardButton.Yes):
+        dialog._prepare()
+    assert dialog.apply_button.isEnabled(), dialog.summary.text()
+    assert target.read_text() == original
+    assert not list(tmp_path.glob('*.bak*'))
+    save_coordinate_update(dialog.plan)
+    active = [line.strip() for line in target.read_text().splitlines() if not line.lstrip().startswith('!')]
+    assert 'CONNECTIVITY OFF' in active and 'NUMBER_OF_ATOMS 2' in active
+    assert all('COORD_FILE' not in line for line in active)
+    assert external.read_text() == '1\nsource\nH 0 0 0\n'
+    assert (tmp_path/'test.restart.lele.bak').read_text() == original
+    np.testing.assert_allclose(dialog.plan.validated_document.frames[0].positions, source.positions)

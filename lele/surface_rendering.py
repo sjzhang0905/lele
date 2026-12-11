@@ -11,7 +11,7 @@ else:
     from vtkmodules.vtkFiltersGeneral import vtkTransformPolyDataFilter as PolyTransform
 from vtkmodules.vtkRenderingCore import vtkActor, vtkPolyDataMapper, vtkColorTransferFunction
 from vtkmodules.util.numpy_support import numpy_to_vtk, vtk_to_numpy
-from .field_legend import field_legend
+from .field_legend import field_legend, legend_lookup
 from .field_mapping import sample_field, mapping_limits, validate_layer_mapping, DEFAULT_PALETTE, legend_unit
 from .output_text import check_load_cancelled
 from .operations import ui_checkpoint
@@ -72,7 +72,8 @@ def update_mapping_colors(draw, previous, layers):
         mapper.SetLookupTable(lut);mapper.SetScalarRange(*limits)
     for bar in draw.field_scalar_bars:
         number=getattr(bar,'_lele_layer_number',None)
-        if number in lookups:bar.SetLookupTable(lookups[number][0])
+        if number in lookups:
+            bar.SetLookupTable(legend_lookup(lookups[number][0], getattr(bar, '_lele_esp_multiplier', 1.)))
     return True
 
 

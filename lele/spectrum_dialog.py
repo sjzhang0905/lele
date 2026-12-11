@@ -28,6 +28,8 @@ class SpectrumDialog(QDialog):
         for j,w in enumerate((self.kind,self.calculation,self.shape,self.fwhm)):grid.addWidget(w,0,j)
         for j,w in enumerate((self.scale,self.laser,self.temperature,self.axis)):grid.addWidget(w,1,j)
         self.note=QLabel();self.note.setWordWrap(True);layout.addWidget(self.note)
+        from .curve_style import CurveControls
+        self.curve_style = CurveControls(layout, self.redraw, 1.3)
         self.figure=Figure(figsize=(8,4),tight_layout=True);self.canvas=FigureCanvasQTAgg(self.figure)
         self.canvas.get_default_filename=lambda:str(document.path.with_name(document.path.stem+'_spectrum.png'))
         layout.addWidget(NavigationToolbar2QT(self.canvas,self));layout.addWidget(self.canvas,2)
@@ -68,7 +70,7 @@ class SpectrumDialog(QDialog):
             options=dict(fwhm=self.fwhm.value(),shape=self.shape.currentText(),scale=self.scale.value(),
                 laser_nm=self.laser.value(),temperature=self.temperature.value(),wavelength=self.axis.currentIndex()==0)
             x,y,label=run_data_task(self,'Calculating spectrum',lambda:simulated_spectrum(self.document,kind,calc,**options))
-            self._curve=(x,y,label);ax.plot(x,y,lw=1.3);ax.set_xlabel(label);ax.set_ylabel('Relative intensity')
+            self._curve=(x,y,label);self.curve_style.plot(ax, x, y);ax.set_xlabel(label);ax.set_ylabel('Relative intensity')
             if kind=='UV-Vis':
                 columns=['State','Energy (eV)','Wavelength (nm)','Oscillator strength f','μx (au)','μy (au)','μz (au)','Dip. strength (au²)','|μ| (D)','Major transitions (printed coefficients)'];rows=[]
                 for t in self.document.electronic_spectra[calc].transitions:

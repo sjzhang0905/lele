@@ -89,6 +89,8 @@ class WorkFunctionDialog(QDialog):
         self._controls(left)
         right = QVBoxLayout()
         layout.addLayout(right, 1)
+        from .curve_style import CurveControls
+        self.curve_style = CurveControls(right, self.refresh, 1.65)
         self.figure = Figure(facecolor='white', figsize=(8.2, 5.2))
         self.canvas = FigureCanvasQTAgg(self.figure)
         self.nav = _Navigation(self.canvas, self)
@@ -306,7 +308,8 @@ class WorkFunctionDialog(QDialog):
             fermi = _number(self.fermi, 'E-fermi') if self.fermi.text().strip() else None
             result = analyze(*self._pair, window=self.window_size.value(), bounds=bounds, fermi=fermi)
             ax = plot_potential(self.figure, result, smoothed=self.smoothed.isChecked(),
-                                title=self.title.text().strip(), ylim=ylim, fontsize=self.fontsize.value())
+                                title=self.title.text().strip(), ylim=ylim, fontsize=self.fontsize.value(),
+                                width=self.curve_style.width.value(), sigma=self.curve_style.sigma.value())
         except (ValueError, OverflowError, MemoryError) as exc:
             self._empty(str(exc))
             return

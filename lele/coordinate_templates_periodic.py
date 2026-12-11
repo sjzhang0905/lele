@@ -12,6 +12,7 @@ import re
 import numpy as np
 from ase.data import atomic_numbers, chemical_symbols
 from ase.units import Bohr
+from .coordinate_update import CoordinateMappingWarning
 
 
 NUMBER = re.compile(r'[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[EeDd][-+]?\d+)?\Z')
@@ -73,21 +74,32 @@ def _length_unit(unit):
     return factors[key]
 
 
-def _labels(old_labels, symbols, frame, indexed=False):
+def _labels(old_labels, symbols, frame, indexed=False, force_mapping=False):
     resized=len(old_labels)!=len(frame.symbols)
     old_symbols=[symbols[label] for label in old_labels]
     reordered=old_symbols!=list(frame.symbols) or bool(frame.info.get('atom_order_edited'))
-    if reordered and indexed:
+    if reordered and indexed and not force_mapping:
         subject='Atom count changed' if resized else 'Atom order changed'
-        raise ValueError(subject+' while the target contains atom-specific settings; their identity mapping is not verified.')
+        raise CoordinateMappingWarning(subject+' while the target contains atom-specific settings; their identity mapping is not verified.')
     by_symbol={}
     for label, symbol in symbols.items():by_symbol.setdefault(symbol,[]).append(label)
+    if reordered and force_mapping:
+        new_labels = []
+        for index, symbol in enumerate(frame.symbols):
+            if index < len(old_labels) and old_symbols[index] == symbol:
+                new_labels.append(old_labels[index])
+            elif choices := by_symbol.get(symbol):
+                new_labels.append(choices[0])
+            else:
+                raise ValueError(f'The target has no KIND/species definition for {symbol}.')
+        return new_labels
     if reordered and any(len(by_symbol.get(symbol,[]))!=1 for symbol in frame.symbols):
-        raise ValueError('The target has missing or multiple KIND/species labels for an element; an unambiguous atom mapping is required.')
+        error = CoordinateMappingWarning if all(by_symbol.get(s) for s in frame.symbols) else ValueError
+        raise error('The target has missing or multiple KIND/species labels for an element; an unambiguous atom mapping is required.')
     return [by_symbol[symbol][0] for symbol in frame.symbols] if reordered else old_labels
 
 
-def _coordinate_edits(lines,rows,vectors,labels,kind,newline):
+def _coordinate_edits(lines,rows,vectors,labels,kind,newline,force_mapping=False):
     """Keep each original row layout, or replace a verified plain atom list."""
     start=0 if kind=='siesta_in' else 1;label_column=3 if kind=='siesta_in' else 0
     comments='#!;' if kind=='siesta_in' else '#!'
@@ -95,11 +107,21 @@ def _coordinate_edits(lines,rows,vectors,labels,kind,newline):
         return {i:_replace_tokens(_vector(lines[i],start,vector,comments),{label_column:label},comments)
                 for i,vector,label in zip(rows,vectors,labels)}
     if not rows:raise ValueError('The target has no inline atom rows.')
+    if force_mapping:
+        edits = {i: '' for i in rows}
+        for i, vector, label in zip(rows, vectors, labels):
+            edits[i] = _replace_tokens(_vector(lines[i], start, vector, comments), {label_column: label}, comments)
+        indent = re.match(r'[ \t]*', lines[rows[-1]])[0]
+        for vector, label in zip(vectors[len(rows):], labels[len(rows):]):
+            xyz = ' '.join(format(float(x), '.15g') for x in vector)
+            row = xyz + ' ' + label if kind == 'siesta_in' else label + ' ' + xyz
+            edits[rows[-1]] += indent + row + newline
+        return edits
     for i in rows:
         # A row-attached comment or extra field may describe that atom. Its
         # identity cannot be preserved if records are inserted or removed.
         if len(_tokens(lines[i],comments))!=4 or _clean(lines[i],comments).rstrip()!=lines[i].rstrip('\r\n').rstrip():
-            raise ValueError('Changing atom count requires plain coordinate records without atom-specific fields or inline comments.')
+            raise CoordinateMappingWarning('Changing atom count requires plain coordinate records without atom-specific fields or inline comments.')
     indent=re.match(r'\s*',lines[rows[0]])[0].rstrip('\r\n')
     records=[]
     for vector,label in zip(vectors,labels):
@@ -201,9 +223,27 @@ def _comment_only(line,comments='#!'):
     return re.match(r'\s*',line)[0].rstrip('\r\n')+tail if tail.strip() else ''
 
 
-def _cp2k(text,frame):
+def _cp2k(text,frame,force_mapping=False):
     lines=text.splitlines(keepends=True);root=_cp2k_tree(lines)
     force=root.one('FORCE_EVAL');subsys=force.one('SUBSYS')
+    external_rows = []
+    topology_settings = []
+    for topology in subsys.all('TOPOLOGY'):
+        for key, records in _cp2k_entries(topology, lines).items():
+            if key in ('COORD_FILE_NAME', 'COORD_FILE', 'COORD_FILE_FORMAT', 'COORDINATE'):
+                external_rows.extend(index for index, _ in records)
+                topology_settings.append(key)
+            elif key in ('CONNECTIVITY', 'CONN_FILE_FORMAT', 'CONN_FILE_NAME', 'CONN_FILE'):
+                topology_settings.append(key)
+    if topology_settings and not force_mapping:
+        action = ('Forcing writes inline &COORD and disables external coordinate input. ' if external_rows else '')
+        raise CoordinateMappingWarning('External CP2K coordinates/topology require a verified mapping. '
+            'Found ' + ', '.join(dict.fromkeys(topology_settings)) + '. '
+            + action + 'Connectivity settings and atom indices are retained.')
+    if external_rows and not subsys.all('COORD'):
+        nl = _newline(text)
+        lines.insert(subsys.end, '    &COORD' + nl + '    &END COORD' + nl)
+        return _cp2k(''.join(lines), frame, force_mapping)
     coord=subsys.one('COORD');cell_node=subsys.one('CELL')
     if coord.children:_fail('Nested CP2K coordinate sections are unsupported.')
     for i in coord.entries+cell_node.entries:
@@ -214,8 +254,6 @@ def _cp2k(text,frame):
         entries=_cp2k_entries(node,lines)
         if 'MULTIPLE_UNIT_CELL' in entries and _single(entries,'MULTIPLE_UNIT_CELL')[1]!=['1','1','1']:
             _fail('CP2K MULTIPLE_UNIT_CELL requires an explicit mapping to the expanded atoms.')
-        if node.name=='TOPOLOGY' and any(k in entries for k in ('COORD_FILE_NAME','COORD_FILE_FORMAT','CONNECTIVITY')):
-            _fail('External CP2K coordinates/topology require a verified mapping.')
     labels={}
     for kind in subsys.all('KIND'):
         if kind.argument in labels:_fail('Repeated CP2K KIND label.')
@@ -236,7 +274,11 @@ def _cp2k(text,frame):
     indexed=indexed or bool(re.search(r'^\s*(?!NUMBER_OF_ATOMS\b)(?:(?:[A-Z0-9]+_)*(?:ATOMS?|INDEX|LIST|RANGE)(?:_[A-Z0-9]+)*|ATOMIC_COEFF)\b',text,re.I|re.M))
     # MOLNAME is optional but atom-specific; do not silently transplant it.
     indexed=indexed or any(len(_tokens(lines[i]))>4 for i in rows)
-    new_labels=_labels(old_labels,labels,frame,indexed)
+    if external_rows and not rows:
+        for symbol in frame.symbols:
+            if symbol not in labels.values():
+                labels[symbol] = symbol
+    new_labels=_labels(old_labels,labels,frame,indexed,force_mapping)
     periodic=''.join(_single(ce,'PERIODIC',(None,['XYZ']))[1]).upper()
     # CP2K still requires an integration cell with PERIODIC NONE. Retain that
     # computational grid instead of deleting it or changing electrostatics.
@@ -260,13 +302,24 @@ def _cp2k(text,frame):
     units=_single(co,'UNIT',(None,['angstrom']))[1]
     if len(units)!=1:_fail('Unsupported CP2K coordinate unit record.')
     vectors=np.asarray(frame.positions)@np.linalg.inv(cell) if scaled else np.asarray(frame.positions)/_length_unit(units[0])
-    edits=_coordinate_edits(lines,rows,vectors,new_labels,'cp2k_in',_newline(text))
+    if external_rows and not rows:
+        indent = re.match(r'[ \t]*', lines[coord.start])[0] + '  '
+        records = [indent + label + ' ' + ' '.join(format(float(x), '.15g') for x in vector) + _newline(text)
+                   for label, vector in zip(new_labels, vectors)]
+        edits = {coord.end: ''.join(records) + lines[coord.end]}
+    else:
+        edits=_coordinate_edits(lines,rows,vectors,new_labels,'cp2k_in',_newline(text),force_mapping)
+    for i in external_rows:
+        edits[i] = '! ' + lines[i]
     if len(rows)!=len(new_labels):
         for topology in subsys.all('TOPOLOGY'):
-            count=_single(_cp2k_entries(topology,lines),'NUMBER_OF_ATOMS')
-            if count:
+            entries = _cp2k_entries(topology, lines)
+            for key in ('NUMBER_OF_ATOMS', 'NATOMS', 'NATOM'):
+                if key not in entries:
+                    continue
+                count = _single(entries, key)
                 i,values=count
-                if len(values)!=1 or int(values[0])!=len(rows):raise ValueError('CP2K TOPOLOGY/NUMBER_OF_ATOMS differs from inline coordinates.')
+                if len(values)!=1 or (not force_mapping and int(values[0])!=len(rows)):raise ValueError('CP2K TOPOLOGY/NUMBER_OF_ATOMS differs from inline coordinates.')
                 edits[i]=_replace_tokens(lines[i],{1:str(len(new_labels))})
     if update_cell:
         if 'SYMMETRY' in ce and ''.join(_single(ce,'SYMMETRY')[1]).upper()!='NONE':
@@ -315,7 +368,7 @@ def _card_unit(line,key,default):
     return value or default
 
 
-def _qe(text,frame):
+def _qe(text,frame,force_mapping=False):
     from ase.io.espresso import read_fortran_namelist,label_to_symbol,units
     lines=text.splitlines(keepends=True)
     settings,_=read_fortran_namelist(StringIO(text));system=settings.get('system',{})
@@ -333,7 +386,7 @@ def _qe(text,frame):
     old_labels=[_clean(lines[i]).split()[0] for i in rows]
     if any(label not in aliases for label in old_labels):raise ValueError('QE coordinates reference an undefined species.')
     indexed=any(len(_tokens(lines[i]))>4 for i in rows) or bool(re.search(r'^\s*(?:CONSTRAINTS|ATOMIC_VELOCITIES|ATOMIC_FORCES|HUBBARD)\b',text,re.I|re.M))
-    new_labels=_labels(old_labels,aliases,frame,indexed)
+    new_labels=_labels(old_labels,aliases,frame,indexed,force_mapping)
     cell=_cell(frame);cell_unit=_card_unit(lines[cell_card],'CELL_PARAMETERS','alat')
     pos_unit=_card_unit(lines[positions],'ATOMIC_POSITIONS','alat')
     alat=float(system['celldm(1)'])*units['Bohr'] if 'celldm(1)' in system else float(system['a']) if 'a' in system else None
@@ -350,7 +403,7 @@ def _qe(text,frame):
     elif pos_unit=='alat' and alat is not None:vectors=np.asarray(frame.positions)/alat
     else:_fail('QE '+pos_unit+' coordinate syntax is not supported for replacement.')
     edits={i:_vector(lines[i],0,vector/cell_factor) for i,vector in zip(cell_rows,cell)}
-    edits.update(_coordinate_edits(lines,rows,vectors,new_labels,'qe_in',_newline(text)))
+    edits.update(_coordinate_edits(lines,rows,vectors,new_labels,'qe_in',_newline(text),force_mapping))
     if len(rows)!=len(new_labels):
         i,line=_namelist_number_edit(lines,'SYSTEM','nat',len(new_labels));edits[i]=line
     return ''.join(edits.get(i,line) for i,line in enumerate(lines))
@@ -359,7 +412,7 @@ def _qe(text,frame):
 def _fdf_key(key):return re.sub(r'[-_.]','',key).lower()
 
 
-def _fdf(text,frame):
+def _fdf(text,frame,force_mapping=False):
     lines=text.splitlines(keepends=True);blocks={};scalars={};current=None
     for i,line in enumerate(lines):
         parts=_clean(line,'#!;').split()
@@ -388,7 +441,7 @@ def _fdf(text,frame):
     rows=blocks['atomiccoordinatesandatomicspecies'][2];aliases={}
     if 'numberofatoms' in scalars:
         values=scalars['numberofatoms'][0][1]
-        if len(values)!=1 or int(values[0])!=len(rows):raise ValueError('SIESTA NumberOfAtoms differs from the inline coordinate count.')
+        if len(values)!=1 or (not force_mapping and int(values[0])!=len(rows)):raise ValueError('SIESTA NumberOfAtoms differs from the inline coordinate count.')
     for i in blocks['chemicalspecieslabel'][2]:
         parts=_clean(lines[i],'#!;').split()
         if len(parts)<3:_fail('Incomplete SIESTA species record.')
@@ -415,7 +468,7 @@ def _fdf(text,frame):
     if 'dminitspinaf' in scalars:
         values=scalars['dminitspinaf'][0][1]
         indexed=indexed or not values or values[0].lower() not in ('false','.false.','f','no','0')
-    new_labels=_labels(old_labels,aliases,frame,indexed)
+    new_labels=_labels(old_labels,aliases,frame,indexed,force_mapping)
     lc=scalars.get('latticeconstant',[(None,['1','Ang'])])[0][1]
     if len(lc)!=2:_fail('SIESTA LatticeConstant requires an explicit length unit.')
     factor=_number(lc[0])*_length_unit(lc[1])
@@ -427,7 +480,7 @@ def _fdf(text,frame):
     elif unit in ('bohr','notscaledcartesianbohr'):vectors=np.asarray(frame.positions)/Bohr
     elif unit in ('latticeconstant','scaledcartesian'):vectors=np.asarray(frame.positions)/factor
     else:_fail('Unsupported SIESTA AtomicCoordinatesFormat '+unit+'.')
-    edits=_coordinate_edits(lines,rows,vectors,new_labels,'siesta_in',_newline(text))
+    edits=_coordinate_edits(lines,rows,vectors,new_labels,'siesta_in',_newline(text),force_mapping)
     if len(rows)!=len(new_labels) and 'numberofatoms' in scalars:
         i,_=scalars['numberofatoms'][0];edits[i]=_replace_tokens(lines[i],{1:str(len(new_labels))},'#!;')
     if 'latticevectors' in blocks and 'latticeparameters' in blocks:_fail('Conflicting SIESTA cell definitions.')
@@ -451,9 +504,9 @@ def _fdf(text,frame):
     return ''.join(edits.get(i,line) for i,line in enumerate(lines))
 
 
-def replace_periodic_coordinates(text,kind,frame):
+def replace_periodic_coordinates(text,kind,frame,*,force_mapping=False):
     """Return updated text; never access the filesystem or modify ``frame``."""
     if not frame.symbols or not np.isfinite(frame.positions).all():raise ValueError('No finite structure is selected.')
     readers={'cp2k_in':_cp2k,'qe_in':_qe,'siesta_in':_fdf}
     if kind not in readers:raise ValueError('Unsupported periodic input template: '+str(kind))
-    return readers[kind](text,frame)
+    return readers[kind](text,frame,force_mapping)

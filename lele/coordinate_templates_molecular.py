@@ -89,12 +89,13 @@ def _set_row(lines, row, position, symbol=None):
     lines[row.line] = _substitute(lines[row.line], replacements)
 
 
-def _apply_atoms(lines, rows, frame, factor, guarded):
+def _apply_atoms(lines, rows, frame, factor, guarded, force_mapping):
     if not rows:
         _error('No explicit atom coordinates found.')
     matching = [r.symbol for r in rows] == list(frame.symbols)
-    if guarded and (not matching or frame.info.get('atom_order_edited')):
-        raise ValueError('This template contains atom-specific settings. Its atom count, element order '
+    if guarded and not force_mapping and (not matching or frame.info.get('atom_order_edited')):
+        from .coordinate_update import CoordinateMappingWarning
+        raise CoordinateMappingWarning('This template contains atom-specific settings. Its atom count, element order '
                          'and atom identities must remain unchanged; reordering would attach those '
                          'settings to different atoms.')
     positions = frame.positions / factor
@@ -102,8 +103,15 @@ def _apply_atoms(lines, rows, frame, factor, guarded):
         for row, symbol, position in zip(rows, frame.symbols, positions):
             _set_row(lines, row, position, symbol if row.symbol != symbol else None)
         return
-    if guarded:
-        raise ValueError('Atom-specific template settings prevent changing the atom count.')
+    if force_mapping:
+        for row, symbol, position in zip(rows, frame.symbols, positions):
+            _set_row(lines, row, position, symbol if row.symbol != symbol else None)
+        for row in rows[len(positions):]:
+            lines[row.line] = ''
+        newline = '\r\n' if lines[rows[0].line].endswith('\r\n') else '\n'
+        for symbol, xyz in zip(frame.symbols[len(rows):], positions[len(rows):]):
+            lines[rows[-1].line] += symbol + '  ' + '  '.join(map(_number, xyz)) + newline
+        return
     # Keep every comment/blank line and all text outside the atom records.
     # Insert the new records at the first old atom; remove only old atom rows.
     newline = '\r\n' if lines[rows[0].line].endswith('\r\n') else '\n'
@@ -112,8 +120,9 @@ def _apply_atoms(lines, rows, frame, factor, guarded):
                  for symbol, xyz in zip(frame.symbols, positions)]
     for row in rows:
         if '#' in lines[row.line] or '!' in lines[row.line]:
-            raise ValueError('Changing the atom count would detach inline atom comments. '
-                             'Use a template with the same atom count or remove those comments first.')
+            from .coordinate_update import CoordinateMappingWarning
+            raise CoordinateMappingWarning('Changing the atom count would detach inline atom comments. '
+                                           'Force to keep row settings on the surviving rows.')
     for row in rows:
         lines[row.line] = ''
     lines[rows[0].line] = ''.join(generated)
@@ -128,7 +137,7 @@ def _cell(frame):
     return np.eye(3) * 30.
 
 
-def _gaussian(text, frame):
+def _gaussian(text, frame, force_mapping):
     lines = text.splitlines(keepends=True)
     if re.search(r'(?im)^\s*--link1--\s*$', text):
         _error('Gaussian Link1 inputs require an explicit target job selection.')
@@ -174,7 +183,7 @@ def _gaussian(text, frame):
                or bool(re.search(r'\b(?:modredundant|gic|connectivity|readopt|readfreeze|addgic|genecp|gen|pseudo)\b', route, re.I)))
     for row, vector in zip(tv, _cell(frame) / factor if tv else []):
         _set_row(lines, row, vector)
-    _apply_atoms(lines, rows, frame, factor, guarded)
+    _apply_atoms(lines, rows, frame, factor, guarded, force_mapping)
     return ''.join(lines)
 
 
@@ -244,7 +253,7 @@ def _orca_geometry(lines):
     return coord_start, coord_end, factor
 
 
-def _orca(text, frame):
+def _orca(text, frame, force_mapping):
     lines = text.splitlines(keepends=True)
     start, end, factor = _orca_geometry(lines)
     rows = [r for i in range(start + 1, end) if (r := _row(lines, i, 'orca_in')) is not None]
@@ -256,7 +265,7 @@ def _orca(text, frame):
         r'atomlist|atoms|nuclei|pointcharges|inhess|readhess|activeatoms|qmatoms|flipspin|brokensym)\b', outside))
     guarded = guarded or any(name.lower() not in ('pal', 'maxcore', 'coords', 'base')
                              for name in re.findall(r'(?im)^\s*%(\w+)', outside))
-    _apply_atoms(lines, rows, frame, factor, guarded)
+    _apply_atoms(lines, rows, frame, factor, guarded, force_mapping)
     return ''.join(lines)
 
 
@@ -318,7 +327,7 @@ def read_nwchem_cartesian(text):
     return [row.symbol for row in rows], np.asarray(positions, float)
 
 
-def _nwchem(text, frame):
+def _nwchem(text, frame, force_mapping):
     lines, start, end, rows, factor = _nwchem_geometry(text)
     outside = ''.join(lines[:start] + lines[end + 1:])
     guarded = (any(r.special for r in rows) or bool(re.search(
@@ -328,11 +337,11 @@ def _nwchem(text, frame):
     if set(frame.symbols) - {r.symbol for r in rows}:
         if re.search(r'(?im)^\s*(?:basis|ecp)\b', outside) and not re.search(r'(?im)^\s*\*\s+library\b', outside):
             raise ValueError('The NWChem template has explicit basis/ECP settings and does not cover the new elements.')
-    _apply_atoms(lines, rows, frame, factor, guarded)
+    _apply_atoms(lines, rows, frame, factor, guarded, force_mapping)
     return ''.join(lines)
 
 
-def replace_molecular_coordinates(text, kind, frame):
+def replace_molecular_coordinates(text, kind, frame, *, force_mapping=False):
     """Return a new input string; never mutate a file or the supplied Frame."""
     if not isinstance(text, str):
         raise TypeError('Input template must be text.')
@@ -345,4 +354,4 @@ def replace_molecular_coordinates(text, kind, frame):
     if kind not in handlers:
         raise ValueError('Unsupported molecular input kind: ' + str(kind))
     bom = '\ufeff' if text.startswith('\ufeff') else ''
-    return bom + handlers[kind](text[len(bom):], frame)
+    return bom + handlers[kind](text[len(bom):], frame, force_mapping)

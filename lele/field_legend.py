@@ -4,11 +4,38 @@ from vtkmodules.vtkRenderingAnnotation import vtkScalarBarActor
 from .field_mapping import is_esp_field
 
 
+def legend_lookup(lookup, multiplier):
+    if multiplier == 1.:
+        return lookup
+    scaled = lookup.NewInstance()
+    scaled.DeepCopy(lookup)
+    if lookup.IsA('vtkColorTransferFunction'):
+        node = [0.] * 6
+        scaled.RemoveAllPoints()
+        for index in range(lookup.GetSize()):
+            lookup.GetNodeValue(index, node)
+            scaled.AddRGBPoint(node[0] * multiplier, *node[1:])
+    else:
+        scaled.SetTableRange(*(x * multiplier for x in lookup.GetRange()))
+    return scaled
+
+
 def field_legend(volume, lookup, title, row, background, options=None):
     from .renderer import rgb
 
     bar = vtkScalarBarActor()
-    bar.SetLookupTable(lookup)
+    multiplier = 1.
+    if is_esp_field(volume) and (unit := getattr(options, 'esp_legend_unit', '')):
+        from .esp_units import recognized, factor
+        source = recognized(volume.unit) or getattr(options, 'esp_source_unit', '')
+        if recognized(source):
+            multiplier = factor(source, unit)
+            if title == volume.unit or not title:
+                title = unit
+            else:
+                title = title.rsplit(' [', 1)[0] + f' [{unit}]'
+    bar._lele_esp_multiplier = multiplier
+    bar.SetLookupTable(legend_lookup(lookup, multiplier))
     bar.SetOrientationToHorizontal()
     width = .38 if is_esp_field(volume) else .76
     center = getattr(options, 'field_legend_x', .5)
