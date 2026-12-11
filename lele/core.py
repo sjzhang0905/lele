@@ -238,12 +238,15 @@ class Document:
     trajectory_link: dict = field(default_factory=dict)
     cell_reference: dict = field(default_factory=dict)
 
+    multireference: list = field(default_factory=list)
+    ssneb: object = None
+
     def __post_init__(self):
         if self.volume is not None and not self.volumes:
             self.volumes = [self.volume]
         if not self.frames:
             from .result_availability import has_calculation_data
-            if not (self.nmr_results or self.dipoles or
+            if not (self.multireference or self.nmr_results or self.dipoles or
                     any(s.transitions for s in self.electronic_spectra) or
                     has_calculation_data(self.calculation_results)):
                 raise ValueError("Document contains no atoms or calculation results")

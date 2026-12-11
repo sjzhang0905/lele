@@ -264,11 +264,22 @@ def populate_tree(window,index,doc,head):
     return True
 
 
+def add_result_link(head, index, title, kind):
+    item = FileItem([title])
+    item.setData(0, Qt.ItemDataRole.UserRole, (index, 'analysis', kind))
+    head.addChild(item)
+
+
 def add_document_tree(window, index, new_doc):
     head = FileItem([window._document_heading(new_doc)])
     head.setToolTip(0, str(new_doc.path))
     head.setData(0, Qt.ItemDataRole.UserRole, (index, max(0, len(new_doc.frames) - 1)))
     window.files_tree.addTopLevelItem(head)
+    for present, title, kind in (
+            (new_doc.multireference, 'ORCA multireference analysis…', 'multireference'),
+            (new_doc.ssneb, 'Solid-state NEB energy and lattice…', 'ssneb')):
+        if present:
+            add_result_link(head,index,title,kind)
     populate_energy_steps(window, index, new_doc, head)
     from .result_availability import dimer_only
     stages = getattr(new_doc.calculation_results, 'stages', ())

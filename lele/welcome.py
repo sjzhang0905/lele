@@ -35,6 +35,7 @@ SHORTCUT_GROUPS = (
         ('Ctrl+Shift+Z', 'Redo edit'),
     )),
     ('Atom selection & editing', (
+        ('Insert', 'Add atom'),
         ('Ctrl+A', 'Select all atoms'),
         ('Ctrl+I', 'Invert atom selection'),
         ('Ctrl+F', 'Fix selected atoms'),
@@ -59,7 +60,7 @@ SHORTCUT_GROUPS = (
         ('Right drag', 'Roll view'),
         ('Middle drag', 'Pan view'),
         ('Wheel', 'Zoom'),
-        ('Up / Down', 'Browse frames in Data'),
+        ('Up / Down', 'Browse frames or collapsed files'),
     )),
 )
 
@@ -177,8 +178,8 @@ class WelcomePage(QScrollArea):
         _white(self.body)
         self.body.setStyleSheet('''
             QLabel { color: #303343; background: transparent; font-size: 13px; }
-            QLabel#appName { color: #373145; font-size: 52px; font-weight: 700; }
-            QLabel#appFullName { font-size: 17px; }
+            QLabel#appName { color: #77678F; font-size: 52px; font-weight: 700; }
+            QLabel#appFullName { color: #77678F; font-size: 17px; }
             QLabel#version { color: #85818D; font-size: 12px; }
             QLabel#contactEmail, QLabel#repositoryUrl, QLabel#manualUrl { font-size: 12px; }
             QLabel#parrotCaption { color: #8B819B; font-size: 12px; }
@@ -194,7 +195,9 @@ class WelcomePage(QScrollArea):
         self.title_label.setObjectName('appName')
         self.title_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         outer.addWidget(self.title_label)
-        self.full_name_label = QLabel(APP_FULL_NAME)
+        self.full_name_label = QLabel('<b>L</b>ocal <b>E</b>nvironment and <b>L</b>attice <b>E</b>xplorer')
+        self.full_name_label.setTextFormat(Qt.TextFormat.RichText)
+        self.full_name_label.setAccessibleName(APP_FULL_NAME)
         self.full_name_label.setObjectName('appFullName')
         self.full_name_label.setWordWrap(True)
         self.full_name_label.setAlignment(Qt.AlignmentFlag.AlignCenter)

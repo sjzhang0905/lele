@@ -1,6 +1,8 @@
-"""Crystal display actions. Scientific imports wait until a structure exists."""
+"""Crystal display and geometry actions. Scientific imports wait until a structure exists."""
 from copy import deepcopy
-from .dialog_policy import QMessageBox
+from .dialog_policy import QDialog, QMessageBox
+from .operations import run_data_task
+from .edit_history import record_edit
 from PySide6.QtGui import QAction
 from .crystal_settings import POLYHEDRA_KEYS
 
@@ -19,7 +21,6 @@ class CrystalActions:
         if self.frame is None:
             return
         from .cell_conversion_dialog import CellConversionDialog
-        from .dialog_policy import QDialog
         from .core import Document
         source = self.doc
         frame = self.frame
@@ -175,3 +176,87 @@ class CrystalActions:
         camera.SetFocalPoint(*target);camera.SetPosition(*(target+normal*distance))
         camera.SetViewUp(*(up/np.linalg.norm(up)));camera.OrthogonalizeViewUp()
         self.scene.ResetCameraClippingRange();self._sync_corner_axes();self.vtk.GetRenderWindow().Render()
+
+    def build_supercell(self):
+        if self.frame is None or not self._geometry_edit_allowed():
+            return
+        from .supercell_dialog import SupercellDialog
+        dialog = SupercellDialog(self.frame, has_volume=self.doc.volume is not None, parent=self)
+        if dialog.exec() == QDialog.DialogCode.Accepted:
+            self.apply_supercell(dialog.repeats(), wrap=dialog.wrap.isChecked(), growth=dialog.growth())
+
+    def apply_supercell(self, repeats, *, wrap=None, growth='forward'):
+        if self.frame is None or not self._geometry_edit_allowed():
+            return False
+        from .supercell import make_supercell
+        try:
+            frame=self.frame;cutoff=self.render_options.bond_cutoff
+            expanded = run_data_task(self,'Building supercell',lambda:make_supercell(frame,repeats,wrap=wrap,growth=growth,bond_cutoff=cutoff))
+        except (ValueError, TypeError) as ex:
+            QMessageBox.warning(self, 'Could not build supercell', str(ex))
+            return False
+        if tuple(repeats) == (1, 1, 1):
+            return False
+        self.playback.stop(); self.play_btn.setText('Play')
+        self._record_undo()
+        self.doc.frames[self.frame_index] = expanded
+        self.doc.volume = None
+        self.doc.modified = True
+        self.selection.clear()
+        self.change_frame(self.frame_index, reset_camera=growth != 'alternating')
+        self.statusBar().showMessage(
+            f'Supercell {" × ".join(str(n) for n in repeats)}: {len(expanded.symbols):,} atoms. '
+            'Use Export structure to save; Ctrl+Z to undo.', 10000)
+        return True
+
+    def configure_coordinate_reorientation(self):
+        if not self._geometry_edit_allowed() or self.frame is None or not self.frame.symbols:return
+        from .reorientation_dialog import ReorientationDialog
+        dialog=ReorientationDialog(self.frame,self.selection,self)
+        if dialog.exec()!=QDialog.DialogCode.Accepted:return
+        try:rotation,translation,center,details=dialog.plan()
+        except ValueError as exc:QMessageBox.warning(self,'Orientation unavailable',str(exc));return
+        self.apply_coordinate_reorientation(rotation,translation,nearest_origin=center,details=details)
+
+    def apply_coordinate_reorientation(self,rotation,translation,*,nearest_origin=None,details=None):
+        if not self._geometry_edit_allowed() or self.frame is None:return
+        from .coordinate_reorientation import transform_complete_frame
+        before = self._prepare_geometry_edit()
+        source=self.frame.clone()
+        def calculate():
+            transform_complete_frame(source,rotation,translation,nearest_origin=nearest_origin,details=details)
+            return source
+        try:transformed=run_data_task(self,'Reorienting complete crystal',calculate)
+        except (ValueError,IndexError) as exc:
+            self.doc.frames[self.frame_index] = before[2]
+            QMessageBox.warning(self,'Orientation unavailable',str(exc));return
+        record_edit(self, before)
+        self.doc.frames[self.frame_index]=transformed
+        if self.doc.volume is not None:
+            import numpy as np
+            self.doc.volume.origin=self.doc.volume.origin@np.asarray(rotation).T+translation
+            self.doc.volume.voxel_vectors=self.doc.volume.voxel_vectors@np.asarray(rotation).T
+        self.doc.modified=True;self._fragment_gesture=None
+        self._refresh_after_geometry_edit()
+        self.statusBar().showMessage('Origin and axes reset with a proper rotation; coordinates, cell and grid transformed together. Ctrl+Z to undo.',7000)
+
+    def configure_vacuum(self):
+        if not self._geometry_edit_allowed() or self.frame is None:return
+        if self.doc.volume is not None:
+            QMessageBox.warning(self,'Volume grid attached','Open a structure without a fixed volumetric grid to change the periodic cell.');return
+        from .structure_edit_dialogs import VacuumDialog
+        dialog=VacuumDialog(self.frame,self)
+        if dialog.exec()==QDialog.DialogCode.Accepted:self.apply_vacuum(dialog.requested_gap(),dialog.selected_axis())
+
+    def apply_vacuum(self,gap,axis=None):
+        if not self._geometry_edit_allowed() or self.frame is None or self.doc.volume is not None:return
+        from .vacuum import change_vacuum
+        candidate=self.frame.clone()
+        try:result=change_vacuum(candidate,gap,axis)
+        except ValueError as exc:QMessageBox.warning(self,'Vacuum adjustment unavailable',str(exc));return
+        if not result['changed']:
+            self.statusBar().showMessage('Vacuum is unchanged; calculation results preserved.',5000);return
+        self._record_undo();candidate.bond_snapshot=self.frame.bond_snapshot;candidate.periodic_bond_snapshot=self.frame.periodic_bond_snapshot
+        self.doc.frames[self.frame_index]=candidate;self.doc.modified=True;self._refresh_after_geometry_edit()
+        self._refresh_frame_tree_label()
+        self.statusBar().showMessage(f'Vacuum {result["gap"]:.6f} → {gap:.6f} Å; Cartesian coordinates unchanged. Ctrl+Z to undo.',6000)

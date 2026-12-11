@@ -56,9 +56,10 @@ def test_compact_rows_fit_their_visible_panels(style):
         w.show()
         w.structure_page.setSizes([420, 280])
         w.lower_splitter.setSizes([270, 410, 320])
-        axes = show_page(app, w.bottom_control_tabs, 'Axes')
+        view = show_page(app, w.bottom_control_tabs, 'View')
         rotation = w.rotation_controls
-        check_row(axes, [rotation.findChild(QLabel), rotation.axis, *rotation.findChildren(QAbstractButton)])
+        check_row(view, [rotation.findChild(QLabel), rotation.axis, *rotation.findChildren(QAbstractButton)])
+        axes = show_page(app, w.bottom_control_tabs, 'Axes / Color Bar')
         for group in (w.coordinate_axes.position, w.coordinate_axes.basis):
             assert len(group.buttons) == 3 and not group.findChildren(QComboBox)
             check_row(axes, group.buttons.values())
@@ -78,15 +79,15 @@ def test_compact_rows_fit_their_visible_panels(style):
         check_row(selection, [selection.expression_input, selection.expression_apply])
         assert selection.expression_input.width() > selection.expression_apply.width()
         w.resize(800, 700)
-        axes = show_page(app, w.bottom_control_tabs, 'Axes')
+        view = show_page(app, w.bottom_control_tabs, 'View')
         assert w.width() == 800
         assert w.bottom_control_tabs.geometry().right() < w.tabs.x()
         assert w.tabs.geometry().right() < w.selection_tabs.x()
-        scrollbar = axes.horizontalScrollBar()
+        scrollbar = view.horizontalScrollBar()
         scrollbar.setValue(scrollbar.maximum())
         last = rotation.findChildren(QAbstractButton)[-1]
-        left = last.mapTo(axes.viewport(), QPoint()).x()
-        assert 0 <= left <= axes.viewport().width() - last.width()
+        left = last.mapTo(view.viewport(), QPoint()).x()
+        assert 0 <= left <= view.viewport().width() - last.width()
     finally:
         w.close()
         w.deleteLater()
@@ -110,7 +111,8 @@ def test_edit_buttons_and_analysis_entry_points(gui):
     assert len(dialog.points()) == 3 and dialog.isVisible()
     edit = w.mirror_btn.parentWidget().layout()
     assert edit.itemAt(0).widget() is w.mirror_btn
-    assert edit.itemAt(edit.indexOf(w.origin_btn) - 1).layout().indexOf(w.charge_spin) >= 0
+    assert edit.indexOf(w.origin_btn) > 0
+    assert show_page(gui.app, w.bottom_control_tabs, 'Scene').isAncestorOf(w.charge_spin)
 
 
 def test_axis_buttons_and_slider_update_the_display_and_survive_reopen(gui, tmp_path):

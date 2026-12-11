@@ -1,12 +1,12 @@
 """Undoable Cartesian edits for sites in the current frame."""
-import numpy as np
-
-from .atom_constraints import constraint_rows
-
 DISPLACEMENT = .05  # Å per mobile selected atom
 
 
-def displaced_positions(frame, indices, rng=None):
+def displaced_positions(frame, indices, rng=None, *, distance=DISPLACEMENT):
+    import numpy as np
+    from .atom_constraints import constraint_rows
+    if not np.isfinite(distance) or distance < 0:
+        raise ValueError('Displacement must be a finite, non-negative length in Å.')
     rng = np.random.default_rng() if rng is None else rng
     positions = frame.positions.copy()
     rows = constraint_rows(frame.info)
@@ -33,11 +33,12 @@ def displaced_positions(frame, indices, rng=None):
         lengths = np.linalg.norm(directions_cart, axis=1)
         directions_cart[lengths==0] = basis[:,0]
         lengths[lengths==0] = 1.
-        positions[sites] += DISPLACEMENT * directions_cart / lengths[:,None]
+        positions[sites] += distance * directions_cart / lengths[:,None]
     return positions
 
 
-def apply(window, *, swap=None):
+def apply(window, *, swap=None, distance=DISPLACEMENT):
+    import numpy as np
     if not window._geometry_edit_allowed() or window.frame is None or not window.selection:
         return False
     frame = window.frame
@@ -50,12 +51,12 @@ def apply(window, *, swap=None):
         message = f'Swapped positions of #{a+1} and #{b+1}.'
     else:
         try:
-            positions = displaced_positions(frame, window.selection)
+            positions = displaced_positions(frame, window.selection, distance=distance)
         except ValueError as exc:
             window.statusBar().showMessage(str(exc), 7000)
             return False
         count = np.count_nonzero(np.any(positions != frame.positions, axis=1))
-        message = f'Random displacement · {count} atom(s) moved by {DISPLACEMENT:.2f} Å.'
+        message = f'Random displacement · {count} atom(s) moved by {distance:g} Å.'
     if np.array_equal(positions, frame.positions):
         window.statusBar().showMessage('No movable coordinates in this selection.', 5000)
         return False

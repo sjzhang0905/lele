@@ -36,8 +36,8 @@ def axis_camera_basis(axis, frame=None, *, display_rotation=None):
         basis = np.eye(3)
         index = ('x', 'y', 'z').index(name)
     elif name in ('a', 'b', 'c'):
-        if not has_crystal_axes(frame):
-            raise ValueError('a/b/c views require a valid periodic crystal cell.')
+        if name not in rotation_lattice_axes(frame):
+            raise ValueError('This view requires a defined periodic lattice vector.')
         basis = np.asarray(frame.cell, dtype=float).copy()
         index = ('a', 'b', 'c').index(name)
         if display_rotation is not None:
@@ -49,7 +49,8 @@ def axis_camera_basis(axis, frame=None, *, display_rotation=None):
             basis = basis @ rotation
     else:
         raise ValueError('View axis must be X, Y, Z, a, b or c.')
-    basis = basis / np.linalg.norm(basis, axis=1)[:, None]
+    lengths = np.linalg.norm(basis, axis=1)[:, None]
+    basis = np.divide(basis, lengths, out=np.zeros_like(basis), where=np.isfinite(lengths) & (lengths > 1.e-12))
     direction = basis[index]
     preferences = ((2, 1), (2, 0), (1, 0))[index]
     candidates = [basis[i] for i in preferences]
@@ -91,10 +92,11 @@ def orient_camera_to_axis(camera, axis, frame=None, *, display_rotation=None):
 def refresh_crystal_view_actions(window):
     """Call on every scene/frame/document change, including results-only pages."""
     enabled = has_crystal_axes(window.frame)
+    available = rotation_lattice_axes(window.frame)
     for axis in ('a', 'b', 'c'):
         action = getattr(window, 'axis_actions', {}).get(axis)
         if action is not None:
-            action.setEnabled(enabled)
+            action.setEnabled(axis in available)
     return enabled
 
 
@@ -139,7 +141,7 @@ def rotate_window_camera(window, basis, axis, degrees):
     return True
 
 
-def align_window_camera(window, axis, *, fit=True):
+def align_window_camera(window, axis, *, fit=True, render=True):
     """GUI adapter shared by XYZ and abc actions; never touches source data.
 
     fit=True retains LELE's existing XYZ behavior: orthographic view followed
@@ -150,7 +152,7 @@ def align_window_camera(window, axis, *, fit=True):
     if frame is None or scene is None:
         return False
     if str(axis).lower() in ('a', 'b', 'c'):
-        if not has_crystal_axes(frame):
+        if str(axis).lower() not in rotation_lattice_axes(frame):
             return False
     elif not frame.symbols:
         return False
@@ -169,6 +171,6 @@ def align_window_camera(window, axis, *, fit=True):
     action = getattr(window, 'projection_actions', {}).get(projection)
     if action is not None:
         action.setChecked(True)
-    if getattr(window, 'vtk', None) is not None:
+    if render and getattr(window, 'vtk', None) is not None:
         window.vtk.GetRenderWindow().Render()
     return True

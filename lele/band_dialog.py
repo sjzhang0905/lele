@@ -145,11 +145,16 @@ class BandDialog(QDialog):
         return indices
 
     def show_structure(self):
-        try:
-            activate(self.owner,self.band_document,self.link)
-        except ValueError as exc:
-            self.context.setText(str(exc))
-            return
+        # A queued plot update can otherwise see the transient empty selection
+        # while the linked document's controls and camera are being restored.
+        with QSignalBlocker(self.timer):
+            try:
+                activate(self.owner, self.band_document, self.link)
+            except ValueError as exc:
+                self.context.setText(str(exc))
+                return
+            if self.state is not None:
+                self.apply_state()
         self.queue()
 
     def select_sites(self, sites, *, from_band=False):

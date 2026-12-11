@@ -125,6 +125,7 @@ def build_style(w, display_outer):
     w.bond_check.toggled.connect(lambda v: w._set_option('bonds', v))
     form.addRow(w.bond_check)
     w.bond_length_check = QCheckBox('Show bond lengths (Å)')
+    w.bond_length_check.setToolTip('Label visible bonds whose two atoms are selected.')
     w.bond_length_check.toggled.connect(lambda enabled: w._set_option('bond_lengths', enabled))
     form.addRow(w.bond_length_check)
     w.hbond_check = QCheckBox('Automatic hydrogen bonds (dashed)')
@@ -135,31 +136,17 @@ def build_style(w, display_outer):
                               'between two selected atoms.')
     manual_bond_help.setWordWrap(True)
     form.addRow(manual_bond_help)
-    form = _group(display_outer, 'Cell and colors')
-    w.cell_check = QCheckBox('Show unit cell')
-    w.cell_check.setChecked(True)
-    w.cell_check.toggled.connect(lambda v: w._set_option('unit_cell', v))
-    form.addRow(w.cell_check)
-    w.element_combo = PanelComboBox()
-    w.element_combo.currentTextChanged.connect(w._sync_color_controls)
-    form.addRow('Element', w.element_combo)
-    w.element_color_btn = QPushButton('Edit element color…')
-    w.element_color_btn.clicked.connect(w.pick_element_colour)
-    form.addRow('Element color', w.element_color_btn)
-    w.bg_btn = QPushButton('Background color…')
-    w.bg_btn.clicked.connect(w.pick_background)
-    form.addRow('Background color', w.bg_btn)
     display_outer.addStretch(1)
 
 
 def build_axes(w, axes_outer):
-    from .view_rotation_controls import ViewRotationControls
-    w.rotation_controls = ViewRotationControls(w.rotate_view_step)
-    axes_outer.addWidget(w.rotation_controls)
     from .axis_controls import CoordinateAxesControls
     w.coordinate_axes = CoordinateAxesControls(w.render_options)
     w.coordinate_axes.optionChanged.connect(w._set_option)
     axes_outer.addWidget(w.coordinate_axes)
+    w.field_legend_button = QPushButton('Color bar units, font and position…')
+    w.field_legend_button.clicked.connect(w._edit_field_legend)
+    axes_outer.addWidget(w.field_legend_button)
     axes_outer.addStretch(1)
 
 
@@ -216,16 +203,6 @@ def build_geometry(w, edit_outer):
     w.dihedral_btn.clicked.connect(w.set_selected_dihedral)
     w.dihedral_btn.setToolTip('Select four atoms in order; rotate the last-side fragment around the middle bond.')
     m_layout.addWidget(w.dihedral_btn)
-    charge_row = QHBoxLayout()
-    charge_row.addWidget(QLabel('Net charge (electron parity)'))
-    w.charge_spin = QSpinBox()
-    w.charge_spin.setRange(-999, 999)
-    w.charge_spin.setEnabled(False)
-    w.charge_spin.setToolTip(
-        'Used for electron parity. Defaults to the file charge; otherwise assumes neutral.')
-    w.charge_spin.valueChanged.connect(w._set_net_charge)
-    charge_row.addWidget(w.charge_spin)
-    m_layout.addLayout(charge_row)
     w.origin_btn = QPushButton('Move selected atom to (0, 0, 0)')
     w.origin_btn.clicked.connect(w.move_selected_to_origin)
     m_layout.addWidget(w.origin_btn)
@@ -238,17 +215,79 @@ def build_geometry(w, edit_outer):
     alignment_row.addWidget(w.align_combo)
     alignment_row.addWidget(w.align_btn)
     m_layout.addLayout(alignment_row)
-    alignment_help = QLabel('XYZ: periodic coordinates and cell rotate together.\n'
-                            'a/b/c: rotate atoms within the fixed cell (changes crystal geometry).\n'
-                            'The first selected atom remains fixed. Use Origin + X/Z to define both axes at once.')
-    alignment_help.setWordWrap(True)
-    m_layout.addWidget(alignment_help)
     w.reorient_btn=QPushButton('Set origin + X/Z axes…')
     w.reorient_btn.setToolTip('Select origin, X hint, Z in order, or enter atom indices. Uses a proper rotation of the complete crystal; also accepts a rotation matrix from the analyzer script.')
     w.reorient_btn.clicked.connect(w.configure_coordinate_reorientation)
     m_layout.addWidget(w.reorient_btn)
     w.vacuum_btn=QPushButton('Modify slab vacuum…');w.vacuum_btn.setEnabled(False)
     w.vacuum_btn.clicked.connect(w.configure_vacuum);m_layout.addWidget(w.vacuum_btn)
+    from .position_edits import DISPLACEMENT
+    displace_row = QHBoxLayout()
+    displace_row.addWidget(QLabel('Displacement'))
+    w.displacement_spin = QDoubleSpinBox()
+    w.displacement_spin.setDecimals(4)
+    w.displacement_spin.setRange(0.0001, 9999)
+    w.displacement_spin.setSingleStep(.01)
+    w.displacement_spin.setValue(DISPLACEMENT)
+    w.displacement_spin.setSuffix(' Å')
+    w.displacement_spin.setAccessibleName('Random displacement magnitude')
+    displace_row.addWidget(w.displacement_spin)
+    displace_row.addStretch()
+    m_layout.addLayout(displace_row)
+    m_layout.addWidget(_command_button(w.random_displace_action), 0, Qt.AlignmentFlag.AlignLeft)
     edit_outer.addWidget(measurements)
     w._build_selection_plane_controls(edit_outer)
     edit_outer.addStretch(1)
+
+
+def _command_button(action):
+    button = QToolButton()
+    button.setDefaultAction(action)
+    return button
+
+
+def build_scene(w, outer):
+    form = QFormLayout()
+    outer.addLayout(form)
+    w.cell_check = QCheckBox('Show unit cell')
+    w.cell_check.setChecked(True)
+    w.cell_check.toggled.connect(lambda v: w._set_option('unit_cell', v))
+    form.addRow(w.cell_check)
+    w.bg_btn = QPushButton()
+    w.bg_btn.clicked.connect(w.pick_background)
+    form.addRow('Background color', w.bg_btn)
+    charge_row = QHBoxLayout()
+    charge_row.addWidget(QLabel('Net charge (electron parity)'))
+    w.charge_spin = QSpinBox()
+    w.charge_spin.setRange(-999, 999)
+    w.charge_spin.setEnabled(False)
+    w.charge_spin.setToolTip(
+        'Used for electron parity. Defaults to the file charge; otherwise assumes neutral.')
+    w.charge_spin.valueChanged.connect(w._set_net_charge)
+    charge_row.addWidget(w.charge_spin)
+    form.addRow(charge_row)
+    form.addRow(_command_button(w.atom_legend_action))
+    outer.addStretch(1)
+
+
+def build_view(w, outer):
+    form = _group(outer, 'Camera')
+    directions = QHBoxLayout()
+    for action in w.axis_actions.values():
+        directions.addWidget(_command_button(action))
+    directions.addStretch()
+    form.addRow('Look along axis', directions)
+    fit = QHBoxLayout()
+    for action in (w.fit_action, w.isometric_action):
+        fit.addWidget(_command_button(action))
+    fit.addStretch()
+    form.addRow(fit)
+    projection = QHBoxLayout()
+    for action in w.projection_actions.values():
+        projection.addWidget(_command_button(action))
+    projection.addStretch()
+    form.addRow('Projection', projection)
+    from .view_rotation_controls import ViewRotationControls
+    w.rotation_controls = ViewRotationControls(w.rotate_view_step)
+    outer.addWidget(w.rotation_controls)
+    outer.addStretch(1)

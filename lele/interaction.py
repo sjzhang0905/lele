@@ -59,6 +59,7 @@ class InteractiveVTKView(QVTKRenderWindowInteractor):
     fragmentGestureMove = Signal(str, float, float)
     fragmentGestureEnd = Signal(str)
     fragmentSlotRequested = Signal(str, int)
+    browseRequested = Signal(int)
     rectangleSelected = Signal(float,float,float,float,bool)
 
     def __init__(self, *args, **kwargs):
@@ -94,6 +95,11 @@ class InteractiveVTKView(QVTKRenderWindowInteractor):
         return super().event(event)
 
     def keyPressEvent(self, event):
+        if (event.modifiers() == Qt.KeyboardModifier.NoModifier and
+                event.key() in (Qt.Key.Key_Up, Qt.Key.Key_Down)):
+            self.browseRequested.emit(-1 if event.key() == Qt.Key.Key_Up else 1)
+            event.accept()
+            return
         request = self._fragment_key_request(event)
         if request is not None:
             if not event.isAutoRepeat():

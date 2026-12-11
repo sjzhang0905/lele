@@ -1,0 +1,49 @@
+{
+  "version": "5.7.0",
+  "previous": "5.6.1",
+  "date": "2026-12-11",
+  "suite": {
+    "passed": 3006,
+    "skipped": 17,
+    "subtests_passed": 78,
+    "warnings": 31,
+    "failures": 0,
+    "errors": 0,
+    "junit": "pytest.xml"
+  },
+  "environment": {
+    "os": "Linux",
+    "python": "3.12.16",
+    "qt": "6.12.1",
+    "vtk": "9.7.2",
+    "ase": "3.30.0",
+    "numpy": "2.3.5",
+    "scipy": "1.17.0",
+    "matplotlib": "3.10.8",
+    "pytest": "9.2.0"
+  },
+  "wheel": {
+    "name": "lele_explorer-5.7.0-py3-none-any.whl",
+    "sha256": "494d1ccd8491072e003c8ffa99443bf5af9833ff0b633e8f1937f196620ca935",
+    "runtime_files": 316,
+    "entry_point": "lele.app:main",
+    "title_and_oblique_axis": true,
+    "pixels_rendered": 287574,
+    "caption_minimize": true,
+    "mode": "Qt offscreen, VTK EGL",
+    "caption_close": true,
+    "welcome_bold_initials": "LELE",
+    "welcome_color": "#77678f"
+  },
+  "desktop_checks": [
+    "Numeric coordinate sorting, paged atoms, order preservation, editing and undo",
+    "Folded document tree and expanded trajectory navigation with real Qt key events",
+    "Full paths for identically named structures, saved view restoration and last unload",
+    "Selected-only bond lengths, exact periodic copies and separate statistics measurements",
+    "Scene, View, Axes / Color Bar, Field layout and Boundary coordinate rows",
+    "Per-element colors in Atoms, Insert shortcut and configurable random displacement",
+    "Opening view along a in oblique and partially periodic cells",
+    "Parrot caption controls and welcome typography",
+    "Linked band selection during a queued redraw while switching documents"
+  ]
+}

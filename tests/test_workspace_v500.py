@@ -28,7 +28,7 @@ def test_permanent_navigation_and_shortcuts_are_unambiguous(gui):
     panels = (w.sidebar_tabs, w.bottom_control_tabs, w.tabs, w.selection_tabs)
     tabs = [p.tabText(i) for p in panels for i in range(p.count())]
     menus = [act.text().replace('&','') for act in w.menuBar().actions()]
-    assert menus == ['File','Edit','View','Analysis','Help']
+    assert menus == ['File','Edit','Appearance','Analysis','Help']
     assert tabs[:5] == ['Data','Atoms','Style','Field','Geometry']
     assert len(menus+tabs) == len(set(menus+tabs))
     visible = list(commands(w.menuBar()))
@@ -76,7 +76,7 @@ def test_geometry_free_file_has_own_transition_table_and_no_previous_arrows(gui)
     assert w.dipole_action.isEnabled() and w.transition_action.isEnabled()
     assert w.dipole_panel.table.rowCount() == 0 and not w.dipole_panel.save_image.isEnabled()
     assert not w.export_action.isEnabled() and not w.apply_coordinates_action.isEnabled()
-    assert w.spectrum_action.isEnabled() and 'View → Dipole' in w.results_hints.text()
+    assert w.spectrum_action.isEnabled() and 'Analysis → Dipole' in w.results_hints.text()
     assert w._unload_document(geometry)
     assert not w.export_png_all_action.isEnabled()
     assert w._unload_document(only)

@@ -43,19 +43,25 @@ class TrajectoryAnalysisActions:
         for widget in (self.trajectory_align_check, self.trajectory_align_button): widget.setEnabled(enabled)
         with QSignalBlocker(self.trajectory_align_check): self.trajectory_align_check.setChecked(self._alignment_enabled())
 
-    def _prepare_analysis_scene(self):
-        if self.renderer is None: return
-        link = getattr(self._document_views.get(id(self.doc)), 'cohp', None)
-        self.renderer.cohp = (link if link and link.frame_index == self.frame_index
-                              and self._active_vibration is None else None)
-        self.renderer.alignment = self._trajectory_alignments.get(id(self.doc)) if self._alignment_enabled() else None
+    def _prepare_analysis_scene(self, state=None):
+        if self.renderer is None:
+            return
+        if state is None:
+            from .frame_scene import FrameSceneState
+            state = FrameSceneState.capture(self)
+        doc_id = id(state.document)
+        link = getattr(self._document_views.get(doc_id), 'cohp', None)
+        geometry = state.frame is not None and state.vibration is None
+        self.renderer.cohp = link if link and geometry and link.frame_index == state.index else None
+        self.renderer.alignment = (self._trajectory_alignments.get(doc_id)
+                                   if geometry and doc_id in self._aligned_documents else None)
         self.renderer.mode_vectors = None
-        if self._active_vibration is not None and self.vibration_controls.arrows_check.isChecked():
-            _, analysis, mode = self._active_vibration
-            selected_mode=self.doc.vibrations[analysis].modes[mode]
-            self.renderer.mode_vectors = selected_mode.arrow_vectors() if hasattr(selected_mode,'arrow_vectors') else selected_mode.displacements
+        if state.vibration is not None and self.vibration_controls.arrows_check.isChecked():
+            _, analysis, mode = state.vibration
+            selected_mode = state.document.vibrations[analysis].modes[mode]
+            self.renderer.mode_vectors = selected_mode.arrow_vectors() if hasattr(selected_mode, 'arrow_vectors') else selected_mode.displacements
             self.renderer.mode_vector_length = self.vibration_controls.arrow_length.value()
-            self.renderer.mode_vector_indices = tuple(self.selection) if self.vibration_controls.selected_arrows_check.isChecked() else None
+            self.renderer.mode_vector_indices = state.selection if self.vibration_controls.selected_arrows_check.isChecked() else None
 
     def _toggle_trajectory_alignment(self, checked):
         if self.frame is None: return

@@ -10,7 +10,7 @@ from .dialog_policy import QDialog, QFileDialog
 
 from .operations import gui_operation, run_data_task
 from .output_text import progress_items
-from .orca_analysis_dialogs import table, fill, selected_row, figure
+from .result_widgets import table, fill, selected_row, figure
 
 
 class ScanNumberDelegate(QStyledItemDelegate):

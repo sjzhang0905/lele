@@ -62,6 +62,7 @@ def toggle_atom_image(window, index, world_position=None):
 
 
 def _set_images(window, records):
+    window._statistics_pair = None
     window.selection = list(dict.fromkeys(record.index for record in records))
     window._selected_atom_images = list(records)
     window._selected_atom_image_frame = window.frame
@@ -70,7 +71,7 @@ def _set_images(window, records):
     window._selected_atom_image_boundary_enabled = window.render_options.boundary_enabled
 
 
-def select_bond_images(window, first, second, shift):
+def select_bond_images(window, first, second, shift, *, measure=False):
     """Keep the measured displacement, preferring copies already on the canvas."""
     origin = (0, 0, 0)
     display = window.renderer.boundary_display
@@ -88,6 +89,8 @@ def select_bond_images(window, first, second, shift):
             origin = min(candidates, key=lambda t: (sum(abs(x) for x in t), t))
     other = tuple(a + b for a, b in zip(origin, shift))
     _set_images(window, [AtomImage(first, origin), AtomImage(second, other)])
+    if measure:
+        window._statistics_pair = (window.frame, tuple(window._selected_atom_images))
     window._sync_selection_to_table(preserve_images=True)
     window.refresh_scene()
 

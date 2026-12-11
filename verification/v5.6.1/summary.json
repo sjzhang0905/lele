@@ -1,0 +1,51 @@
+{
+  "version": "5.6.1",
+  "previous": "5.6.0",
+  "suite": {
+    "passed": 2996,
+    "skipped": 17,
+    "subtests_passed": 78,
+    "warnings": 31,
+    "failures": 0,
+    "errors": 0,
+    "junit": "pytest.xml"
+  },
+  "environment": {
+    "OS": "Linux",
+    "GUI": "Qt offscreen with VTK EGL",
+    "Python": "3.12.16",
+    "PySide6": "6.12.1",
+    "VTK": "9.7.2",
+    "ASE": "3.30.0",
+    "Windows_native_tested": false
+  },
+  "source_and_installed_wheel_desktop": "sample_checks.json",
+  "prior_project_Data_tree_links": [
+    "SSNEB energy and lattice",
+    "ORCA multireference (six associated sources)"
+  ],
+  "supplied_ORCA_parity": "CASSCF and NEVPT2, 25 states each in log and property",
+  "scene_state_regressions": [
+    "Outdated frame cannot repaint the current document",
+    "A newly selected frame wins during a nested scene refresh",
+    "A new selection on the same frame wins during a nested refresh",
+    "Destination controls see their geometry when leaving a vibration",
+    "Saved camera and the most recent target survive document switching"
+  ],
+  "app_implementation": {
+    "v5.6.0": {
+      "lines": 1145,
+      "direct_methods": 85
+    },
+    "v5.6.1": {
+      "lines": 1027,
+      "direct_methods": 83
+    }
+  },
+  "wheel": {
+    "name": "lele_explorer-5.6.1-py3-none-any.whl",
+    "sha256": "f0f525ad42ebf78deea218c1afef132e197593a5bf0a0d23daea27adf1706a28",
+    "runtime_files_verified": 312,
+    "installed_entry_point": "lele.app:main"
+  }
+}

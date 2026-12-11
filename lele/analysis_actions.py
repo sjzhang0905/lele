@@ -42,6 +42,14 @@ class AnalysisActions:
         from .vasp_neb_dialog import show_vasp_neb
         return show_vasp_neb(self)
 
+    def show_multireference(self, document=None):
+        from .multireference_workflow import show
+        return show(self, document or self.doc)
+
+    def show_ssneb(self, document=None):
+        from .ssneb_workflow import show
+        return show(self, document)
+
     def show_cp2k_neb(self, document=None):
         from .cp2k_neb_dialog import show_cp2k_neb
         return show_cp2k_neb(self, document or self.doc)

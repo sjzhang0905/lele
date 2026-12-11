@@ -1,7 +1,7 @@
 """File-tree actions operate on loaded documents, never on source-file bytes."""
 from pathlib import Path
 
-from PySide6.QtCore import QSignalBlocker, QUrl
+from PySide6.QtCore import Qt, QSignalBlocker, QUrl
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import QMenu
 
@@ -41,6 +41,65 @@ def remap_undo_after_unload(items, removed):
 
 
 class LoadedDocumentActions:
+    def _browse_data_arrow(self, offset, *, tree_item=None):
+        if self.doc is None:
+            return False
+        head = self.files_tree.topLevelItem(self.current_doc)
+        collapsed = head is not None and not head.isExpanded()
+        if collapsed and len(self.documents) > 1:
+            target = max(0, min(len(self.documents) - 1, self.current_doc + offset))
+            if target != self.current_doc:
+                self.files_tree.setCurrentItem(self.files_tree.topLevelItem(target))
+            return True
+        if tree_item is not None and not collapsed and tree_item is not head:
+            return False  # Child rows include frequencies and analyses with native tree navigation.
+        if self.frame is None or self._active_vibration is not None:
+            return False
+        sequence = self._navigation_indices()
+        if len(sequence) < 2:
+            return False
+        index = sequence.step(self.frame_index, offset)
+        if index != self.frame_index or (tree_item is head and not collapsed):
+            self.change_frame(index)
+        return True
+
+    def _tree_current_changed(self, item, _previous):
+        # Both a mouse click and Up/Down/Left/Right navigation change the
+        # tree's current item. itemClicked only covered the first case.
+        if item is None or self._ignore_tree:
+            return
+        data = item.data(0, Qt.ItemDataRole.UserRole)
+        if data:
+            if len(data) > 1 and data[1] == 'energy':
+                doc_index, _, step_index = data
+                self._show_energy_step(doc_index, step_index, item)
+                return
+            if len(data)>1 and data[1]=='series':
+                doc_index,_,indices,position,label=data
+                indices=self._tree_sequences[indices]
+                self._jump_to_result_sequence(self.documents[doc_index],indices[position],indices,label)
+                return
+            if len(data)>1 and data[1]=='analysis':
+                doc_index,_,kind=data
+                if doc_index!=self.current_doc:self.change_frame(0,switch_doc=doc_index)
+                handlers = {
+                    'vtst_dimer': self.show_dimer_results, 'neb': self.show_neb_results,
+                    'goat': self.show_goat_results, 'soc': self.show_soc_results,
+                    'hessian': self.show_hessian_results, 'multireference': self.show_multireference,
+                    'ssneb': lambda: self.show_ssneb(self.documents[doc_index]),
+                }
+                handlers[kind]()
+                return
+            if len(data) >= 3:
+                doc_index, kind, analysis_index, *rest = data
+                self.select_vibration(doc_index, analysis_index, rest[0] if rest else 0)
+                return
+            doc_index, frame_index = data
+            if item.parent() is None:
+                self._return_to_document(doc_index)
+                return
+            self.change_frame(frame_index, switch_doc=doc_index)
+
     def _install_document(self, new_doc):
         self._ensure_workspace()
         self._ensure_field_panel()
@@ -97,6 +156,10 @@ class LoadedDocumentActions:
             kind += ' · DOS'
         if getattr(self._document_views.get(id(document)), 'bands', None) is not None:
             kind += ' · Bands'
+        if document.multireference and 'multireference' not in kind.lower():
+            kind += ' · ORCA multireference'
+        if document.ssneb is not None and document.frames:
+            kind += f' · step {document.frames[0].info.get("ssneb_step", "?")}'
         if document.format_name == 'CP2K NEB path' and document.frames:
             kind += f' · step {document.frames[0].info.get("cp2k_neb_step", "?")}'
         return f'{name}  ({kind})'
@@ -106,33 +169,8 @@ class LoadedDocumentActions:
 
     def _loaded_file_menu(self, document):
         menu = QMenu(self.files_tree)
-        if document.wavecar is not None:
-            from .wavecar_structure import associate as associate_wavecar
-            menu.addAction('Associate periodic structure…', lambda: associate_wavecar(self, document))
-        from .cp2k_band_files import is_band_candidate
-        if is_band_candidate(document):
-            menu.addAction('CP2K NEB path…', lambda: self.show_cp2k_neb(document))
-            menu.addSeparator()
-        from .result_availability import association_role, accepts_cell_reference
-        if association_role(document):
-            menu.addAction('Associate file…', lambda: self._associate_loaded_file(document))
-            if accepts_cell_reference(document):
-                menu.addAction('Associate unit cell…', lambda: self._associate_unit_cell(document))
-            menu.addSeparator()
-        if document.frames and not document.frames[0].info.get('neb_display_only'):
-            menu.addAction('Associate atomic charges…', lambda: self._associate_charges(document))
-            if document.format_name.upper().startswith(('VASP', 'POSCAR', 'CONTCAR')):
-                from .dos_workflow import add_dos_actions
-                add_dos_actions(menu, self, document)
-                from .cohp_workflow import add_cohp_actions
-                from .band_workflow import add_band_actions
-                add_cohp_actions(menu, self, document)
-                add_band_actions(menu, self, document)
-        if self._can_add_esp_extrema(document):
-            menu.addAction('Add ESP extrema…', lambda: self._add_esp_extrema(document))
-            from .annotations import EspExtremum
-            if any(isinstance(item, EspExtremum) for item in document.annotations):
-                menu.addAction('ESP extrema units…', lambda: self._edit_extrema_units(document))
+        from .document_associations import add_association_actions
+        add_association_actions(menu, self, document)
         menu.addAction('Rename…', lambda: self._rename_loaded_document(document))
         menu.addAction('Remove from loaded files', lambda: self._unload_document(document))
         menu.addSeparator()
@@ -155,10 +193,23 @@ class LoadedDocumentActions:
             else:
                 title, types = ('Associate calculation output or CP2K input',
                                 'Calculation files (*.out *.log *.output *.txt *.inp *.restart input);;All files (*)')
-            filename, _ = QFileDialog.getOpenFileName(self, title, str(document.path.parent), types)
+            if role == 'trajectory' and len(document.frames) == 1 and not any(document.frames[0].pbc):
+                filename, _ = QFileDialog.getOpenFileNames(self, 'Associate calculation files or input',
+                                                         str(document.path.parent), types)
+            else:
+                filename, _ = QFileDialog.getOpenFileName(self, title, str(document.path.parent), types)
         if not filename:
             return False
-        other = Path(filename).expanduser().resolve()
+        selected = filename if isinstance(filename,(list,tuple)) else [filename]
+        paths = [Path(name).expanduser().resolve() for name in selected]
+        other = paths[0]
+        if role == 'trajectory':
+            from .multireference_workflow import associate, is_orca_source
+            if is_orca_source(other):
+                return bool(associate(self, document, paths))
+        if len(paths) > 1:
+            QMessageBox.warning(self, 'Associate files', 'Choose a single trajectory companion or a set of ORCA multireference files.')
+            return False
         from .cell_reference import accepts_cell_reference, merge_references
         if (accepts_cell_reference(document) and
                 (other.suffix.lower() in ('.inp', '.in', '.restart', '.cell', '.cif') or
@@ -404,7 +455,11 @@ class LoadedDocumentActions:
         return True
 
     def _show_no_loaded_documents(self):
+        from . import APP_TITLE
+        self.setWindowTitle(APP_TITLE)
         self.current_doc = -1; self.frame_index = 0
+        self._statistics_pair = None
+        self._selected_atom_images = self._selected_atom_image_frame = None
         self._project_path = None
         self._result_sequence = None
         self._set_frame_controls_enabled(False)
@@ -412,12 +467,13 @@ class LoadedDocumentActions:
         with QSignalBlocker(self.frame_spin):
             self.frame_spin.setRange(0, 0)
         self.frame_count_label.setText('No file loaded')
-        self._refresh_coordinates(); self._refresh_element_choices(); self._refresh_measurement()
+        self._refresh_coordinates(); self._refresh_measurement()
         self.info_view.clear(); self.summary_label.clear()
         self.results_only_info.clear()
         if self.renderer is not None:
             self.renderer.detach_corner_labels()
             self.renderer.clear()
+            self.renderer.measured_segment = None
             self.renderer.frame = self.renderer.source_frame = self.renderer.volume = None
             self.renderer.boundary_display = self.renderer.periodic_preview = None
             self.renderer._boundary_cache = None

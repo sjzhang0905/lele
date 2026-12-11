@@ -39,6 +39,10 @@ class FakeItem:
 
 
 class FakeTable:
+    def update_order(self, frame, refresh): pass
+    def atom_at(self, row): return row
+    def row_for(self, atom): return atom
+
     def __init__(self):
         self.cells = {}
         self.row_count = 0
@@ -132,7 +136,7 @@ class DummyWindow:
 def extracted_methods():
     tree = ast.parse(APP_PATH.read_text(encoding='utf-8'))
     cls = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == 'LELEWindow')
-    wanted = {'_large_trajectory', '_paged_inspector', '_refresh_coordinates', '_refresh_after_geometry_edit', '_refresh_element_choices'}
+    wanted = {'_large_trajectory', '_paged_inspector', '_refresh_coordinates', '_refresh_after_geometry_edit'}
     methods = [n for n in cls.body if isinstance(n, ast.FunctionDef) and n.name in wanted]
     assert len(methods) == len(wanted)
     namespace = {'__name__': 'lele.app', '__package__': 'lele',
@@ -146,7 +150,7 @@ class CoordinateUIRegressionTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         methods = extracted_methods()
-        for name in ('_large_trajectory', '_paged_inspector', '_refresh_coordinates', '_refresh_after_geometry_edit', '_refresh_element_choices'):
+        for name in ('_large_trajectory', '_paged_inspector', '_refresh_coordinates', '_refresh_after_geometry_edit'):
             setattr(DummyWindow, name, methods[name])
 
     def setUp(self):
@@ -216,7 +220,7 @@ class CoordinateUIRegressionTests(unittest.TestCase):
         self.assertIn('sidebar_layout.addWidget(w.menuBar())', code)
         self.assertIn('root.addWidget(centre)', code)
         self.assertIn("sidebar_tabs.addTab(files_page, 'Data')", code)
-        for name in ('Style', 'Axes', 'Labels', 'Field', 'Geometry'):
+        for name in ('Style', 'Axes / Color Bar', 'Labels', 'Field', 'Geometry', 'Scene', 'View'):
             self.assertIn(f"control_page('{name}')", code)
         self.assertNotIn('root.addWidget(panel)', code)
 

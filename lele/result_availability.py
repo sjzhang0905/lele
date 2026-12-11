@@ -80,6 +80,10 @@ def results_text(document):
     if document.electronic_spectra:
         lines.append(f'Electronic spectra: {len(document.electronic_spectra)} · printed transitions: '+
                      str(sum(len(s.transitions) for s in document.electronic_spectra)))
+    for record in document.multireference:
+        lines.append(f'{record.source.name} · {record.status}')
+    if document.multireference:
+        lines.append('Data → ORCA multireference analysis')
     if document.note:lines+=['',document.note]
     if document.nmr_results:
         lines.append(f'NMR: {len(document.nmr_results)} dataset(s) · Analysis → NMR spectrum / shielding table')

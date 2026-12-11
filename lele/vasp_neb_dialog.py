@@ -8,121 +8,13 @@ from dataclasses import replace
 from pathlib import Path
 
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QAbstractItemView, QCheckBox, QComboBox, QDialogButtonBox, QFormLayout, QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem, QPushButton, QTabWidget, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QAbstractItemView, QCheckBox, QComboBox, QFormLayout, QHBoxLayout, QLabel, QLineEdit, QTabWidget, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget
 from .dialog_policy import QDialog, QFileDialog, QMessageBox
 from .operations import gui_operation, run_data_task, ui_operation
 from .output_text import LoadCancelled
 
 
-def _button(text, callback, layout):
-    button = QPushButton(text)
-    button.clicked.connect(callback)
-    layout.addWidget(button)
-    return button
-
-
-class VaspNebInputDialog(QDialog):
-    """One selection gesture chooses many files; list order is path order."""
-    def __init__(self, documents, parent=None):
-        super().__init__(parent)
-        from .vasp_neb import is_vasp_output, natural_path_key
-        self.documents = sorted((d for d in documents if is_vasp_output(d)), key=natural_path_key)
-        self.path = None
-        self.setWindowTitle('VASP NEB — choose loaded outputs')
-        self.resize(820, 510)
-        layout = QVBoxLayout(self)
-        note = QLabel('Check the initial state, intermediate images and final state. '
-            'Checked files are read from top to bottom; each contributes its final printed geometry. '
-            'Use Ctrl / Shift and “Use selected only” to choose several files at once. '
-            'Highlight rows and use Up / Down to change their order without changing the checked files.')
-        note.setWordWrap(True)
-        layout.addWidget(note)
-        self.files = QListWidget()
-        self.files.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
-        for i, document in enumerate(self.documents):
-            item = QListWidgetItem(str(document.path))
-            item.setToolTip(str(document.path))
-            item.setData(Qt.ItemDataRole.UserRole, i)
-            item.setFlags(item.flags() | Qt.ItemFlag.ItemIsUserCheckable)
-            item.setCheckState(Qt.CheckState.Checked)
-            self.files.addItem(item)
-        layout.addWidget(self.files, 1)
-        order = QHBoxLayout()
-        layout.addLayout(order)
-        _button('Up', lambda: self.move_rows(-1), order)
-        _button('Down', lambda: self.move_rows(1), order)
-        _button('Sort by path number', self.sort_paths, order)
-        _button('Use selected only', self.use_selected_only, order)
-        order.addStretch(1)
-        form = QFormLayout()
-        layout.addLayout(form)
-        self.energy = QComboBox()
-        self.energy.addItem('E0 (σ→0), eV', 'E0')
-        self.energy.addItem('Free energy TOTEN, eV', 'TOTEN')
-        self.energy.setToolTip('Every image must contain the selected energy. Energy types are never mixed.')
-        form.addRow('Energy for every image', self.energy)
-        self.error = QLabel()
-        self.error.setWordWrap(True)
-        self.error.setStyleSheet('color:#a32626')
-        layout.addWidget(self.error)
-        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
-        buttons.button(QDialogButtonBox.StandardButton.Ok).setText('Build NEB path')
-        buttons.accepted.connect(self.build)
-        buttons.rejected.connect(self.reject)
-        layout.addWidget(buttons)
-
-    def selected_documents(self):
-        return [self.documents[self.files.item(row).data(Qt.ItemDataRole.UserRole)]
-                for row in range(self.files.count())
-                if self.files.item(row).checkState() == Qt.CheckState.Checked]
-
-    def use_selected_only(self):
-        if not self.files.selectedItems():
-            self.error.setText('Highlight the files to include, using Ctrl / Shift for multiple files.')
-            return
-        for row in range(self.files.count()):
-            item = self.files.item(row)
-            item.setCheckState(Qt.CheckState.Checked if item.isSelected() else Qt.CheckState.Unchecked)
-        self.error.clear()
-
-    def move_rows(self, direction):
-        rows = [i for i in range(self.files.count()) if self.files.item(i).isSelected()]
-        if direction > 0:
-            rows.reverse()
-        for row in rows:
-            other = row + direction
-            if 0 <= other < self.files.count() and not self.files.item(other).isSelected():
-                item = self.files.takeItem(row)
-                self.files.insertItem(other, item)
-                item.setSelected(True)
-
-    def sort_paths(self):
-        from .vasp_neb import natural_path_key
-        selected = {id(document) for document in self.selected_documents()}
-        self.documents.sort(key=natural_path_key)
-        self.files.clear()
-        for i, document in enumerate(self.documents):
-            item = QListWidgetItem(str(document.path))
-            item.setData(Qt.ItemDataRole.UserRole, i)
-            item.setFlags(item.flags() | Qt.ItemFlag.ItemIsUserCheckable)
-            item.setCheckState(Qt.CheckState.Checked if id(document) in selected else Qt.CheckState.Unchecked)
-            self.files.addItem(item)
-
-    def build(self):
-        from .dialog_policy import ensure_source_current
-        if not ensure_source_current(self):return
-        from .vasp_neb import build_neb_path
-        documents = self.selected_documents()
-        energy = self.energy.currentData()
-        try:
-            self.path = run_data_task(self, 'Preparing VASP NEB path',
-                lambda: build_neb_path(documents, energy=energy), cancellable=True)
-        except LoadCancelled:
-            return
-        except (ValueError, TypeError) as exc:
-            self.error.setText(str(exc))
-            return
-        self.accept()
+from .neb_input_dialog import VaspNebInputDialog, _button
 
 
 class NebPathDialog(QDialog):

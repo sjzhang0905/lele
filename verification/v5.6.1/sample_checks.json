@@ -1,0 +1,50 @@
+{
+  "version": "5.6.1",
+  "separate_OUTCARs": 8,
+  "loaded_candidate_count": 9,
+  "non_VASP_excluded": true,
+  "chooser_open_count": 3,
+  "unselected_outcar_excluded": true,
+  "all_source_records_checked": 563,
+  "complete_selection": {
+    "images": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+    ],
+    "steps": 77,
+    "missing": [
+      8
+    ]
+  },
+  "partial_selection": {
+    "images": [
+      0,
+      1,
+      2,
+      3,
+      5,
+      6,
+      7
+    ],
+    "steps": 77,
+    "missing": [
+      4,
+      8
+    ]
+  },
+  "reread_source_files_during_build": false,
+  "cancel_added_documents": 0,
+  "gui_checks": [
+    "Four SSNEB views rendered",
+    "switch step 77 to 12 and image 3 to 5",
+    "active renderer geometry, selection and frame number",
+    "restore saved camera",
+    "load new project and reopen 5.6.0 project"
+  ]
+}

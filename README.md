@@ -2,7 +2,7 @@
 
 **Local Environment and Lattice Explorer** is a desktop application for viewing molecular and crystal structures and exploring computational chemistry results.
 
-[Online manual](https://sjzhang0905.dpdns.org/lele/manual/) · [Release notes](CHANGELOG.md) · [中文说明](README_CN.md)
+[Online manual](https://sjzhang0905.dpdns.org/lele/manual/) · [5.7.0 controls and shortcuts (Chinese)](docs/LELE_v5.7.0_CN.md) · [SSNEB image selection and frame navigation (Chinese)](docs/LELE_v5.6.1_CN.md) · [ORCA multireference and SSNEB plots (Chinese)](docs/LELE_v5.6.0_CN.md) · [Release notes](CHANGELOG.md) · [中文说明](README_CN.md)
 
 ## Run on Windows
 

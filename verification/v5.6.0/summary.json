@@ -1,0 +1,57 @@
+{
+  "version": "5.6.0",
+  "prior_version": "5.5.0",
+  "environment": {
+    "system": "Linux",
+    "python": "3.12.16",
+    "PySide6": "6.12.1",
+    "VTK": "9.7.2",
+    "numpy": "2.3.5",
+    "matplotlib": "3.10.8",
+    "ase": "3.30.0",
+    "pytest": "9.2.0",
+    "desktop": "Qt offscreen, VTK EGL"
+  },
+  "full_regression": {
+    "passed": 2988,
+    "skipped": 17,
+    "warnings": 31,
+    "subtests_passed": 78,
+    "failures": 0,
+    "errors": 0,
+    "junit": "pytest.xml",
+    "skips": {
+      "optional_private_or_external_fixtures": 15,
+      "optional_PySCF_reference": 1,
+      "Windows_Explorer": 1
+    }
+  },
+  "attached_sample_checks": "sample_checks.json",
+  "ssneb_source_records_checked": 563,
+  "desktop": {
+    "orca_source_view_combinations": 38,
+    "ssneb_views": 4,
+    "CSV_export": true,
+    "project_roundtrip": true
+  },
+  "distribution": {
+    "wheel": "lele_explorer-5.6.0-py3-none-any.whl",
+    "wheel_sha256": "73152080d6d58b8699ddda6493936b084a6b43a83ddccdf00f4f1b9b5b7f5cc1",
+    "runtime_members_matched_to_source": 309,
+    "wheel_imported_in_isolation": true,
+    "gui_entry_point": "lele.app:main",
+    "wheel_desktop": [
+      "standalone LFT model and rotatable angular plot",
+      "property geometry and roots",
+      "restore .lele through File Open and revisit the six ORCA sources",
+      "display image 3 at step 12 with its original cell"
+    ],
+    "Windows_native_execution": "not tested"
+  },
+  "decoupling": {
+    "app_py_lines_v550": 1261,
+    "app_py_lines_v560": 1145,
+    "LELEWindow_direct_methods_v550": 92,
+    "LELEWindow_direct_methods_v560": 85
+  }
+}

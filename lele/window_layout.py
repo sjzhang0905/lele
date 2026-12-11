@@ -3,7 +3,7 @@ from PySide6.QtCore import Qt, QTimer, QEvent
 from PySide6.QtGui import QKeySequence
 from PySide6.QtWidgets import (
     QApplication, QWidget, QVBoxLayout, QHBoxLayout, QSplitter, QLabel,
-    QDoubleSpinBox, QPushButton, QSpinBox, QTabWidget, QTableWidget,
+    QDoubleSpinBox, QPushButton, QSpinBox, QTabWidget,
     QScrollArea, QPlainTextEdit, QAbstractItemView, QStyle, QStackedWidget,
     QHeaderView, QSizePolicy,
 )
@@ -90,7 +90,7 @@ def _build_data(w, sidebar_tabs):
     left.setContentsMargins(8, 8, 8, 8)
     left.addWidget(QLabel('<b>Files and calculation steps</b>'))
     from .files_tree import FilesTree
-    w.files_tree = FilesTree()
+    w.files_tree = FilesTree(w._browse_data_arrow)
     w.files_tree.setHeaderHidden(True)
     w.files_tree.setUniformRowHeights(True)
     w.files_tree.currentItemChanged.connect(w._tree_current_changed)
@@ -175,7 +175,9 @@ def _build_result_page(w, centre):
 def _build_inspector(w):
     w.tabs = QTabWidget()
     w.tabs.installEventFilter(w)
-    w.atom_table = QTableWidget(0, 4)
+    from .coordinate_inspector import CoordinateTable
+    w.atom_table = CoordinateTable()
+    w.atom_table.orderChanged.connect(w._sort_coordinates)
     w.atom_table.setHorizontalHeaderLabels(['Atom', 'X (Å)', 'Y (Å)', 'Z (Å)'])
     w.atom_table.horizontalHeaderItem(0).setToolTip('* marks a mixed / partial-occupancy site. Hover a row for all element fractions and vacancy.')
     coordinate_font = w.atom_table.font()
@@ -327,7 +329,7 @@ def _build_footer(w):
 def build_workspace(w):
     """Complete the shell on the GUI thread, without replacing the Data tab."""
     from .atom_panel import AtomPanel
-    from .display_panels import build_style, build_axes, build_labels, build_geometry
+    from .display_panels import build_style, build_axes, build_labels, build_geometry, build_scene, build_view
     sidebar_tabs = w.sidebar_tabs
     centre = w.canvas_stack
     for index in reversed(range(1, sidebar_tabs.count())):
@@ -337,6 +339,7 @@ def build_workspace(w):
     w.atom_panel = AtomPanel()
     w.atom_panel.selectionChanged.connect(w._atom_panel_selected)
     w.atom_panel.appearanceChanged.connect(w._change_atom_appearance)
+    w.atom_panel.elementColorRequested.connect(w.pick_element_colour)
     w.atom_panel.resetRequested.connect(w._reset_atom_appearance)
     sidebar_tabs.addTab(w.atom_panel, 'Atoms')
     w.structure_page = QSplitter(Qt.Orientation.Vertical)
@@ -354,12 +357,12 @@ def build_workspace(w):
         layout.setContentsMargins(10, 12, 10, 10)
         layout.setSpacing(10)
         scroll.setWidget(body)
-        target = w.bottom_control_tabs if title in ('Axes', 'Labels') else sidebar_tabs
+        target = w.bottom_control_tabs if title in ('Axes / Color Bar', 'Labels', 'Scene', 'View') else sidebar_tabs
         target.addTab(scroll, title)
         return layout
 
     build_style(w, control_page('Style'))
-    build_axes(w, control_page('Axes'))
+    build_axes(w, control_page('Axes / Color Bar'))
     build_labels(w, control_page('Labels'))
     field_outer = control_page('Field')
     w._pending_field_layout = field_outer
@@ -375,12 +378,14 @@ def build_workspace(w):
             'Transform coordinates, adjust vacuum and fit a plane')
     for index, tip in enumerate(tips, 1):
         sidebar_tabs.setTabToolTip(index, tip)
-    w.tabs.setTabToolTip(0, 'Double-click XYZ to edit, or an atom name to reveal it in Atoms')
+    w.tabs.setTabToolTip(0, 'Click a heading to sort. Double-click XYZ to edit, or an atom name to reveal it in Atoms.')
     w.selection_tabs.setTabToolTip(0, 'Selected atoms, positions and constraints')
     w.selection_tabs.setTabToolTip(1, 'Save, recall or reorder named atom groups')
     w.selection_tabs.setTabToolTip(2, 'Select by expression, atom number or element index')
     w._install_restored_controls()
     w._install_crystal_controls()
+    build_scene(w, control_page('Scene'))
+    build_view(w, control_page('View'))
     w._init_document_views()
     w._install_annotation_actions()
     w._sync_color_controls()

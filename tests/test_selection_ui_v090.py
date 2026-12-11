@@ -218,7 +218,7 @@ class SelectionWorkflowTests(unittest.TestCase):
         w._pending_paste = Frame(['O'], [[0, 0, 0]])
         self.assertTrue(w._paste_at_click(w.vtk.width() / 2, w.vtk.height() / 2))
         self.assertEqual(w.frame.symbols, ['Si', 'O'])
-        choices = [w.element_combo.itemText(i) for i in range(w.element_combo.count())]
+        choices = sorted(w.atom_panel._groups)
         self.assertEqual(choices, ['O', 'Si'])
 
     def test_restored_rectangle_selection_ignores_hidden_atoms_and_appends(self):
@@ -610,7 +610,7 @@ class SelectionWorkflowTests(unittest.TestCase):
         sizes = w.lower_splitter.sizes()
         self.assertEqual(len(sizes), 3)
         self.assertTrue(all(size >= 200 for size in sizes))
-        self.assertEqual([w.bottom_control_tabs.tabText(i) for i in range(w.bottom_control_tabs.count())], ['Axes','Labels','Boundary'])
+        self.assertEqual([w.bottom_control_tabs.tabText(i) for i in range(w.bottom_control_tabs.count())], ['Axes / Color Bar','Labels','Boundary','Scene','View'])
         self.assertTrue(w.atom_table.verticalHeader().isHidden())
         self.assertLessEqual(w.atom_table.verticalHeader().defaultSectionSize(),
                              max(24, w.atom_table.fontMetrics().height() + 4))
@@ -748,7 +748,7 @@ class SelectionWorkflowTests(unittest.TestCase):
         w = self.window
         from PySide6.QtWidgets import QToolBar
         self.assertEqual([a.text().replace('&', '') for a in w.menuBar().actions()],
-                         ['File', 'Edit', 'View', 'Analysis', 'Help'])
+                         ['File', 'Edit', 'Appearance', 'Analysis', 'Help'])
         self.assertEqual(w.findChildren(QToolBar), [])
         self.assertIn(w.invert_action, w.edit_menu.actions())
         self.assertIn(w.delete_action, w.edit_menu.actions())

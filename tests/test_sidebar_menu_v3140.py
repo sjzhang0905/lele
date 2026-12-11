@@ -11,7 +11,7 @@ def test_menu_is_inside_sidebar_and_canvas_starts_at_the_top(gui):
     w=gui.window;w.resize(1250,800);w.show();gui.app.processEvents()
     assert w.menuWidget() is None
     assert w.menuBar().parentWidget() is w.sidebar_column
-    assert [a.text().replace('&','') for a in w.menuBar().actions()] == ['File','Edit','View','Analysis','Help']
+    assert [a.text().replace('&','') for a in w.menuBar().actions()] == ['File','Edit','Appearance','Analysis','Help']
     assert w.menuBar().width() == w.sidebar_tabs.width() == w.sidebar_column.width()
     canvas_top=w.canvas_stack.mapTo(w,QPoint(0,0)).y()
     menu_top=w.menuBar().mapTo(w,QPoint(0,0)).y()

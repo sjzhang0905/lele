@@ -151,8 +151,6 @@ class StyleQtWorkflowTests(unittest.TestCase):
         window._user_style_presets = window._read_user_style_presets()
         window._build_ui()
         self.addCleanup(window.deleteLater)
-        window.element_combo.addItem('O')
-        window.element_combo.setCurrentText('O')
         return window
 
     @staticmethod
@@ -166,7 +164,7 @@ class StyleQtWorkflowTests(unittest.TestCase):
     def edit_oxygen(self, window, value):
         from lele.app import QColor, QColorDialog
         with patch.object(QColorDialog, 'getColor', return_value=QColor(value)) as dialog:
-            window.pick_element_colour()
+            window.pick_element_colour('O')
         return dialog.call_args.args[0].name()
 
     def save(self, window, name):

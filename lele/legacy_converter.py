@@ -198,7 +198,7 @@ def detect_format(path: Path, *, check_volume: bool = True) -> Detection:
         return Detection('vtst_mode', 'VTST dimer direction')
     if re.match(r'^CENTCAR(?:$|[._ ()-])', upper_name):
         return Detection('vasp_in', 'VTST dimer centre (CENTCAR)')
-    if re.match(r'^OUTCAR(?:$|[._ -])', upper_name) or suffix == '.outcar':
+    if re.match(r'^OUTCAR(?:\d+$|$|[._ -])', upper_name) or suffix == '.outcar':
         return Detection("vasp_out", "VASP OUTCAR")
     if re.match(r'^OSZICAR(?:$|[._ -])', upper_name) or suffix == '.oszicar':
         return Detection("vasp_oszicar", "VASP OSZICAR")

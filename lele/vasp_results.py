@@ -164,7 +164,7 @@ def _metadata(lines):
     # Scan headers/tags together once, rather than re-scanning a long OUTCAR
     # separately for every INCAR tag and species-label convention.
     counts=None;labels={key:[] for key in ('TITEL','POTCAR','VRHFIN')};masses=[];tags={}
-    tag=re.compile(r'\b(NIONS|IBRION|ISIF|ENCUT|EDIFF|EDIFFG|ISPIN|NELECT)\s*=\s*('+NUMBER+r')')
+    tag=re.compile(r'\b(NIONS|IBRION|ISIF|ENCUT|EDIFF|EDIFFG|ISPIN|NELECT|IMAGES|PSTRESS)\s*=\s*('+NUMBER+r')')
     for _,line in scan_lines(lines,'VASP: reading metadata'):
         # All retained OUTCAR metadata includes '=' or ':'; numeric SCF
         # diagnostics can be skipped before header dispatch.
@@ -177,6 +177,8 @@ def _metadata(lines):
                 for token in stripped.split(separator,1)[1].split():
                     symbol=token.split('_')[0].strip(':')
                     if symbol in atomic_numbers:labels[key].append(symbol);break
+        if re.search(r'\bLNEBCELL\s*=\s*\.?(?:T|TRUE)\b', line, re.I):
+            tags['LNEBCELL'] = True
         electrochem.add_settings(line, tags)
         if stripped.startswith('POMASS') and '=' in line:
             candidate=re.findall(NUMBER,line.split('=',1)[1].split(';',1)[0])
@@ -225,6 +227,9 @@ def _read_outcar_segment(lines, offset, results, *, selected_geometry=None):
     stage = CalculationStage(si, ji, name, kind, offset+1, offset+len(lines))
     results.stages.append(stage)
     info = {'poscar_groups': list(zip(species, counts))} if species else {}
+    for key in ('LNEBCELL', 'IMAGES', 'PSTRESS'):
+        if key in tags:
+            info['vasp_'+key.lower()] = tags[key]
     nelect = tags.get('NELECT')
     settings = electrochem.settings(tags)
     info.update(settings)
@@ -296,6 +301,8 @@ def _read_outcar_segment(lines, offset, results, *, selected_geometry=None):
             rows, end = lines.rows(i+1, 6, natoms or None)
             frame = _frame(symbols, rows[:, :3].copy(), cell, info) if len(rows) == natoms else None
             current = VaspStep(ji, source, frame, stage_index=si, cycle=cycle)
+            if ionic_step is not None:
+                current.info['vasp_ionic_step'] = int(ionic_step)
             if settings and frame is not None:
                 current.info.update(settings, **step_electronic)
                 if fermi_records := step_electronic.get('vasp_fermi_records_ev'):
@@ -330,6 +337,16 @@ def _read_outcar_segment(lines, offset, results, *, selected_geometry=None):
                     current.info[key] = number(match[1])
             current.energy_ev = current.info.get(ENERGY_KEY)
             if current.energy_ev is not None:current.info['energy_source'] = ENERGY_LABEL
+        if current is not None and line.lstrip().startswith('NEBCELL:'):
+            label, _, values = line.strip().partition('angle between')
+            if label.startswith('NEBCELL: distance to prev, next image') and values:
+                nums = re.findall(NUMBER, values)
+                if len(nums) == 3:
+                    current.info['ssneb_distances_angle'] = [number(v) for v in nums]
+            elif 'par spring, perp REAL, dneb' in line:
+                nums = re.findall(NUMBER, line.split('dneb',1)[1])
+                if len(nums) == 3:
+                    current.info['ssneb_perp_force'] = number(nums[1])
         if 'reached required accuracy' in line:
             stage.status = 'Converged (printed)'
             if current is not None:

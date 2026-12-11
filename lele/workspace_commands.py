@@ -20,6 +20,7 @@ def document_commands(document, frame, documents, *, editable, batch_running=Fal
         xrd = complete and all(frame.pbc) and valid_lattice(frame)
     any_frames = not batch_running and any(doc.frames for doc in documents)
     vasp_files = (doc for doc in documents if is_vasp_output(doc))
+    multiple_vasp_outputs = next(vasp_files, None) is not None and next(vasp_files, None) is not None
     transitions = loaded and any(s.transitions for s in document.electronic_spectra)
     vibrations = loaded and bool(document.vibrations)
     return {
@@ -49,7 +50,8 @@ def document_commands(document, frame, documents, *, editable, batch_running=Fal
         'dipole_action': geometry or transitions or (loaded and bool(document.dipoles)),
         'overview_action': loaded,
         'bond_statistics_action': atoms,
-        'vasp_neb_action': next(vasp_files, None) is not None and next(vasp_files, None) is not None,
+        'vasp_neb_action': multiple_vasp_outputs,
+        'ssneb_action': multiple_vasp_outputs,
         'cp2k_neb_action': True,  # These commands can select external files.
         'work_function_action': True,
         'esp_action': True,
@@ -128,5 +130,5 @@ def result_hints(commands, curve="Energy / RMS curves"):
     if available:
         hints.append('Analysis → ' + '  ·  '.join(available))
     if commands['dipole_action']:
-        hints.append('View → Dipole → Export dipole data')
+        hints.append('Analysis → Dipole → Export dipole data')
     return '\n'.join(hints)

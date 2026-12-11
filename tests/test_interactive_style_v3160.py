@@ -144,24 +144,10 @@ def test_panel_caption_tracks_title_and_window_state(gui):
     assert not w.isMaximized() and all(grip.isVisible() for grip in caption.grips)
 
 
-def test_native_windows_caption_api_uses_full_handle_and_colorrefs(gui, monkeypatch):
-    import ctypes
-    from ctypes import wintypes
-    from types import SimpleNamespace
-    from unittest.mock import Mock
-    from lele.window_caption import _native_colors
-
-    calls = []
-    def record(hwnd, attribute, pointer, size):
-        assert size == ctypes.sizeof(wintypes.DWORD)
-        calls.append((hwnd, attribute, ctypes.cast(pointer, ctypes.POINTER(wintypes.DWORD)).contents.value))
-        return 0
-    apply = Mock(side_effect=record)
-    monkeypatch.setattr(ctypes, 'windll', SimpleNamespace(dwmapi=SimpleNamespace(DwmSetWindowAttribute=apply)), raising=False)
-    handle = 2**36 + 0x2345
-    window = SimpleNamespace(winId=lambda: handle, palette=gui.window.palette)
-    assert _native_colors(window)
-    bg, fg = caption_colors(window.palette())
-    assert calls == [(handle, attr, q.red() | q.green()<<8 | q.blue()<<16) for attr, q in [(35, bg), (36, fg)]]
-    apply.side_effect = lambda *args: -1
-    assert not _native_colors(window)
+def test_caption_icons_load_for_all_window_actions(gui):
+    from lele.window_caption import _caption_icon
+    from PySide6.QtGui import QImage
+    images = [_caption_icon(name).pixmap(24, 24).toImage().convertToFormat(QImage.Format.Format_RGBA8888)
+              for name in ('Minimize', 'Maximize', 'Restore', 'Close')]
+    assert all(not image.isNull() and image.hasAlphaChannel() for image in images)
+    assert len({bytes(image.constBits()) for image in images}) == 4

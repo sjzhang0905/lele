@@ -1,4 +1,4 @@
-"""Fixed-angle view controls for the Axes tab."""
+"""Fixed-angle view controls for the View tab."""
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QToolButton, QWidget
 
 from .panel_controls import PanelComboBox
