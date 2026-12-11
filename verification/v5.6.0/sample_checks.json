@@ -1,0 +1,106 @@
+{
+  "orca": {
+    "geometries_atoms": 57,
+    "associated_sources": 6,
+    "AVAS_MOs": [
+      140,
+      141,
+      142,
+      143,
+      144
+    ],
+    "AVAS_termination": "ORCA finished by error termination in CASSCF",
+    "methods": {
+      "CASSCF": {
+        "roots": 25,
+        "singlet_minus_triplet_ev": 0.5676519234024219,
+        "root_log_property_max_diff_eh": 4.956746124662459e-11,
+        "ligand_field_splittings_ev": [
+          0.0,
+          0.015,
+          0.164,
+          0.262,
+          2.462
+        ],
+        "fit_rms_ev": 0.04,
+        "F2dd_ev": 11.422,
+        "F4dd_ev": 7.148
+      },
+      "NEVPT2": {
+        "roots": 25,
+        "singlet_minus_triplet_ev": -0.5554591284029031,
+        "root_log_property_max_diff_eh": 0.0,
+        "ligand_field_splittings_ev": [
+          0.0,
+          0.013,
+          0.167,
+          0.224,
+          3.084
+        ],
+        "fit_rms_ev": 0.313,
+        "F2dd_ev": 10.656,
+        "F4dd_ev": 5.675
+      }
+    },
+    "GUI_views_checked": 38
+  },
+  "ssneb": {
+    "images_setting": 7,
+    "steps": [
+      1,
+      77
+    ],
+    "missing_images": [
+      8
+    ],
+    "source_geometry_counts": {
+      "0": 24,
+      "1": 77,
+      "2": 77,
+      "3": 77,
+      "4": 77,
+      "5": 77,
+      "6": 77,
+      "7": 77
+    },
+    "last_step_toten_eV": [
+      -53.45186307,
+      -53.44700553,
+      -56.36389443,
+      -57.74486803,
+      -57.67386028,
+      -57.72900331,
+      -57.66858577,
+      -57.7813075
+    ],
+    "last_step_volume_ang3": [
+      417.6766655189971,
+      417.66538894043356,
+      408.7982313179384,
+      403.11612737856285,
+      407.3506296130344,
+      401.35959429498655,
+      403.02320681156124,
+      397.1635039914906
+    ],
+    "last_step_nebcell_distance": [
+      0.0,
+      0.207234,
+      2.672426,
+      5.151895,
+      7.651142999999999,
+      10.15683,
+      12.668596999999998,
+      15.169508999999998
+    ],
+    "full_path_barriers": null
+  },
+  "desktop": [
+    "Normal file-open queue",
+    "Data right-click association",
+    "Qt plot rendering including both 3D views",
+    "CSV export",
+    "Image selection to main canvas",
+    "Project save and reload"
+  ]
+}

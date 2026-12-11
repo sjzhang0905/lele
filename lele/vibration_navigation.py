@@ -74,6 +74,9 @@ def select_vibration(w, doc_index, analysis_index, mode_index, *, autoplay=True)
     w._refresh_info()
     w._update_gif_action()
     target = w._vibration_tree_items.get(w._active_vibration)
+    head = w.files_tree.topLevelItem(w.current_doc) if target is not None else None
+    if head is not None and not head.isExpanded():
+        target = head
     if target is not None:
         with QSignalBlocker(w.files_tree):
             w.files_tree.setCurrentItem(target)

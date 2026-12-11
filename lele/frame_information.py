@@ -97,6 +97,13 @@ def frame_information(doc, frame, frame_index=0, *, energy_index=None, vibration
             lines.extend(summary_lines(doc.calculation_results, job.index))
             if job.scf_cycles is not None:
                 lines.append(f'Last SCF cycles: {job.scf_cycles}')
+    if doc.ssneb is not None and 'ssneb_image' in frame.info:
+        lines.append(f'SSNEB image {frame.info["ssneb_image"]} · band step {frame.info["ssneb_step"]} · '
+                     f'OUTCAR ionic step {frame.info.get("ssneb_source_step", "?")}')
+        if 'vasp_free_energy_ev' in frame.info:
+            lines.append(f'Free energy TOTEN: {frame.info["vasp_free_energy_ev"]:.9f} eV')
+    if doc.multireference:
+        lines.extend(f'{record.source.name} · {record.status}' for record in doc.multireference)
     if 'stage_index' in frame.info and doc.calculation_results is not None:
         stages=getattr(doc.calculation_results,'stages',[])
         stage_index=frame.info['stage_index']

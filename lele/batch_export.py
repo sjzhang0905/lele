@@ -127,8 +127,8 @@ class BatchExportActions:
     def convert_all_dialog(self):
         try:self._batch_check()
         except ValueError as exc:
-            QMessageBox.information(self, 'Convert all', str(exc));return
-        directory = QFileDialog.getExistingDirectory(self, 'Convert all — output folder', str(self.doc.path.parent))
+            QMessageBox.information(self, 'Export all', str(exc));return
+        directory = QFileDialog.getExistingDirectory(self, 'Export all — output folder', str(self.doc.path.parent))
         if not directory:return
         entries, _ = self._batch_frames()
         from .site_occupancy import is_disordered
@@ -139,8 +139,8 @@ class BatchExportActions:
             policy = 'maximum'
         try:result = self._run_batch_convert(directory, occupancy_policy=policy)
         except Exception as exc:
-            QMessageBox.warning(self, 'Convert all failed', str(exc));return
-        self._batch_feedback('Convert all', result)
+            QMessageBox.warning(self, 'Export all failed', str(exc));return
+        self._batch_feedback('Export all', result)
 
     def export_png_all_dialog(self):
         try:self._batch_check()

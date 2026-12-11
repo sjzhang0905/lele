@@ -1,4 +1,4 @@
-"""Coordinate-axis options for the lower Axes tab."""
+"""Coordinate-axis options for the lower Axes / Color Bar tab."""
 from math import log10
 
 from PySide6.QtCore import Qt, QSignalBlocker, Signal

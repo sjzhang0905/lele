@@ -34,6 +34,7 @@ from .playback_actions import PlaybackActions
 from .restored_actions import RestoredActions
 from .trajectory_actions import TrajectoryAnalysisActions
 from .document_view import DocumentViewActions
+from .frame_scene_actions import FrameSceneActions
 from .crystal_actions import CrystalActions
 from .element_rule_actions import ElementRuleActions
 from .edit_history import EditHistoryActions, frame_snapshot, record_edit
@@ -53,7 +54,7 @@ if TYPE_CHECKING:
 ICON_PATH = Path(__file__).with_name('assets') / 'lele.ico'
 
 
-class LELEWindow(LoadedDocumentActions, BatchExportActions, AnnotationActions,
+class LELEWindow(FrameSceneActions, LoadedDocumentActions, BatchExportActions, AnnotationActions,
                  FragmentActions, SelectionActions, CoordinateUpdateActions, FieldActions,
                  RestoredActions, TrajectoryAnalysisActions, DocumentViewActions,
                  SelectionPlaneActions, CrystalActions, ElementRuleActions,
@@ -193,6 +194,8 @@ class LELEWindow(LoadedDocumentActions, BatchExportActions, AnnotationActions,
         self.vtk.fragmentGestureBegin.connect(self._fragment_begin)
         self.vtk.fragmentGestureMove.connect(self._fragment_move)
         self.vtk.fragmentGestureEnd.connect(self._fragment_end)
+        if hasattr(self.vtk, 'browseRequested'):
+            self.vtk.browseRequested.connect(self._browse_data_arrow)
         if hasattr(self.vtk, 'fragmentSlotRequested'):
             self.vtk.fragmentSlotRequested.connect(self.fragment_slot_shortcut)
         self.axes_widget = vtkOrientationMarkerWidget()
@@ -222,7 +225,7 @@ class LELEWindow(LoadedDocumentActions, BatchExportActions, AnnotationActions,
 
     def open_dialog(self):
         filenames, _ = QFileDialog.getOpenFileNames(self, 'Open calculations, structures or a LELE project', '',
-            'All files (*);;LELE project (*.lele);;VTST dimer (OUTCAR* DIMCAR* CENTCAR* MODECAR* NEWMODECAR* *.dimcar);;XCrySDen structures and scalar grids (*.xsf *.XSF);;CP2K input / restart (input *.inp *.restart *.restart.bak-*);;CP2K output (*.out *.log *.xyz *.mol);;CP2K NEB archive (*.zip)')
+            'All files (*);;LELE project (*.lele);;VTST dimer (OUTCAR* DIMCAR* CENTCAR* MODECAR* NEWMODECAR* *.dimcar);;XCrySDen structures and scalar grids (*.xsf *.XSF);;CP2K input / restart (input *.inp *.restart *.restart.bak-*);;CP2K output (*.out *.log *.xyz *.mol);;ORCA multireference (*.inp *.log *.out *.property.txt);;CP2K NEB archives (*.zip)')
         self.open_paths(filenames)
 
     def open_paths(self, filenames):
@@ -278,37 +281,6 @@ class LELEWindow(LoadedDocumentActions, BatchExportActions, AnnotationActions,
         from .workflow_ui import add_document_tree
         add_document_tree(self, index, new_doc)
 
-    def _tree_current_changed(self, item, _previous):
-        # Both a mouse click and Up/Down/Left/Right navigation change the
-        # tree's current item. itemClicked only covered the first case.
-        if item is None or self._ignore_tree:
-            return
-        data = item.data(0, Qt.ItemDataRole.UserRole)
-        if data:
-            if len(data) > 1 and data[1] == 'energy':
-                doc_index, _, step_index = data
-                self._show_energy_step(doc_index, step_index, item)
-                return
-            if len(data)>1 and data[1]=='series':
-                doc_index,_,indices,position,label=data
-                indices=self._tree_sequences[indices]
-                self._jump_to_result_sequence(self.documents[doc_index],indices[position],indices,label)
-                return
-            if len(data)>1 and data[1]=='analysis':
-                doc_index,_,kind=data
-                if doc_index!=self.current_doc:self.change_frame(0,switch_doc=doc_index)
-                {'vtst_dimer':self.show_dimer_results, 'neb':self.show_neb_results,'goat':self.show_goat_results,'soc':self.show_soc_results,'hessian':self.show_hessian_results}[kind]()
-                return
-            if len(data) >= 3:
-                doc_index, kind, analysis_index, *rest = data
-                self.select_vibration(doc_index, analysis_index, rest[0] if rest else 0)
-                return
-            doc_index, frame_index = data
-            if item.parent() is None:
-                self._return_to_document(doc_index)
-                return
-            self.change_frame(frame_index, switch_doc=doc_index)
-
     def _show_energy_step(self, index, step, item=None):
         from .workflow_ui import energy_tree_item
         self._activate_document(index)
@@ -329,7 +301,7 @@ class LELEWindow(LoadedDocumentActions, BatchExportActions, AnnotationActions,
             item = self.files_tree.topLevelItem(self.current_doc)
         if item is not None:
             with QSignalBlocker(self.files_tree):self.files_tree.setCurrentItem(item)
-        self._refresh_coordinates();self._refresh_element_choices();self._refresh_measurement()
+        self._refresh_coordinates();self._refresh_measurement()
         self.refresh_scene();self._refresh_info();self._update_gif_action()
 
     def _show_structure_canvas(self):
@@ -338,65 +310,6 @@ class LELEWindow(LoadedDocumentActions, BatchExportActions, AnnotationActions,
         if not self._vtk_initialized:
             self.vtk.Initialize()
             self._vtk_initialized = True
-
-    @gui_operation('Preparing structure frame')
-    def change_frame(self, index, *, switch_doc=None, reset_camera=False):
-        if switch_doc not in (None,self.current_doc) or index != self.frame_index:self._end_atom_placement()
-        self._pending_paste=None
-        target = self.current_doc if switch_doc is None else switch_doc
-        if target >= 0:
-            self._activate_document(target)
-        self._energy_only_context = None
-        self._leave_vibration()
-        doc = self.doc
-        if doc is None:
-            return
-        if not doc.frames:
-            self._show_results_only()
-            return
-        from .chemical_analysis import known_net_charge
-        self._show_structure_canvas()
-        self.frame_index = max(0, min(int(index), len(doc.frames) - 1))
-        self.renderer.periodic_preview = None
-        # Keep keyboard navigation, playback, spinbox and mouse clicks in sync.
-        sequence = self._navigation_indices()
-        head = self.files_tree.topLevelItem(self.current_doc)
-        if head is not None:
-            from .workflow_ui import frame_tree_item
-            target=frame_tree_item(self,self.current_doc,sequence,self.frame_index,head)
-            if target is not None and self.files_tree.currentItem() is not target:
-                self._ignore_tree = True
-                try:
-                    self.files_tree.setCurrentItem(target)
-                finally:
-                    self._ignore_tree = False
-        frame = self.frame
-        with QSignalBlocker(self.charge_spin):
-            self.charge_spin.setValue(known_net_charge(frame) or 0)
-        self.charge_spin.setEnabled(True)
-        self.selection = [i for i in self.selection if i < len(frame.symbols)]
-        number = sequence.index(self.frame_index) + 1
-        with QSignalBlocker(self.frame_spin):
-            self.frame_spin.setRange(1, len(sequence))
-            self.frame_spin.setValue(number)
-        self.frame_slider.sync(sequence, number)
-        self.frame_count_label.setText(f'{number} / {len(sequence)}')
-        self.frame_count_label.setToolTip(self.frame.info.get('series_label','Current stage / trajectory'))
-        self._refresh_element_choices()
-        from .core import valid_lattice
-        has_cell = valid_lattice(frame) or any(frame.info.get('neb_display_pbc', ()))
-        self.coordinate_axes.basis.buttons['abc'].setEnabled(has_cell)
-        if not has_cell and self.render_options.axes_basis == 'abc':
-            self.render_options.axes_basis = 'XYZ'
-            self.coordinate_axes.basis.set_value('XYZ')
-        self._set_frame_controls_enabled(len(sequence) > 1)
-        self.play_btn.setEnabled(len(sequence) > 1)
-        self.refresh_scene(reset_camera=reset_camera)
-        self._refresh_coordinates()
-        self._sync_selection_to_table()
-        self._refresh_info()
-        self._update_gif_action()
-        self._refresh_frame_tree_label()
 
     def _geometry_edit_allowed(self):
         if self._alignment_enabled():
@@ -414,13 +327,17 @@ class LELEWindow(LoadedDocumentActions, BatchExportActions, AnnotationActions,
     def _trajectory_table_visible(self, *_):
         if (not self._ignore_table and self._paged_inspector() and
                 self.tabs.currentWidget() is self.atom_table):
-            self._refresh_coordinates()
+            self._refresh_coordinates(refresh_order=False)
 
     def _trajectory_atom_tab_changed(self, *_):
         if self.sidebar_tabs.currentWidget() is self.atom_panel and self._paged_inspector():
             self._refresh_atom_panel()
 
-    def _refresh_coordinates(self):
+    def _sort_coordinates(self):
+        self._refresh_coordinates()
+        self._sync_selection_to_table(preserve_images=True)
+
+    def _refresh_coordinates(self, *, refresh_order=True):
         """Keep coordinate edits and scroll signals out of a model refresh."""
         from .operations import ui_operation
         from .coordinate_inspector import fill_coordinates
@@ -429,25 +346,10 @@ class LELEWindow(LoadedDocumentActions, BatchExportActions, AnnotationActions,
             try:
                 fill_coordinates(self.atom_table, self.frame,
                     editable=self._active_vibration is None and not self._alignment_enabled(),
-                    paged=self._paged_inspector(),
+                    paged=self._paged_inspector(), refresh_order=refresh_order,
                     visible=self.tabs.currentWidget() is self.atom_table)
             finally:
                 self._ignore_table = False
-
-    def _refresh_element_choices(self):
-        """Synchronize the Style element selector with the active frame."""
-        frame = self.frame
-        previously = self.element_combo.currentText()
-        with QSignalBlocker(self.element_combo):
-            self.element_combo.clear()
-            if frame is None:
-                return
-            from .site_occupancy import occupied_elements
-            choices = occupied_elements(frame)
-            self.element_combo.addItems(choices)
-            if choices:
-                self.element_combo.setCurrentText(previously if previously in choices else choices[0])
-        self._sync_color_controls()
 
     def _refresh_after_geometry_edit(self,*,preserve_results=False):
         """Publish new coordinates, selection, rendering and document details."""
@@ -465,14 +367,14 @@ class LELEWindow(LoadedDocumentActions, BatchExportActions, AnnotationActions,
                                     'cartesian_max_force_ev_ang','cartesian_rms_force_ev_ang'):
                             self.frame.info.pop(key,None)
                     self._refresh_frame_tree_label()
-        self._refresh_element_choices()
         self._refresh_coordinates()
         self._sync_selection_to_table()
         self.tabs.setCurrentWidget(self.atom_table)
         if self.selection:
-            first = self.atom_table.item(self.selection[0], 0)
+            row = self.atom_table.row_for(self.selection[0])
+            first = self.atom_table.item(row, 0)
             if first is None:
-                self.atom_table.scrollTo(self.atom_table.model().index(self.selection[0], 0))
+                self.atom_table.scrollTo(self.atom_table.model().index(row, 0))
             else:
                 self.atom_table.scrollToItem(first)
         self.refresh_scene()
@@ -530,66 +432,6 @@ class LELEWindow(LoadedDocumentActions, BatchExportActions, AnnotationActions,
         super().resizeEvent(event)
         self._queue_summary_alignment()
 
-    @gui_operation('Updating structure view')
-    def refresh_scene(self, reset_camera=False):
-        self._ensure_workspace()
-        self._ensure_field_panel()
-        from .window_menus import update_commands
-        update_commands(self)
-        from .camera_views import refresh_crystal_view_actions, rotation_lattice_axes
-        has_lattice = refresh_crystal_view_actions(self)
-        self.rotation_controls.set_available(self.frame is not None,
-                                             ('a', 'b', 'c') if has_lattice else rotation_lattice_axes(self.frame))
-        self._refresh_trajectory_controls()
-        self._refresh_field_controls()
-        self._prepare_analysis_scene()
-        self._update_fitted_plane()
-        if self.frame is None:
-            self._refresh_result_properties()
-            self._refresh_atom_panel()
-            self._refresh_crystal_controls()
-            self._sync_annotations()
-            return
-        self.renderer.options = self.render_options
-        self._refresh_properties()
-        self.renderer.selected = list(self.selection)
-        from .boundary_selection import selected_images
-        images = selected_images(self)
-        self.renderer.selected_image_positions = (
-            [(item.index, item.position(self.frame)) for item in images]
-            if getattr(self, '_selected_atom_images', None) is not None else None)
-        if self._active_vibration is not None:
-            from .core import visible_bonds
-            self.renderer.fixed_bonds = visible_bonds(self.frame, self.render_options.bond_cutoff)
-            self.renderer.set_scene(self._vibration_preview(), None, reset_camera=False)
-        else:
-            self.renderer.fixed_bonds = None
-            scene_frame = self.frame
-            preview = getattr(self, '_rotation_preview', None)
-            if preview is not None:
-                scene_frame = preview.frame_for_scene(scene_frame)
-            from .boundary import BoundaryRangeError
-            from .lattice_tiles import ONE_CELL
-            try:
-                self.renderer.set_scene(scene_frame, self.doc.volume, reset_camera=False, volumes=self.doc.volumes)
-            except BoundaryRangeError as exc:
-                if self.render_options.boundary_bounds == ONE_CELL:
-                    raise
-                self.render_options.boundary_bounds = ONE_CELL
-                self.boundary_panel.set_values(ONE_CELL)
-                self.renderer.set_scene(scene_frame, self.doc.volume, reset_camera=False, volumes=self.doc.volumes)
-                self.statusBar().showMessage(f'Showing one cell. {exc}', 7000)
-        self._refresh_isosurface_style_controls()
-        if self.renderer.field_warnings:
-            self.field_note.setText(self.field_note.text()+'\n'+'\n'.join(dict.fromkeys(self.renderer.field_warnings)))
-        self._sync_annotations()
-        self._apply_document_camera(reset_camera)
-        self._refresh_crystal_controls()
-        self._sync_corner_axes()
-        self.vtk.GetRenderWindow().Render()
-        self._refresh_measurement()
-        self._refresh_atom_panel()
-
     def _paged_inspector(self):
         return self.frame is not None and (len(self.frame.symbols) >= 256 or self._large_trajectory())
 
@@ -604,7 +446,9 @@ class LELEWindow(LoadedDocumentActions, BatchExportActions, AnnotationActions,
         from .atom_appearance import appearance
         component_colors={(i,symbol):appearance(self.frame,i).color or self.renderer._display_color(symbol)
                           for i in range(len(self.frame.symbols)) for symbol in site_species(self.frame,i)}
-        self.atom_panel.set_frame(self.frame, colors, self.selection, component_colors=component_colors,document_key=id(self.doc))
+        element_colors = {symbol: self.renderer._display_color(symbol) for symbol in {s for _, s in component_colors}}
+        self.atom_panel.set_frame(self.frame, colors, self.selection, component_colors=component_colors,
+                                  element_colors=element_colors, document_key=id(self.doc))
 
     def _atom_panel_selected(self, indices):
         if self.frame is None:
@@ -672,6 +516,7 @@ class LELEWindow(LoadedDocumentActions, BatchExportActions, AnnotationActions,
 
     def _sync_selection_to_table(self, *, preserve_images=False):
         if not preserve_images:
+            self._statistics_pair = None
             self._selected_atom_images = None
             self._selected_atom_image_frame = None
         if self.frame is None:
@@ -682,12 +527,12 @@ class LELEWindow(LoadedDocumentActions, BatchExportActions, AnnotationActions,
         self.atom_table.blockSignals(True)
         self.atom_table.clearSelection()
         if len(self.selection) == 1:
-            self.atom_table.selectRow(self.selection[0])
+            self.atom_table.selectRow(self.atom_table.row_for(self.selection[0]))
         elif len(self.selection) > 1:
             from PySide6.QtCore import QItemSelectionModel
             model = self.atom_table.selectionModel()
             for idx in self.selection:
-                index = self.atom_table.model().index(idx, 0)
+                index = self.atom_table.model().index(self.atom_table.row_for(idx), 0)
                 model.select(index, QItemSelectionModel.SelectionFlag.Select |
                              QItemSelectionModel.SelectionFlag.Rows)
         self.atom_table.blockSignals(False)
@@ -697,7 +542,7 @@ class LELEWindow(LoadedDocumentActions, BatchExportActions, AnnotationActions,
 
     def _coordinate_atom_activated(self,item):
         if self.frame is None or item.column()!=0:return
-        index=item.row()
+        index=self.atom_table.atom_at(item.row())
         if not 0<=index<len(self.frame.symbols):return
         self.selection=[index]
         self.renderer.periodic_preview=None
@@ -722,7 +567,8 @@ class LELEWindow(LoadedDocumentActions, BatchExportActions, AnnotationActions,
         if self._ignore_table or self.frame is None:
             return
         self._selected_atom_images = None
-        rows = [x.row() for x in self.atom_table.selectionModel().selectedRows()]
+        self._statistics_pair = None
+        rows = [self.atom_table.atom_at(x.row()) for x in self.atom_table.selectionModel().selectedRows()]
         # QTableWidget selection is unordered; retain prior click order where
         # possible so the first->second alignment direction stays predictable.
         requested, previous = set(rows), set(self.selection)
@@ -889,38 +735,6 @@ class LELEWindow(LoadedDocumentActions, BatchExportActions, AnnotationActions,
                 self.frame, self.frame_index, self.doc.format_name,
                 title=item.data(0, FRAME_LABEL_ROLE), series_step=series_step))
 
-    def build_supercell(self):
-        if self.frame is None or not self._geometry_edit_allowed():
-            return
-        from .supercell_dialog import SupercellDialog
-        dialog = SupercellDialog(self.frame, has_volume=self.doc.volume is not None, parent=self)
-        if dialog.exec() == QDialog.DialogCode.Accepted:
-            self.apply_supercell(dialog.repeats(), wrap=dialog.wrap.isChecked(), growth=dialog.growth())
-
-    def apply_supercell(self, repeats, *, wrap=None, growth='forward'):
-        if self.frame is None or not self._geometry_edit_allowed():
-            return False
-        from .supercell import make_supercell
-        try:
-            frame=self.frame;cutoff=self.render_options.bond_cutoff
-            expanded = run_data_task(self,'Building supercell',lambda:make_supercell(frame,repeats,wrap=wrap,growth=growth,bond_cutoff=cutoff))
-        except (ValueError, TypeError) as ex:
-            QMessageBox.warning(self, 'Could not build supercell', str(ex))
-            return False
-        if tuple(repeats) == (1, 1, 1):
-            return False
-        self.playback.stop(); self.play_btn.setText('Play')
-        self._record_undo()
-        self.doc.frames[self.frame_index] = expanded
-        self.doc.volume = None
-        self.doc.modified = True
-        self.selection.clear()
-        self.change_frame(self.frame_index, reset_camera=growth != 'alternating')
-        self.statusBar().showMessage(
-            f'Supercell {" × ".join(str(n) for n in repeats)}: {len(expanded.symbols):,} atoms. '
-            'Use Export structure to save; Ctrl+Z to undo.', 10000)
-        return True
-
     def rebuild_bonds(self):
         if self.frame is None or not self._geometry_edit_allowed(): return
         from .core import freeze_bonds
@@ -1011,59 +825,6 @@ class LELEWindow(LoadedDocumentActions, BatchExportActions, AnnotationActions,
         self.statusBar().showMessage(
             f'Pair aligned to {axis}; '+('complete periodic structure and cell rotated.' if cell_rotated else 'atomic positions rotated within the fixed cell.'), 6000)
 
-    def configure_coordinate_reorientation(self):
-        if not self._geometry_edit_allowed() or self.frame is None or not self.frame.symbols:return
-        from .reorientation_dialog import ReorientationDialog
-        dialog=ReorientationDialog(self.frame,self.selection,self)
-        if dialog.exec()!=QDialog.DialogCode.Accepted:return
-        try:rotation,translation,center,details=dialog.plan()
-        except ValueError as exc:QMessageBox.warning(self,'Orientation unavailable',str(exc));return
-        self.apply_coordinate_reorientation(rotation,translation,nearest_origin=center,details=details)
-
-    def apply_coordinate_reorientation(self,rotation,translation,*,nearest_origin=None,details=None):
-        if not self._geometry_edit_allowed() or self.frame is None:return
-        from .coordinate_reorientation import transform_complete_frame
-        from .operations import run_data_task
-        before = self._prepare_geometry_edit()
-        source=self.frame.clone()
-        def calculate():
-            transform_complete_frame(source,rotation,translation,nearest_origin=nearest_origin,details=details)
-            return source
-        try:transformed=run_data_task(self,'Reorienting complete crystal',calculate)
-        except (ValueError,IndexError) as exc:
-            self.doc.frames[self.frame_index] = before[2]
-            QMessageBox.warning(self,'Orientation unavailable',str(exc));return
-        record_edit(self, before)
-        self.doc.frames[self.frame_index]=transformed
-        if self.doc.volume is not None:
-            import numpy as np
-            self.doc.volume.origin=self.doc.volume.origin@np.asarray(rotation).T+translation
-            self.doc.volume.voxel_vectors=self.doc.volume.voxel_vectors@np.asarray(rotation).T
-        self.doc.modified=True;self._fragment_gesture=None
-        self._refresh_after_geometry_edit()
-        self.statusBar().showMessage('Origin and axes reset with a proper rotation; coordinates, cell and grid transformed together. Ctrl+Z to undo.',7000)
-
-    def configure_vacuum(self):
-        if not self._geometry_edit_allowed() or self.frame is None:return
-        if self.doc.volume is not None:
-            QMessageBox.warning(self,'Volume grid attached','Open a structure without a fixed volumetric grid to change the periodic cell.');return
-        from .structure_edit_dialogs import VacuumDialog
-        dialog=VacuumDialog(self.frame,self)
-        if dialog.exec()==QDialog.DialogCode.Accepted:self.apply_vacuum(dialog.requested_gap(),dialog.selected_axis())
-
-    def apply_vacuum(self,gap,axis=None):
-        if not self._geometry_edit_allowed() or self.frame is None or self.doc.volume is not None:return
-        from .vacuum import change_vacuum
-        candidate=self.frame.clone()
-        try:result=change_vacuum(candidate,gap,axis)
-        except ValueError as exc:QMessageBox.warning(self,'Vacuum adjustment unavailable',str(exc));return
-        if not result['changed']:
-            self.statusBar().showMessage('Vacuum is unchanged; calculation results preserved.',5000);return
-        self._record_undo();candidate.bond_snapshot=self.frame.bond_snapshot;candidate.periodic_bond_snapshot=self.frame.periodic_bond_snapshot
-        self.doc.frames[self.frame_index]=candidate;self.doc.modified=True;self._refresh_after_geometry_edit()
-        self._refresh_frame_tree_label()
-        self.statusBar().showMessage(f'Vacuum {result["gap"]:.6f} → {gap:.6f} Å; Cartesian coordinates unchanged. Ctrl+Z to undo.',6000)
-
     def _coordinate_edited(self, item):
         if self._ignore_table or item.column() not in (1, 2, 3) or self.frame is None:
             return
@@ -1080,7 +841,7 @@ class LELEWindow(LoadedDocumentActions, BatchExportActions, AnnotationActions,
             return
         frame = self.frame
         self._record_undo()
-        frame.positions[item.row(), item.column() - 1] = number
+        frame.positions[self.atom_table.atom_at(item.row()), item.column() - 1] = number
         self.doc.modified = True
         self._refresh_after_geometry_edit()
 

@@ -1,0 +1,8 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="Release verification">
+  <testsuite name="pytest" tests="3083" failures="0" errors="0" skipped="17">
+    <properties>
+      <property name="report_detail" value="Aggregate of the full release test run" />
+    </properties>
+  </testsuite>
+</testsuites>

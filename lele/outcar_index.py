@@ -12,8 +12,9 @@ _MARKER = re.compile(rb'Iteration\s+\d+\(|free energie of the ion-electron syste
 _SOL_ON = re.compile(rb'\b(?:LSOL|LCEP)\s*=\s*\.?(?:TRUE|T)\b', re.I)
 _SOL_RECORD = re.compile(rb'^\s*(?:number of electron\s|Solvation\s+Ediel_sol|E-fermi\s*:|Fermi energy:|kinetic energy EKIN|kin\. lattice|total energy\s+ETOTAL)', re.I)
 _DIMER_PREFIX = re.compile(rb'^\s*(?:Dimer:|CHAIN:.*(?:Dimer|ICHAIN)|ICHAIN\s*=)', re.I)
+_NEBCELL_RECORD = re.compile(rb'^\s*NEBCELL:\s*(?:distance to prev|par spring, perp REAL)', re.I)
 _DIMER_START = re.compile(r'^\s*(?:Dimer:\s*(?:Itr\s+\d+\s+Rot|Central Point|Input Parameters)|CHAIN:\s*(?:Running the Dimer|Read ICHAIN\s+2\b)|ICHAIN\s*=\s*2\b)', re.I)
-_TAG = re.compile(rb'ions per type|^\s*(?:TITEL|POTCAR|VRHFIN|POMASS)\b|\b(?:NIONS|IBRION|ISIF|ENCUT|EDIFFG?|ISPIN|NELECT|LCEP|LSOL|LSOLOFF|TARGETMU|NESCHEME|NEADJUST|FERMICONVERGE|EB_K|LAMBDA_D_K|TAU)\s*=')
+_TAG = re.compile(rb'ions per type|^\s*(?:TITEL|POTCAR|VRHFIN|POMASS)\b|\b(?:NIONS|IBRION|ISIF|ENCUT|EDIFFG?|ISPIN|NELECT|IMAGES|LNEBCELL|PSTRESS|LCEP|LSOL|LSOLOFF|TARGETMU|NESCHEME|NEADJUST|FERMICONVERGE|EB_K|LAMBDA_D_K|TAU)\s*=')
 # All structural and metadata markers contain a letter other than a decimal exponent.
 _WORD = re.compile(rb'[A-CF-Za-cf-z]')
 _VERSION = re.compile(rb'^\s*vasp\.\d', re.I)
@@ -138,7 +139,7 @@ def _index(stream, size):
                         run.electrochemical = True
                     run.metadata.append(raw.decode('utf-8', errors='replace').rstrip('\r\n'))
                 dimer_line = _DIMER_PREFIX.match(raw)
-            if dimer_line or _MARKER.search(raw) or (run.electrochemical and _SOL_RECORD.match(raw)):
+            if dimer_line or (b'NEBCELL' in raw and _NEBCELL_RECORD.match(raw)) or _MARKER.search(raw) or (run.electrochemical and _SOL_RECORD.match(raw)):
                 local = line-run.start
                 run.numbers.append(local)
                 decoded = raw.decode('utf-8', errors='replace').rstrip('\r\n')

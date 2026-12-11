@@ -1,9 +1,9 @@
 """Give the main window the same neutral gray caption as its Qt panels."""
-import sys
+from pathlib import Path, PureWindowsPath
 
-from PySide6.QtCore import QEvent, QObject, Qt
-from PySide6.QtGui import QColor, QPalette
-from PySide6.QtWidgets import QHBoxLayout, QLabel, QStyle, QToolButton, QWidget
+from PySide6.QtCore import QEvent, QSize, Qt
+from PySide6.QtGui import QColor, QIcon, QPalette
+from PySide6.QtWidgets import QHBoxLayout, QLabel, QSizePolicy, QToolButton, QWidget
 
 
 def caption_colors(palette):
@@ -12,28 +12,47 @@ def caption_colors(palette):
     return QColor(level, level, level), palette.color(QPalette.ColorRole.WindowText)
 
 
-def _native_colors(window):
-    """Windows 11 supports coloring the existing nonclient frame and buttons."""
-    import ctypes
-    from ctypes import wintypes
+def document_title(document):
+    from . import APP_TITLE
+    if document is None:
+        return APP_TITLE
+    original = document.project_original_path or document.path
+    native = Path(original)
+    windows_path = PureWindowsPath(str(original))
+    if native.is_absolute():
+        path = native
+    elif windows_path.is_absolute():
+        path = windows_path
+    else:
+        path = document.path.absolute()
+    if document.ssneb is not None:
+        return f'{APP_TITLE}  ·  {path.name}  —  {path.parent} (SSNEB path)'
+    return f'{APP_TITLE}  ·  {path.name}  —  {path}'
 
-    set_attribute = ctypes.windll.dwmapi.DwmSetWindowAttribute
-    set_attribute.argtypes = [wintypes.HWND, wintypes.DWORD, ctypes.c_void_p, wintypes.DWORD]
-    set_attribute.restype = wintypes.LONG
-    handle = int(window.winId())
-    for attribute, color in zip((35, 36), caption_colors(window.palette())):
-        value = wintypes.DWORD(color.red() | color.green() << 8 | color.blue() << 16)
-        if set_attribute(handle, attribute, ctypes.byref(value), ctypes.sizeof(value)) != 0:
-            return False
-    return True
+
+class _TitleLabel(QLabel):
+    def __init__(self):
+        super().__init__()
+        self.full_title = ''
+        self.setTextFormat(Qt.TextFormat.PlainText)
+        self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+
+    def set_title(self, text):
+        self.full_title = text
+        self.setToolTip(text)
+        self.setAccessibleName(text)
+        self._elide()
+
+    def _elide(self):
+        self.setText(self.fontMetrics().elidedText(self.full_title, Qt.TextElideMode.ElideMiddle, self.width()))
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self._elide()
 
 
-class _NativeCaption(QObject):
-    def eventFilter(self, window, event):
-        if event.type() in (QEvent.Type.Show, QEvent.Type.PaletteChange, QEvent.Type.WinIdChange):
-            if window.windowHandle() is not None and window.isVisible():
-                _native_colors(window)
-        return False
+def _caption_icon(name):
+    return QIcon(str(Path(__file__).with_name('assets') / f'caption_{name.lower()}.png'))
 
 
 class _ResizeEdge(QWidget):
@@ -51,7 +70,7 @@ class _ResizeEdge(QWidget):
 
 
 class PanelCaption(QWidget):
-    """A panel-colored title bar on platforms without a native caption tint."""
+    """Draggable panel caption with parrot window controls and system resize grips."""
     def __init__(self, window):
         window.setWindowFlag(Qt.WindowType.FramelessWindowHint)
         super().__init__(window)
@@ -62,14 +81,13 @@ class PanelCaption(QWidget):
         layout.setContentsMargins(9, 0, 0, 0)
         layout.setSpacing(5)
         self.icon = QLabel()
-        self.title = QLabel()
-        for label in (self.icon, self.title):
-            label.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
-            layout.addWidget(label)
-        layout.addStretch(1)
-        self._button(layout, 'Minimize', QStyle.StandardPixmap.SP_TitleBarMinButton, window.showMinimized)
-        self.maximize = self._button(layout, 'Maximize', QStyle.StandardPixmap.SP_TitleBarMaxButton, self.toggle_size)
-        self._button(layout, 'Close', QStyle.StandardPixmap.SP_TitleBarCloseButton, window.close)
+        self.title = _TitleLabel()
+        self.icon.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        layout.addWidget(self.icon)
+        layout.addWidget(self.title, 1)
+        self._button(layout, 'Minimize', window.showMinimized)
+        self.maximize = self._button(layout, 'Maximize', self.toggle_size)
+        self._button(layout, 'Close', window.close)
         self._refresh()
         e, c = Qt.Edge, Qt.CursorShape
         self.grips = [
@@ -83,11 +101,12 @@ class PanelCaption(QWidget):
         window.installEventFilter(self)
         self._fit()
 
-    def _button(self, layout, name, icon, action):
+    def _button(self, layout, name, action):
         button = QToolButton()
         button.setAccessibleName(name)
         button.setToolTip(name)
-        button.setIcon(self.style().standardIcon(icon))
+        button.setIcon(_caption_icon(name))
+        button.setIconSize(QSize(24, 24))
         button.setAutoRaise(True)
         button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         button.setFixedSize(40, self.height())
@@ -102,14 +121,12 @@ class PanelCaption(QWidget):
         palette.setColor(QPalette.ColorRole.Window, bg)
         palette.setColor(QPalette.ColorRole.WindowText, fg)
         self.setPalette(palette)
-        self.title.setTextFormat(Qt.TextFormat.PlainText)
-        self.title.setText(window.windowTitle())
+        self.title.set_title(window.windowTitle())
         self.icon.setPixmap(window.windowIcon().pixmap(18, 18))
         name = 'Restore' if window.isMaximized() else 'Maximize'
-        icon = QStyle.StandardPixmap.SP_TitleBarNormalButton if window.isMaximized() else QStyle.StandardPixmap.SP_TitleBarMaxButton
         self.maximize.setAccessibleName(name)
         self.maximize.setToolTip(name)
-        self.maximize.setIcon(self.style().standardIcon(icon))
+        self.maximize.setIcon(_caption_icon(name))
 
     def _fit(self):
         window = self.owner
@@ -162,12 +179,4 @@ class PanelCaption(QWidget):
 
 
 def install_caption(window):
-    if sys.platform == 'win32':
-        try:
-            if _native_colors(window):
-                listener = _NativeCaption(window)
-                window.installEventFilter(listener)
-                return listener
-        except (AttributeError, OSError):
-            pass
     return PanelCaption(window)

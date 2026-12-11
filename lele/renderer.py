@@ -105,6 +105,9 @@ class MoleculeRenderer(CrystalRendering):
         self.field_scalar_bars = []
         self.selected: list[int] = []
         self.selected_image_positions = None
+        self.measured_segment = None
+        self._length_sites = set()
+        self._length_images = {}
         self.last_pick_position = None
         self.periodic_preview = None
         self.boundary_display = None
@@ -278,17 +281,21 @@ class MoleculeRenderer(CrystalRendering):
         if polyhedral:self._render_polyhedra()
         report(2)
         self._length_segments = []
+        self._length_sites = set(self.selected) if self.options.bond_lengths else set()
+        self._length_images = {}
+        if self._length_sites and self.selected_image_positions is not None:
+            for atom, point in self.selected_image_positions:
+                displayed = np.asarray(point) @ self.display_rotation + self.display_translation
+                self._length_images.setdefault(atom, []).append(displayed)
         if self.options.bonds:
             self._bonds(frame)
             if self.periodic_preview is not None and not boundary:
                 self._periodic_fragment_bonds(frame)
-        if self.options.bond_lengths:
-            selected = self.selected_image_positions
-            if selected and len(selected) == 2:
-                p, q = (np.asarray(point) @ self.display_rotation + self.display_translation for _, point in selected)
-                self._length_segments.append((p, q))
-            elif len(self.selected) == 2 and all(0 <= i < len(self.frame.symbols) for i in self.selected):
-                self._length_segments.append(tuple(self.frame.positions[self.selected]))
+        if self.measured_segment is not None:
+            p, q = self.measured_segment
+            self._length_segments.append((p @ self.display_rotation + self.display_translation,
+                                          q @ self.display_rotation + self.display_translation))
+        if self._length_segments:
             from .bond_length_labels import add_length_labels
             add_length_labels(self, self._length_segments)
         if self.options.hydrogen_bonds or frame.hbond_added:
@@ -499,6 +506,21 @@ class MoleculeRenderer(CrystalRendering):
             self.drag_bond_points.append((points, records[:, :2].astype(np.intp), records[:, 2:]))
         return self._add_actor(actor)
 
+    def _label_selected_bond(self, frame, a, b, p, q):
+        display = self.boundary_display
+        i, j = (display.source_indices[a], display.source_indices[b]) if display is not None else (a, b)
+        if i not in self._length_sites or j not in self._length_sites:
+            return
+        if self._length_images:
+            for atom, endpoint in ((i, p), (j, q)):
+                if not any(np.allclose(endpoint, point, rtol=0, atol=1e-6)
+                           for point in self._length_images.get(atom, ())):
+                    return
+        elif i == j:
+            return
+        if any(self._atom_style(frame, atom) != 'Space filling' for atom in (a, b)):
+            self._length_segments.append((p, q))
+
     def _bonds(self, frame):
         groups = defaultdict(list)
         endpoints = defaultdict(list)
@@ -508,8 +530,8 @@ class MoleculeRenderer(CrystalRendering):
             if opacity == 0:
                 continue
             p, q = frame.positions[a], frame.positions[b]
-            if self.options.bond_lengths and any(self._atom_style(frame, atom) != 'Space filling' for atom in (a, b)):
-                self._length_segments.append((p, q))
+            if self._length_sites:
+                self._label_selected_bond(frame, a, b, p, q)
             m = (p + q) * 0.5
             for i,start,end in ((a,p,m),(b,m,q)):
                 mode=self._atom_style(frame,i)
@@ -561,8 +583,8 @@ class MoleculeRenderer(CrystalRendering):
                 continue
             p = preview.image_positions[i] @ self.display_rotation + self.display_translation
             q = preview.image_positions[j] @ self.display_rotation + self.display_translation
-            if self.options.bond_lengths and any(self._atom_style(frame, atom) != 'Space filling' for atom in (i, j)):
-                self._length_segments.append((p, q))
+            if self._length_sites:
+                self._label_selected_bond(frame, i, j, p, q)
             midpoint = (p + q) / 2
             for atom,start,end in ((i,p,midpoint),(j,midpoint,q)):
                 mode=self._atom_style(frame,atom)

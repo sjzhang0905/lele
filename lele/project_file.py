@@ -22,7 +22,8 @@ SCHEMA = 2
 MODULES = ('core', 'render_options', 'atom_appearance', 'calculation_results',
     'vasp_results', 'orca_scan', 'orca_neb', 'orca_goat', 'orca_soc', 'gaussian_properties',
     'trajectory_analysis', 'selection_geometry', 'periodic_geometry','cp2k_results','qe_results','qe_phonons',
-    'siesta_results', 'gaussian_basis', 'binary_wavefunctions','nmr','annotations')
+    'siesta_results', 'gaussian_basis', 'binary_wavefunctions','nmr','annotations',
+    'orca_multireference', 'ssneb')
 
 
 def data_types():

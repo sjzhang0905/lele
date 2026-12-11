@@ -35,7 +35,7 @@ def test_manual_mixed_edit_updates_atoms_coordinates_palette_footer_and_legend(g
     assert w.atom_table.rowCount()==4 and w.atom_table.item(0,0).text()==f'1 {representative}*'
     assert 'Ni' in w.atom_table.item(0,0).toolTip() and 'vacancy 0.1' in w.atom_table.item(0,1).toolTip()
     np.testing.assert_allclose([[float(w.atom_table.item(i,c).text()) for c in (1,2,3)] for i in range(4)],old_positions)
-    assert 'Ni' in [w.element_combo.itemText(i) for i in range(w.element_combo.count())]
+    assert 'Ni' in w.atom_panel._groups
     assert 'Ni' in {sample['symbol'] for sample in legend_samples(w.renderer)}
     assert 'Ni' in w.summary_label.text() and 'Atoms 4' in w.summary_label.text()
     assert 'unknown' in w.summary_label.text().lower()

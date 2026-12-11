@@ -58,11 +58,14 @@ def band_sources(anchor):
             with zipfile.ZipFile(stream) as archive:
                 members = []
                 projects = set()
+                has_outcar = False
                 for item in archive.infolist():
                     check_load_cancelled()
                     path = PurePosixPath(item.filename.replace('\\', '/'))
                     if item.is_dir() or '__MACOSX' in path.parts or path.name.startswith('._'):
                         continue
+                    if path.name.upper().startswith('OUTCAR') or path.suffix.lower() == '.outcar':
+                        has_outcar = True
                     pos = POSITIONS.fullmatch(path.name)
                     if not (pos or ENERGIES.fullmatch(path.name) or _input(path.name)):
                         continue
@@ -71,6 +74,9 @@ def band_sources(anchor):
                     if pos:
                         projects.add((path.parent, pos[1]))
                     members.append((item, path))
+                if not projects and has_outcar:
+                    raise ValueError('For VASP SSNEB, extract and load the individual OUTCAR files, '
+                                     'then choose Analysis → VASP SSNEB from loaded outputs.')
                 if len(projects) != 1:
                     raise ValueError('Select a ZIP with one CP2K -pos-Replica_nr_… XYZ series. '
                                      'For multiple calculations, unpack and select one project.')

@@ -148,6 +148,11 @@ def _read_detected(path, detection, max_frames):
     note = ''
     volume = None
 
+    if kind == 'orca_in':
+        from .orca_multireference_files import read_multireference_input
+        parsed = read_multireference_input(path)
+        if parsed is not None:
+            return parsed
     if kind == 'vasp_in':
         from .poscar_input import simple_poscar
         frame = simple_poscar(path)
@@ -254,9 +259,13 @@ def _read_detected(path, detection, max_frames):
             if ensembles and not frames:
                 frames=[Frame([],np.empty((0,3)),info={'missing_geometry':True})]
                 note='Analysis-only ensemble: no printed or companion geometry was found.'
-        if frames and not results.periodic_geometry_seen:
+        multireference = []
+        if kind == 'orca_out':
+            from .orca_multireference import read_multireference_log
+            multireference = read_multireference_log(path, results.jobs)
+        if (frames or multireference) and not results.periodic_geometry_seen:
             return _with_output_vibrations(Document(path,detection.label,frames,note=note,
-                calculation_results=results),kind)
+                calculation_results=results, multireference=multireference),kind)
 
     if kind == 'siesta_out':
         from .siesta_trajectory import load_siesta_history
@@ -365,6 +374,16 @@ def load_document(filename: str | Path, max_frames: int | None = MAX_FRAMES, *, 
 
 def _load_complete_document(filename, max_frames):
     path=Path(filename).expanduser().resolve()
+    if path.name.lower().endswith('.property.txt'):
+        from .orca_multireference_files import read_property
+        document = read_property(path)
+        if document is not None:
+            return document
+    if path.name.lower().endswith('.lft.inp'):
+        from .orca_multireference_files import read_multireference_input
+        document = read_multireference_input(path)
+        if document is not None:
+            return document
     if path.suffix.lower() == '.zip':
         from .cp2k_neb import read_cp2k_neb
         return read_cp2k_neb(path, max_images=max_frames).document()

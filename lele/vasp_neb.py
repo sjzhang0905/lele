@@ -28,6 +28,12 @@ def natural_path_key(document_or_path):
                  for part in re.split(r'(\d+)', value))
 
 
+def same_source_geometry(frame, original):
+    return (original.symbols == frame.symbols and tuple(original.pbc) == tuple(frame.pbc)
+            and np.allclose(original.cell, frame.cell, atol=2.e-5, rtol=0)
+            and np.allclose(original.positions, frame.positions, atol=2.e-5, rtol=0))
+
+
 def _geometry_matches_source(document, frame, index):
     """Prevent retained raw metadata from reviving an edited geometry's energy."""
     results = getattr(document, 'calculation_results', None)
@@ -40,13 +46,7 @@ def _geometry_matches_source(document, frame, index):
                        or (source_line is not None and getattr(s, 'source_line', None) == source_line))]
     if not candidates:
         return None
-    for step in candidates:
-        original = step.geometry
-        if (original.symbols == frame.symbols and tuple(original.pbc) == tuple(frame.pbc)
-                and np.allclose(original.cell, frame.cell, atol=2.e-5, rtol=0)
-                and np.allclose(original.positions, frame.positions, atol=2.e-5, rtol=0)):
-            return True
-    return False
+    return any(same_source_geometry(frame, step.geometry) for step in candidates)
 
 
 def build_neb_path(documents, energy='E0'):

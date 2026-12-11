@@ -104,11 +104,16 @@ class DocumentViewActions:
         if cancel_interaction is not None:
             cancel_interaction()
         self._remember_document_view()
+        if self._active_vibration is not None:
+            self._leave_vibration()
+        self._energy_only_context = None
         state = self._document_views.get(id(document))
         if state is None:
             state = self._new_document_view(document)
             self._document_views[id(document)] = state
         self.current_doc = index
+        from .window_caption import document_title
+        self.setWindowTitle(document_title(document))
         # Widget synchronization can inspect the active frame before the
         # caller's change_frame() has assigned its requested index.
         self.frame_index = min(state.frame_index, max(0, len(document.frames)-1))
@@ -120,7 +125,8 @@ class DocumentViewActions:
         if self.renderer is not None:
             self.renderer.begin_document(self.render_options)
         self.selection.clear()
-        self._selected_atom_images = None
+        self._statistics_pair = None
+        self._selected_atom_images = self._selected_atom_image_frame = None
         self._fragment_gesture = None
         self._pending_paste = None
         self.cancel_pointer_action()
@@ -173,27 +179,36 @@ class DocumentViewActions:
             self.crystal_panel.set_values(opts)
         self.fitted_plane_controls.set_values(opts.fitted_plane_style)
 
-    def _apply_document_camera(self, reset_camera):
+    def _apply_document_camera(self, reset_camera=False, *, request=None):
+        if request is None:
+            from .frame_scene import CameraRequest
+            request = CameraRequest.capture(self, reset_camera)
         # Restore after constructing the target scene, so neither fit-to-window
         # nor a frequency/Boundary refresh can overwrite a returning view.
-        if self._pending_view_camera is not None:
+        if request.saved is not None:
+            if self._pending_view_camera is not request.saved:
+                return  # A nested redraw already restored this view.
             camera = self.scene.GetActiveCamera()
-            camera.DeepCopy(self._pending_view_camera)
+            camera.DeepCopy(request.saved)
             # vtkCamera.DeepCopy does not advance the destination MTime.
             # OpenGL can therefore retain the preceding file's projection
             # until the first mouse gesture modifies the camera. Invalidate
             # its render caches explicitly while keeping the camera identity.
             camera.Modified()
             self._pending_view_camera = None
-        elif self._view_fit_pending:
+        elif request.fit_new_document:
+            if not self._view_fit_pending:
+                return
             # Reset properties that fitting bounds alone leaves behind, including
             # a previous project's off-centre projection or custom view angle.
             from vtkmodules.vtkRenderingCore import vtkCamera
             camera = self.scene.GetActiveCamera()
             camera.DeepCopy(vtkCamera())
             camera.Modified()
-            self._set_projection_mode('Isometry')
-        elif reset_camera:
+            from .camera_views import align_window_camera
+            if not align_window_camera(self, 'a', render=False):
+                self._set_projection_mode('Isometry')
+        elif request.reset:
             self._set_projection_mode('Isometry')
         elif (self._active_vibration is not None or self.render_options.dipole_mode != 'Off'
               or (self.doc.volume is not None and self.render_options.show_volume)

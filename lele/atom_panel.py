@@ -40,6 +40,7 @@ class ColorSwatchDelegate(QStyledItemDelegate):
 class AtomPanel(QWidget):
     selectionChanged = Signal(list)
     appearanceChanged = Signal(list, dict)
+    elementColorRequested = Signal(str)
     resetRequested = Signal(list)
 
     def __init__(self, parent=None):
@@ -157,7 +158,7 @@ class AtomPanel(QWidget):
         rows = self.tree.selectionModel().selectedRows(0)
         return sorted({i for row in rows for i in self._item_indices(self.tree.itemFromIndex(row))})
 
-    def set_frame(self, frame, colors=(), selection=(), *, component_colors=None, document_key=None):
+    def set_frame(self, frame, colors=(), selection=(), *, component_colors=None, element_colors=None, document_key=None):
         from .site_occupancy import site_species,description,component_rows
         from .core import colour
         expanded={symbol for symbol,item in self._groups.items() if item.isExpanded()}
@@ -221,7 +222,9 @@ class AtomPanel(QWidget):
                     item.setText(2,str(round((1-style.opacity)*100)))
                     item.setTextAlignment(2,Qt.AlignmentFlag.AlignCenter)
                     item.setText(3,percent);item.setTextAlignment(3,Qt.AlignmentFlag.AlignCenter)
-                for parent in self._groups.values():
+                for symbol, parent in self._groups.items():
+                    parent.setData(1, Qt.ItemDataRole.DecorationRole, QColor((element_colors or {}).get(symbol, colour(symbol))))
+                    parent.setToolTip(1, f'Double-click to edit the default color for {symbol}.')
                     visible=[appearance(frame,i).visible for i in self._item_indices(parent)]
                     parent.setCheckState(0,Qt.CheckState.Checked if all(visible) else
                                          Qt.CheckState.Unchecked if not any(visible) else Qt.CheckState.PartiallyChecked)
@@ -315,8 +318,10 @@ class AtomPanel(QWidget):
         if color.isValid():
             self._emit_patch({'color': color.name()})
 
-    def _double_clicked(self, _item, column):
-        if column == 1:
+    def _double_clicked(self, item, column):
+        if column == 1 and item.parent() is None:
+            self.elementColorRequested.emit(item.data(0, COMPONENT_ROLE))
+        elif column == 1:
             self.choose_color()
         elif column == 2:
             self.transparency_spin.setFocus()

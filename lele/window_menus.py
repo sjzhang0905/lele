@@ -21,7 +21,7 @@ def install_menus(w):
     bar = w.menuBar()
     w.file_menu = bar.addMenu('&File')
     w.edit_menu = bar.addMenu('&Edit')
-    w.view_menu = bar.addMenu('&View')
+    w.view_menu = bar.addMenu('&Appearance')
     w.analysis_menu = bar.addMenu('&Analysis')
     w.help_menu = bar.addMenu('&Help')
     _file(w, w.file_menu)
@@ -47,11 +47,18 @@ def _file(w, menu):
     w.png_action = _add(w, menu, 'Save PNG…', w.save_png, 'Ctrl+S')
     w.gif_action = _add(w, menu, 'Export animation GIF…', w.save_gif)
     menu.addSection('All loaded structures')
-    w.convert_all_action = _add(w, menu, 'Convert all…', w.convert_all_dialog)
+    w.convert_all_action = _add(w, menu, 'Export all…', w.convert_all_dialog)
     w.export_png_all_action = _add(w, menu, 'Save all views as PNG…', w.export_png_all_dialog)
     for action in menu.actions()[1:]:
         if not action.isSeparator():
             action.setEnabled(False)
+
+    def save_defaults(reset=False):
+        from .overall_settings import save
+        save(w, reset=reset)
+    overall = menu.addMenu('Overall settings')
+    _add(w, overall, 'Save current display as defaults', save_defaults)
+    _add(w, overall, 'Restore factory defaults', lambda: save_defaults(reset=True))
 
 
 def _edit(w, menu):
@@ -73,15 +80,15 @@ def _edit(w, menu):
     w.cancel_pointer_action_key = _add(w, menu, 'Cancel pointer tool', w.cancel_pointer_action, 'Esc')
 
     menu.addSection('Atoms and bonds')
-    w.add_atom_action = _add(w, menu, 'Add atom…', w.choose_atom_to_add)
+    w.add_atom_action = _add(w, menu, 'Add atom…', w.choose_atom_to_add, 'Insert')
     w.copy_action = _add(w, menu, 'Copy selected atoms', w.copy_selected_atoms, 'Ctrl+C')
     w.paste_action = _add(w, menu, 'Paste atoms at next click', w.begin_paste_atoms, 'Ctrl+V')
     w.delete_action = _add(w, menu, 'Delete selection', w._delete_shortcut, 'Delete')
     w.apply_coordinates_action = _add(w, menu, 'Apply new coordinates…', w.apply_new_coordinates_dialog)
     def displace_selected():
         from .position_edits import apply
-        apply(w)
-    w.random_displace_action = _add(w, menu, 'Randomly displace selected atoms (0.05 Å)', displace_selected)
+        apply(w, distance=w.displacement_spin.value())
+    w.random_displace_action = _add(w, w, 'Randomly displace selected atoms', displace_selected)
     fixed = menu.addMenu('Constraints')
     w.fix_atoms_action = _add(w, fixed, 'Fix selected atoms',
                               lambda: w.set_selected_atoms_fixed(True), 'Ctrl+F')
@@ -104,29 +111,21 @@ def _edit(w, menu):
 
 def _view(w, menu):
     from .lighting import LIGHT_NAMES
-    w.fit_action = _add(w, menu, 'Fit to window', w.reset_camera)
-    w.isometric_action = _add(w, menu, 'Isometric view', w.isometric_view)
-    projection = menu.addMenu('Projection')
+    w.fit_action = _add(w, w, 'Fit to window', w.reset_camera)
+    w.isometric_action = _add(w, w, 'Isometric view', w.isometric_view)
     w.projection_group = QActionGroup(w)
     w.projection_actions = {}
     for mode in ('Orthographic', 'Perspective'):
-        action = _add(w, projection, mode, lambda m=mode: w.set_projection(m))
+        action = _add(w, w, mode, lambda m=mode: w.set_projection(m))
         action.setCheckable(True)
         w.projection_group.addAction(action)
         w.projection_actions[mode] = action
     w.projection_actions['Orthographic'].setChecked(True)
-    menu.addSection('Look along axis')
     w.axis_actions = {}
     for axis in 'XYZabc':
-        action = _add(w, menu, axis, lambda a=axis: w.align_camera(a))
+        action = _add(w, w, axis, lambda a=axis: w.align_camera(a))
         action.setStatusTip(f'View from +{axis} without changing coordinates')
         w.axis_actions[axis] = action
-    def save_defaults(reset=False):
-        from .overall_settings import save
-        save(w, reset=reset)
-    overall = menu.addMenu('Overall settings')
-    _add(w, overall, 'Save current display as defaults', save_defaults)
-    _add(w, overall, 'Restore factory defaults', lambda: save_defaults(reset=True))
     menu.addSection('Scene')
     lights = menu.addMenu('Lighting')
     w.light_actions = []
@@ -136,25 +135,27 @@ def _view(w, menu):
         action.setChecked(w.render_options.light_enabled[i])
         action.toggled.connect(lambda checked, index=i: w._set_light_enabled(index, checked))
         w.light_actions.append(action)
-    w.atom_legend_action = _add(w, menu, 'Atom legend…', w.show_atom_legend)
-    w.dipole_action = _add(w, menu, 'Dipole…', lambda: w._show_settings_window(w.dipole_window))
+    w.atom_legend_action = _add(w, w, 'Atom legend…', w.show_atom_legend)
     text = menu.addMenu('Canvas text')
     w.add_text_action = _add(w, text, 'Add text…', w.add_canvas_text)
     w.edit_text_action = _add(w, text, 'Edit selected text…', w.edit_canvas_text)
     w.delete_text_action = _add(w, text, 'Delete selected text', w.delete_canvas_text)
     w.manage_text_action = _add(w, text, 'Choose text…', w.choose_canvas_text)
     for action in (*text.actions(), *w.axis_actions.values(), w.atom_legend_action,
-                   w.dipole_action, w.fit_action, w.isometric_action):
+                   w.fit_action, w.isometric_action):
         action.setEnabled(False)
     w.projection_group.setEnabled(False)
 
 
 def _analysis(w, menu):
+    w.dipole_action = _add(w, menu, 'Dipole…', lambda: w._show_settings_window(w.dipole_window))
     w.overview_action = _add(w, menu, 'Calculation overview…', w.show_calculation_overview)
     menu.addSection('Structure and paths')
     w.bond_statistics_action = _add(w, menu, 'Bond-length statistics…', w.show_bond_statistics)
     w.vasp_neb_action = _add(w, menu, 'VASP NEB from loaded outputs…', w.show_vasp_neb)
     w.vasp_neb_action.setStatusTip('Load two or more VASP output structures in Data')
+    w.ssneb_action = _add(w, menu, 'VASP SSNEB from loaded outputs…', w.show_ssneb)
+    w.ssneb_action.setStatusTip('Choose the loaded OUTCAR files for one variable-cell band')
     w.cp2k_neb_action = _add(w, menu, 'CP2K NEB path…', w.show_cp2k_neb)
     w.goat_action = _add(w, menu, 'GOAT conformer ensemble…', w.show_goat_results)
     w.hessian_action = _add(w, menu, 'Hessian history…', w.show_hessian_results)

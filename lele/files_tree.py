@@ -118,10 +118,21 @@ class FileModel(QStandardItemModel):
 class FilesTree(QTreeView):
     currentItemChanged = Signal(object, object)
 
-    def __init__(self):
+    def __init__(self, browse=None):
         super().__init__()
+        self._browse = browse
         self.setModel(FileModel(0, 1, self))
         self.setEditTriggers(QTreeView.EditTrigger.NoEditTriggers)
+
+    def keyPressEvent(self, event):
+        if (event.modifiers() == Qt.KeyboardModifier.NoModifier and
+                event.key() in (Qt.Key.Key_Up, Qt.Key.Key_Down)):
+            current = self.currentItem()
+            offset = -1 if event.key() == Qt.Key.Key_Up else 1
+            if current is not None and self._browse and self._browse(offset, tree_item=current):
+                event.accept()
+                return
+        super().keyPressEvent(event)
 
     def _item(self, index):
         if not index.isValid():

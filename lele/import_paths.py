@@ -113,6 +113,8 @@ def is_folder_import_candidate(path):
     if (_VASP_NAME.match(name) or _VASP_FIELD.search(name) or upper.startswith('PARCHG')
             or upper == 'VASPRUN.XML' or suffix in ('.outcar', '.oszicar', '.xdatcar', '.dimcar')):
         return True
+    if name.lower().endswith(('.property.txt', '.lft.inp')) or re.fullmatch(r'OUTCAR[0-9]+', upper):
+        return True
     if name.endswith(('.NEB.log', '.interp', '.interp.final')):
         return True
     probe = (suffix in _PROBE_SUFFIXES or re.search(r'\.restart\.bak-\d+$', name, re.I))

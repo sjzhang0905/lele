@@ -61,13 +61,6 @@ class StyleActions:
             set_color_swatch(self.bg_btn, opts.background, 'Background color')
         if hasattr(self, 'label_color_btn'):
             set_color_swatch(self.label_color_btn, opts.label_color, 'Label text color')
-        if hasattr(self, 'element_color_btn'):
-            from .style_presets import element_palette_color
-            symbol = self.element_combo.currentText()
-            set_color_swatch(self.element_color_btn,
-                             element_palette_color(opts, symbol) if symbol else None,
-                             (symbol + ' color') if symbol else 'Element color')
-            self.element_color_btn.setEnabled(bool(symbol))
 
     def _choose_style_preset(self, _index):
         key = self.preset_combo.currentData()
@@ -184,8 +177,7 @@ class StyleActions:
         if self.frame is not None:
             self.refresh_scene()
 
-    def pick_element_colour(self):
-        symbol = self.element_combo.currentText()
+    def pick_element_colour(self, symbol):
         if not symbol:
             return
         colors = self.render_options.element_colors

@@ -49,11 +49,6 @@ class SelectionPlaneActions:
         self.plane_align_btn.setEnabled(False)
         self.plane_align_btn.clicked.connect(self.align_selected_plane)
         plane_layout.addWidget(self.plane_align_btn)
-        plane_help = QLabel(
-            'Rotate the complete structure, cell and attached grid.\n'
-            'Atomic deviations from the plane are preserved. Ctrl+Z to undo.')
-        plane_help.setWordWrap(True)
-        plane_layout.addWidget(plane_help)
         edit_outer.addWidget(plane_group)
 
     def _update_fitted_plane(self):

@@ -51,17 +51,18 @@ class BoundaryPanel(QWidget):
         grid.setAlignment(Qt.AlignmentFlag.AlignLeft)
         layout.addLayout(grid)
         self.spins = []
-        for column, text in enumerate(('Cells', 'Start', 'End (cell limit)')):
-            grid.addWidget(QLabel(text), 0, column)
+        for row_index, text in enumerate(('Start', 'End'), 1):
+            grid.addWidget(QLabel(text), row_index, 0)
         for axis, name in enumerate(('a / x', 'b / y', 'c / z')):
-            grid.addWidget(QLabel(name), axis + 1, 0)
+            grid.addWidget(QLabel(name), 0, axis + 1)
             pair = []
             for column, value in enumerate((0, 1)):
                 spin = QDoubleSpinBox()
                 spin.setDecimals(3);spin.setRange(-100, 101);spin.setSingleStep(1)
                 spin.setValue(value)
                 spin.setKeyboardTracking(False)
-                grid.addWidget(spin, axis + 1, column + 1)
+                spin.setAccessibleName(f"{name} {('start', 'end')[column]}")
+                grid.addWidget(spin, column + 1, axis + 1)
                 pair.append(spin)
             self.spins.append(pair)
 

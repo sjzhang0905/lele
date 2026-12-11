@@ -95,8 +95,7 @@ class BondStatistics(QDialog):
         for label,w in [('Minimum',self.low),('Maximum',self.high)]:
             form.addRow(label,w)
         form.addRow(self.bonded)
-        self.canvas_lengths = QCheckBox('Show bond lengths and selected distance on canvas')
-        self.canvas_lengths.setChecked(parent.render_options.bond_lengths)
+        self.canvas_lengths = QCheckBox('Show the selected pair distance on canvas')
         self.canvas_lengths.toggled.connect(self.toggle_canvas_lengths)
         form.addRow(self.canvas_lengths)
         self.summary=SummaryLine()
@@ -132,9 +131,11 @@ class BondStatistics(QDialog):
         index = window._document_index(self.document)
         if index is None:
             return
-        if window.doc is not self.document:
-            window.change_frame(self.frame_index, switch_doc=index)
-        window.bond_length_check.setChecked(enabled)
+        if enabled:
+            self.select_pair(self.table.currentIndex())
+        elif window.doc is self.document:
+            window._statistics_pair = None
+            window.refresh_scene()
 
     def copy_summary(self):
         if self.timer.isActive():
@@ -197,7 +198,7 @@ class BondStatistics(QDialog):
             window._pause_selection_playback()
             if window.doc is not self.document or window.frame_index != self.frame_index or window._active_vibration is not None:
                 window.change_frame(self.frame_index, switch_doc=doc_index)
-        select_bond_images(window, i, j, shift)
+        select_bond_images(window, i, j, shift, measure=self.canvas_lengths.isChecked())
         current = np.linalg.norm(live.positions[j] + np.asarray(shift) @ live.cell - live.positions[i])
         self.note.setText(f'Selected atoms {i + 1} and {j + 1} · {current:.6f} Å'
                           + (f' (snapshot {distance:.6f} Å)' if not np.isclose(current, distance, rtol=0, atol=5e-7) else ''))

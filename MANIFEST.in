@@ -37,3 +37,7 @@ include docs/LELE_v5.2.0_COHP.png
 recursive-include verification/v5.3.0 *.json *.xml *.py
 recursive-include verification/v5.4.0 *.json *.xml
 recursive-include verification/v5.5.0 *.json *.xml
+recursive-include verification/v5.6.0 *.json *.xml
+include docs/LELE_v5.6.0_samples.png
+recursive-include verification/v5.6.1 *.json *.xml
+recursive-include verification/v5.7.0 *.json *.xml

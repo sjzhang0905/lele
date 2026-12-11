@@ -121,7 +121,7 @@ class WelcomeTests(unittest.TestCase):
         self.assertIsNone(window.renderer.source_frame)
         self.assertEqual(window.scene.GetViewProps().GetNumberOfItems(), 0)
         self.assertEqual(page.title_label.text(), APP_NAME)
-        self.assertEqual(page.full_name_label.text(), APP_FULL_NAME)
+        self.assertEqual(page.full_name_label.accessibleName(), APP_FULL_NAME)
         self.assertEqual(page.version_label.text(), f'Version {__version__}')
         self.assertIn(APP_CONTACT_EMAIL, page.contact_label.text())
         self.assertIn('mailto:' + APP_CONTACT_EMAIL, page.contact_label.text())
@@ -400,7 +400,7 @@ class WelcomeTests(unittest.TestCase):
             self.assertEqual(page._columns, columns)
             if columns == 4:
                 from lele.welcome import SHORTCUT_GROUPS
-                self.assertEqual([len(rows) for _, rows in SHORTCUT_GROUPS[1:3]], [7, 7])
+                self.assertEqual([len(rows) for _, rows in SHORTCUT_GROUPS[1:3]], [8, 7])
                 for column, group in enumerate(page.shortcut_groups):
                     self.assertIs(page.shortcut_grid.itemAtPosition(0, column).widget(), group)
             self.assertLessEqual(walk.bird_rect().right(), walk.width())

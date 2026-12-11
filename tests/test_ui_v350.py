@@ -62,7 +62,7 @@ def test_mixed_cif_element_order_uses_original_component_rows(gui):
 
 def test_moved_panels_and_menu_windows_work(gui):
     w=gui.window
-    assert [w.bottom_control_tabs.tabText(i) for i in range(w.bottom_control_tabs.count())]==['Axes','Labels','Boundary']
+    assert [w.bottom_control_tabs.tabText(i) for i in range(w.bottom_control_tabs.count())]==['Axes / Color Bar','Labels','Boundary','Scene','View']
     sidebar=[w.sidebar_tabs.tabText(i) for i in range(w.sidebar_tabs.count())]
     assert 'Field' in sidebar
     assert not set(sidebar)&{'Axes','Labels','Boundary','Crystal','Dipole'}
