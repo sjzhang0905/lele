@@ -26,6 +26,10 @@ _LABELS = {
 }
 
 
+class CoordinateMappingWarning(ValueError):
+    """The geometry is writable, but atom-indexed settings need user review."""
+
+
 @dataclass(frozen=True)
 class CoordinateUpdatePlan:
     path: Path
@@ -88,7 +92,7 @@ def _validated_document(text, path, frame):
     return document
 
 
-def prepare_coordinate_update(path, frame):
+def prepare_coordinate_update(path, frame, *, force_mapping=False):
     """Create a validated, read-only replacement plan for a local input."""
     from .site_occupancy import is_disordered
     path = Path(path).expanduser().resolve()
@@ -108,10 +112,10 @@ def prepare_coordinate_update(path, frame):
     notes = []
     if kind in ('gaussian_in', 'orca_in', 'nwchem_in'):
         from .coordinate_templates_molecular import replace_molecular_coordinates
-        updated = replace_molecular_coordinates(text, kind, frame)
+        updated = replace_molecular_coordinates(text, kind, frame, force_mapping=force_mapping)
     elif kind in ('cp2k_in', 'qe_in', 'siesta_in'):
         from .coordinate_templates_periodic import replace_periodic_coordinates
-        updated = replace_periodic_coordinates(text, kind, frame)
+        updated = replace_periodic_coordinates(text, kind, frame, force_mapping=force_mapping)
     else:
         from .coordinate_templates_poscar import replace_poscar_coordinates
         updated = replace_poscar_coordinates(text, frame, path=path, notes=notes)
@@ -134,6 +138,10 @@ def prepare_coordinate_update(path, frame):
             notes.append(f'Check the POTCAR sequence for these species blocks: {new_header[5].strip()}')
         if notes:
             summary += '\n' + '\n'.join(notes)
+    if force_mapping:
+        summary += '\nForced update by row order. Review indexed constraints, velocities and connectivity before running.'
+        if kind in ('cp2k_in', 'qe_in', 'siesta_in'):
+            summary += ' Rows needing a different element use the first matching target KIND/species.'
     changes = difflib.unified_diff(text.splitlines(keepends=True), updated.splitlines(keepends=True),
                                    fromfile=path.name, tofile=path.name + ' (updated)', n=3)
     preview = ''.join(changes)

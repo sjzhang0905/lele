@@ -18,6 +18,7 @@ class CoordinateUpdateDialog(QDialog):
         self.setWindowTitle('Apply new coordinates')
         self.resize(780, 580)
         self.plan = None
+        self._preview_revision = 0
         self.active_path = Path(active_path).resolve()
         self.local_path = None
         self._frame = frame.clone()
@@ -60,7 +61,7 @@ class CoordinateUpdateDialog(QDialog):
 
     def _browse(self):
         directory = (self.local_path or self.active_path).parent
-        files = ('Calculation inputs (POSCAR* CONTCAR* *.vasp *.poscar *.contcar *.gjf *.com *.inp *.in *.nw *.nwi *.fdf);;All files (*)'
+        files = ('Calculation inputs (POSCAR* CONTCAR* *.vasp *.poscar *.contcar *.gjf *.com *.inp *.restart *.in *.nw *.nwi *.fdf);;All files (*)'
                  if self.direction.currentIndex() == 0 else 'All structure files (*)')
         path, _ = QFileDialog.getOpenFileName(self, 'Choose a local file', str(directory), files)
         if path:
@@ -69,7 +70,9 @@ class CoordinateUpdateDialog(QDialog):
             self._prepare()
 
     def _prepare(self, *_):
-        from .coordinate_update import prepare_coordinate_update
+        from .coordinate_update import CoordinateMappingWarning, prepare_coordinate_update
+        self._preview_revision += 1
+        revision = self._preview_revision
         self.plan = None
         self.apply_button.setEnabled(False)
         self.preview.clear()
@@ -80,7 +83,7 @@ class CoordinateUpdateDialog(QDialog):
         local = self.local_path
         target = self.active_path if incoming else local
 
-        def prepare():
+        def prepare(force_mapping=False):
             source = self._frame
             source_label = f'Current frame of {self.active_path.name}'
             if incoming:
@@ -92,12 +95,24 @@ class CoordinateUpdateDialog(QDialog):
                 source_label = str(local)
                 if len(document.frames) > 1:
                     source_label += f' (last frame, {len(document.frames)})'
-            return prepare_coordinate_update(target, source), source_label
+            return prepare_coordinate_update(target, source, force_mapping=force_mapping), source_label
 
         try:
-            plan, source_label = run_data_task(self, 'Preparing coordinate changes', prepare)
+            try:
+                plan, source_label = run_data_task(self, 'Preparing coordinate changes', prepare)
+            except CoordinateMappingWarning as warning:
+                self.summary.setText(str(warning))
+                answer = QMessageBox.question(self, 'Force coordinate update?',
+                    f'{warning}\n\nTarget: {target}\n\nContinue with a forced preview in source row order? '
+                    'Check atom numbers, constraints, velocities and connectivity before applying. Apply saves a backup.',
+                    QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No, QMessageBox.StandardButton.No)
+                if revision != self._preview_revision or answer != QMessageBox.StandardButton.Yes:
+                    return
+                plan, source_label = run_data_task(self, 'Preparing forced preview', lambda: prepare(True))
         except Exception as exc:
             self.summary.setText(str(exc))
+            return
+        if revision != self._preview_revision:
             return
         self.plan = plan
         detail = plan.summary if plan.changed else 'The input already contains these coordinates and cell.'

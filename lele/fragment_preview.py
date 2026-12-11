@@ -122,6 +122,7 @@ def start_fragment_pan_preview(renderer, source_frame, indices):
     the full redraw path; their geometry depends on more than rigid atom motion.
     """
     if (not hasattr(renderer, 'fragment_geometry_actors')
+            or getattr(renderer.options, 'bond_lengths', False)
             or renderer.options.style == 'Polyhedral'
             or renderer.periodic_preview is not None
             or renderer.alignment is not None):
@@ -221,6 +222,7 @@ class FragmentRotationPreview:
 
 def start_fragment_rotation_preview(renderer, frame, indices):
     if (getattr(renderer, 'source_frame', None) is not frame
+            or getattr(renderer.options, 'bond_lengths', False)
             or renderer.options.style == 'Polyhedral'
             or renderer.periodic_preview is not None or renderer.alignment is not None
             or renderer.fitted_plane is not None or renderer.mode_vectors is not None

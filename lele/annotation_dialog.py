@@ -21,6 +21,12 @@ class AnnotationDialog(QDialog):
         self.content.setMaximumHeight(110)
         self.content.setReadOnly(extremum)
         form.addRow('Extremum value' if extremum else 'Text', self.content)
+        if extremum:
+            from .esp_units import UnitControls
+            self.value_units = UnitControls(form, annotation.value_unit, annotation.display_unit)
+            self.value_units.set_source(annotation.value_unit, declared=True)
+            self.value_units.source.currentIndexChanged.connect(self._preview_value)
+            self.value_units.display.currentIndexChanged.connect(self._preview_value)
         self.height = QDoubleSpinBox();self.height.setRange(.001, 1000.)
         self.height.setDecimals(3);self.height.setSingleStep(.05)
         self.height.setSuffix(' Å');self.height.setValue(annotation.height)
@@ -70,9 +76,16 @@ class AnnotationDialog(QDialog):
         if filename:
             self.annotation.font_file = filename;self.font.setToolTip(filename)
 
+    def _preview_value(self):
+        self.content.setPlainText(self.result_annotation().text)
+
     def result_annotation(self):
         result = deepcopy(self.annotation)
         result.text = self.content.toPlainText();result.height = self.height.value();result.bold = self.bold.isChecked()
+        if hasattr(self, 'value_units'):
+            if self.value_units.source.isEnabled():
+                result.value_unit = self.value_units.source.currentData() or result.value_unit
+            result.display_unit = self.value_units.display.currentData()
         for i, (edit, original) in enumerate(self.offsets):
             if edit.value() != original:
                 result.position[i] = result.point[i] + edit.value()

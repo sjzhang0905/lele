@@ -37,6 +37,8 @@ class NMRDialog(QDialog):
         split=QSplitter(Qt.Orientation.Vertical);layout.addWidget(split,1)
         from PySide6.QtWidgets import QWidget
         plot=QWidget();plot_layout=QVBoxLayout(plot);plot_layout.setContentsMargins(0,0,0,0)
+        from .curve_style import CurveControls
+        self.curve_style = CurveControls(plot_layout, self.refresh, 1.5)
         self.figure=Figure(figsize=(9,3.5),tight_layout=True);self.canvas=FigureCanvasQTAgg(self.figure)
         self.canvas.get_default_filename=lambda:str(document.path.with_name(document.path.stem+'_nmr.png'))
         plot_layout.addWidget(NavigationToolbar2QT(self.canvas,self));plot_layout.addWidget(self.canvas)
@@ -103,6 +105,7 @@ class NMRDialog(QDialog):
         r=self.result;element=self.element.currentText();shift=self.axis.currentIndex()==1
         self._display_nuclei=[n for n in r.nuclei if n.symbol==element]
         self.width.setEnabled(self.shape.currentText()!='Sticks')
+        self.curve_style.sigma.setEnabled(self.shape.currentText()!='Sticks')
         note='Atom is 1-based. Source atom retains the number printed by the calculation. One equal-area line per printed nucleus. Broadening is a display model; J splitting, isotope abundance, equivalent-site averaging and conformer populations are not simulated.'
         if r.note:note+='\n'+r.note
         blocker=QSignalBlocker(self.table)
@@ -128,9 +131,11 @@ class NMRDialog(QDialog):
             x,y,peaks=(run_data_task(self,'Building NMR spectrum',calculate)
                        if len(self._display_nuclei)>200 else calculate())
             if len(peaks):
-                if self.shape.currentText()=='Sticks':ax.vlines(peaks,0,1,color='#315ab5',lw=1.5);ax.set_ylim(0,1.18)
+                if self.shape.currentText()=='Sticks':ax.vlines(peaks,0,1,color='#315ab5',lw=self.curve_style.width.value());ax.set_ylim(0,1.18)
                 else:
-                    ax.plot(x,y,color='#315ab5',lw=1.5);ax.fill_between(x,y,alpha=.12,color='#315ab5')
+                    displayed = self.curve_style.values(y)
+                    ax.plot(x, displayed, color='#315ab5', lw=self.curve_style.width.value())
+                    ax.fill_between(x, displayed, alpha=.12, color='#315ab5')
                     ax.vlines(peaks,0,max(y)*.12,color='#b54637',lw=1)
                 ax.set_xlim((x[-1],x[0]) if shift else (x[0],x[-1]))
                 self._curve=(x,y,peaks)

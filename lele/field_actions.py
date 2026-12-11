@@ -132,7 +132,7 @@ class FieldActions:
         self._field_document = None
         self._orbital_choice = None
         self._build_wavecar_controls(form)
-        legend = QPushButton('Color bar font and position…')
+        legend = QPushButton('Color bar units, font and position…')
         legend.clicked.connect(self._edit_field_legend)
         form.addRow(legend)
 
@@ -142,6 +142,19 @@ class FieldActions:
         dialog.setWindowTitle('Color bar')
         form = QFormLayout(dialog)
         options = self.render_options
+        from .esp_units import recognized, UnitControls
+        from .field_mapping import is_esp_field
+        fields = [v for v in self.doc.volumes if is_esp_field(v)] if self.doc else []
+        units = None
+        if fields:
+            declared = [recognized(v.unit) for v in fields]
+            units = UnitControls(form, options.esp_source_unit, options.esp_legend_unit, file_units=all(declared))
+            if all(declared):
+                if len(set(declared)) == 1:
+                    units.set_source(declared[0], declared=True)
+                else:
+                    units.source.setEnabled(False)
+                    units.source.setToolTip('Each field uses its own declared unit.')
         font = QSpinBox()
         font.setRange(6, 72)
         font.setValue(options.field_legend_font_size)
@@ -160,6 +173,10 @@ class FieldActions:
         buttons.rejected.connect(dialog.reject)
         form.addRow(buttons)
         if dialog.exec() and options is self.render_options:
+            if units is not None:
+                if units.source.isEnabled():
+                    options.esp_source_unit = units.source.currentData()
+                options.esp_legend_unit = units.display.currentData()
             options.field_legend_x = x.value()/100
             options.field_legend_y = y.value()/100
             self._set_option('field_legend_font_size', font.value())

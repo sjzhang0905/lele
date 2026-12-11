@@ -119,6 +119,32 @@ class AnnotationActions:
         finally:
             dialog.deleteLater()
 
+    def _edit_extrema_units(self, document):
+        from .esp_extrema_dialog import choose_extrema_units
+        from .annotations import EspExtremum
+        from .esp_units import recognized
+        values = [a for a in document.annotations if isinstance(a, EspExtremum)]
+        if not values:
+            return
+        result = choose_extrema_units(self, values)
+        index = self._document_index(document)
+        if result is None or index is None:
+            return
+        source, display = result
+        if document is not self.doc:
+            view = self._document_views.get(id(document))
+            self.change_frame(view.frame_index if view is not None else 0, switch_doc=index)
+        current = {id(a) for a in document.annotations}
+        self._record_annotation_undo()
+        for value in values:
+            if id(value) not in current:
+                continue
+            if source and not recognized(value.value_unit):
+                value.value_unit = source
+            value.display_unit = display
+            value.__post_init__()
+        self._render_annotations()
+
     def _place_esp_extrema(self, document, rows, unit, height, color, info=None):
         import numpy as np
         from .annotations import extremum_display_transform

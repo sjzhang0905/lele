@@ -20,7 +20,7 @@ NUMBERS = {
 CHOICES = {'volume_signs': ('Positive', 'Negative', 'Both', 'None'),
            'volume_representation': ('Surface', 'Wireframe', 'Points'),
            'axes_basis': ('Auto', 'XYZ', 'abc'), 'axes_position': ('Corner', 'Origin', 'Off')}
-FLAGS = ('volume_independent_opacity', 'volume_independent_negative', 'volume_smooth_normals',
+FLAGS = ('bond_lengths', 'volume_independent_opacity', 'volume_independent_negative', 'volume_smooth_normals',
          'labels', 'label_bold', 'label_font', 'hydrogen_bonds', 'unit_cell', 'show_volume')
 COLORS = ('volume_positive_color', 'volume_negative_color', 'label_color')
 

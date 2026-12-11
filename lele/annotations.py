@@ -55,6 +55,7 @@ class EspExtremum(TextAnnotation):
     decimals: int = 1
     value_unit: str = ''
     kind: str = ''
+    display_unit: str = ''
 
     def __post_init__(self):
         point = np.asarray(self.point, float)
@@ -66,9 +67,14 @@ class EspExtremum(TextAnnotation):
             raise ValueError('Invalid ESP extremum display format.')
         if not isinstance(self.value_unit, str) or len(self.value_unit) > 32:
             raise ValueError('Invalid ESP extremum unit.')
-        self.text = f'{self.value:.{self.decimals}f}'
-        if self.value_unit:
-            self.text += ' ' + self.value_unit
+        if self.display_unit:
+            from .esp_units import factor
+            converted = self.value * factor(self.value_unit, self.display_unit)
+            self.text = f'{converted:.5g} {self.display_unit}'
+        else:
+            self.text = f'{self.value:.{self.decimals}f}'
+            if self.value_unit:
+                self.text += ' ' + self.value_unit
         super().__post_init__()
 
 

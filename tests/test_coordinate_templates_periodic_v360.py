@@ -365,3 +365,16 @@ def test_siesta_semicolon_comments_remain_verbatim(frame):
     assert '; oxygen' in result and '; vector' in result
     # Comment markers may directly follow a numeric/species token.
     assert result.count(';')==2
+
+
+def test_forced_resize_keeps_indexed_settings_and_matching_kind_rows(frame):
+    from lele.coordinate_update import CoordinateMappingWarning
+    from lele.core import Frame
+    target = CP2K + '\n&MOTION\n &CONSTRAINT\n  &FIXED_ATOMS\n   LIST 1\n  &END\n &END\n&END\n'
+    source = Frame(['O', 'H', 'H'], np.array([[0, 0, 0], [0, .8, .2], [1., 0, 0]]),
+                   frame.cell, frame.pbc)
+    with pytest.raises(CoordinateMappingWarning, match='Atom count changed'):
+        replace_periodic_coordinates(target, 'cp2k_in', source)
+    result = replace_periodic_coordinates(target, 'cp2k_in', source, force_mapping=True)
+    assert 'LIST 1' in result and 'water # oxygen comment' in result
+    assert result.count('H_main ') == 2

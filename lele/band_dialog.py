@@ -291,7 +291,7 @@ class BandDialog(QDialog):
         style = Style(self.zero.currentData(), (self.low.value(), self.high.value()),
                       self.spin.currentData(),self.colored.isChecked(),self.edges.isChecked(),
                       self.ef_line.isChecked(),self.font_size.value(),self.stroke.value(),self.boost.value(),
-                      legend=self.legend.isChecked())
+                      legend=self.legend.isChecked(), sigma=self.sigma.value())
         if style.limits[1] <= style.limits[0]:
             self.footer.setText('Maximum energy must exceed the minimum.')
             self._render_key = None

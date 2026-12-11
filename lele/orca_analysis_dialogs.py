@@ -65,6 +65,8 @@ class NebDialog(QDialog):
         self.profile=QComboBox();self.image=QComboBox();self.unit=QComboBox();self.unit.addItems(['kcal/mol','eV','Hartree'])
         for w in (self.run,self.view,self.profile,self.image,self.unit):controls.addWidget(w)
         self.note=QLabel();self.note.setWordWrap(True);layout.addWidget(self.note)
+        from .curve_style import CurveControls
+        self.curve_style = CurveControls(layout, self.redraw, 1.5)
         self.fig,self.canvas=figure(layout);self.canvas.mpl_connect('pick_event',self.pick)
         self.table=table(self,[]);layout.addWidget(self.table,1);self.table.itemSelectionChanged.connect(self.select_table)
         buttons=QHBoxLayout();layout.addLayout(buttons)
@@ -89,7 +91,7 @@ class NebDialog(QDialog):
     def _plot(self,ax,x,y,label,frames,sequence,**kw):
         values=[(a,b,f) for a,b,f in zip(x,y,frames) if b is not None and np.isfinite(b)]
         if not values:return
-        line,=ax.plot([v[0] for v in values],[v[1] for v in values],'.-',label=label,picker=6,**kw)
+        line,=self.curve_style.plot(ax, [v[0] for v in values],[v[1] for v in values],'.-',label=label,picker=6,**kw)
         self.links[line]=([v[2] for v in values],sequence,label)
 
     @gui_operation('Preparing result display')
@@ -110,7 +112,7 @@ class NebDialog(QDialog):
             self._sequence=[f for f in frames if f is not None]
             self._plot(energy,x,y,'Image energies',frames,self._sequence)
             if p.interpolation:
-                energy.plot([a for a,b in p.interpolation],[b*factor for a,b in p.interpolation],'-',alpha=.7,label='ORCA interpolation')
+                self.curve_style.plot(energy, [a for a,b in p.interpolation],[b*factor for a,b in p.interpolation],'-',alpha=.7,label='ORCA interpolation')
             if p.ci is not None and p.ci<n:energy.plot([x[p.ci]],[y[p.ci]],'r*',ms=13,label=f'CI {p.ci}')
             self._headers=['image',xlabel,'relative energy ('+self.unit.currentText()+')','printed energy (Hartree; relative if flagged)','energy is relative','max perpendicular force (Eh/Bohr)','global max force (Eh/Bohr)','geometry frame','source']
             for i in range(n):
@@ -181,6 +183,8 @@ class GoatDialog(QDialog):
         self.reference=QComboBox();self.heavy=QCheckBox('Heavy-atom RMSD');self.heavy.setChecked(True)
         for w in (self.ensemble,self.temperature,self.reference,self.heavy):controls.addWidget(w)
         self.note=QLabel();self.note.setWordWrap(True);layout.addWidget(self.note)
+        from .curve_style import CurveControls
+        self.curve_style = CurveControls(layout, self.redraw, 1.5)
         self.fig,self.canvas=figure(layout);self.table=table(self,[]);layout.addWidget(self.table,1)
         self.table.itemSelectionChanged.connect(self.select)
         button=QPushButton('Export conformer analysis CSV…');button.clicked.connect(lambda:export_rows(self,document,'_goat.csv',self.headers,self.rows));layout.addWidget(button)
@@ -208,7 +212,7 @@ class GoatDialog(QDialog):
             self.rows.append([c.number,c.relative_kcal,c.degeneracy,c.printed_percent,c.cumulative_percent,None if weights is None else weights[i],rmsd,None if c.frame_index is None else c.frame_index+1,self.temperature.value()])
         fill(self.table,self.headers,self.rows)
         ax=self.fig.add_subplot(211);pop=self.fig.add_subplot(212);x=[c.number for c in e.conformers]
-        ax.plot(x,[np.nan if c.relative_kcal is None else c.relative_kcal for c in e.conformers],'.-');ax.set_ylabel('Relative energy (kcal/mol)')
+        self.curve_style.plot(ax, x,[np.nan if c.relative_kcal is None else c.relative_kcal for c in e.conformers],'.-');ax.set_ylabel('Relative energy (kcal/mol)')
         pop.bar(np.asarray(x)-.18,[np.nan if c.printed_percent is None else c.printed_percent for c in e.conformers],width=.36,label='Printed')
         if weights is not None:pop.bar(np.asarray(x)+.18,weights,width=.36,label=f'Calculated {self.temperature.value():g} K')
         pop.set_ylabel('Population (%)');pop.legend();pop.set_xlabel('Conformer (printed number)')
@@ -236,7 +240,10 @@ class SocDialog(QDialog):
         tabs=QTabWidget();layout.addWidget(tabs)
         page=QWidget();panel=QVBoxLayout(page);self.fig,self.canvas=figure(panel);self.table=table(page,[]);panel.addWidget(self.table,1);tabs.addTab(page,'Couplings')
         states=QWidget();s_layout=QVBoxLayout(states);self.states=table(states,['SOC state','Energy (cm⁻¹)','Energy (eV)']);self.details=table(states,['Basis (root / spin / Ms as printed)','Weight','Real coefficient','Imaginary coefficient']);s_layout.addWidget(self.states);s_layout.addWidget(self.details);tabs.addTab(states,'Mixed states')
-        spec=QWidget();p_layout=QVBoxLayout(spec);self.spectrum_fig,self.spectrum_canvas=figure(p_layout);self.transitions=table(spec,[]);p_layout.addWidget(self.transitions);tabs.addTab(spec,'SOC absorption')
+        spec=QWidget();p_layout=QVBoxLayout(spec)
+        from .curve_style import CurveControls
+        self.spectrum_style = CurveControls(p_layout, self.redraw, energy_sigma=True)
+        self.spectrum_fig,self.spectrum_canvas=figure(p_layout);self.transitions=table(spec,[]);p_layout.addWidget(self.transitions);tabs.addTab(spec,'SOC absorption')
         export=QPushButton('Export SOC tables CSV…');export.clicked.connect(self.export_data);layout.addWidget(export)
         for w in (self.analysis,self.component,self.unit):w.currentIndexChanged.connect(self.redraw)
         self.states.itemSelectionChanged.connect(self.state_selected);self.redraw()
@@ -272,7 +279,19 @@ class SocDialog(QDialog):
         self.spectrum_fig.clear();sp=self.spectrum_fig.add_subplot(111)
         ground=[t for t in a.transitions if t['from_state']==0]
         if ground:
-            x=[t['energy_cm']*1239.841984332/1.e7 for t in ground];sp.vlines(x,0,[t['oscillator_strength'] for t in ground]);sp.set_xlabel('Transition energy (eV)');sp.set_ylabel('Printed oscillator strength')
+            x = [t['energy_cm'] * 1239.841984332 / 1.e7 for t in ground]
+            strengths = [t['oscillator_strength'] for t in ground]
+            width, sigma = self.spectrum_style.width.value(), self.spectrum_style.sigma.value()
+            if sigma:
+                from .spectra import broaden
+                grid = np.linspace(min(x) - 5*sigma, max(x) + 5*sigma, 4096)
+                y = broaden(grid, x, strengths, sigma * np.sqrt(8*np.log(2)))
+                sp.plot(grid, y, linewidth=width)
+                sp.set_ylabel('Oscillator strength density (1/eV)')
+            else:
+                sp.vlines(x, 0, strengths, linewidth=width)
+                sp.set_ylabel('Printed oscillator strength')
+            sp.set_xlabel('Transition energy (eV)')
         sp.set_title('SOC-corrected ground-state absorption');self.spectrum_canvas.draw()
         self.note.setText(a.note+' Printed mixed-state coefficients and SOC spectra remain separate from spin-free TD/TDA data. '
             'Only printed composition terms are listed; weights are not renormalized.')

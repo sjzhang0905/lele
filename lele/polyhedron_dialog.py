@@ -139,6 +139,8 @@ class PolyhedronCurveDialog(QDialog):
         from matplotlib.figure import Figure
         from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
         from .figure_export import FigureExportToolbar as NavigationToolbar2QT
+        from .curve_style import CurveControls
+        self.curve_style = CurveControls(layout, self.redraw, 1.5)
         self.figure = Figure(figsize=(8, 5), tight_layout=True);self.canvas = FigureCanvasQTAgg(self.figure)
         self.canvas.get_default_filename = lambda:str(document.path.with_name(document.path.stem+'_polyhedron_trajectory.png'))
         layout.addWidget(NavigationToolbar2QT(self.canvas, self));layout.addWidget(self.canvas, 1)
@@ -151,7 +153,7 @@ class PolyhedronCurveDialog(QDialog):
         self.figure.clear();axes = self.figure.add_subplot(111);key = self.metric_combo.currentData()
         xs = [row['frame']+1 for row in self.rows]
         ys = [np.nan if row[key] is None else row[key] for row in self.rows]
-        self.line, = axes.plot(xs, ys, '.-', picker=7)
+        self.line, = self.curve_style.plot(axes, xs, ys, '.-', picker=7)
         axes.set_xlabel('Source frame');axes.set_ylabel(self.metric_combo.currentText());axes.grid(True, alpha=.2)
         finite = [y for y in ys if np.isfinite(y)]
         description = f'{len(self.rows)} source frames'

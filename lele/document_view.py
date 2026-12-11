@@ -143,6 +143,7 @@ class DocumentViewActions:
             (self.bond_model_combo, 'setCurrentText', opts.bond_model),
             (self.cutoff_slider, 'setValue', round(opts.bond_cutoff * 100)),
             (self.cutoff_spin, 'setValue', opts.bond_cutoff),
+            (self.bond_length_check, 'setChecked', opts.bond_lengths),
             (self.hbond_check, 'setChecked', opts.hydrogen_bonds),
             (self.cell_check, 'setChecked', opts.unit_cell),
             (self.label_combo, 'setCurrentIndex', self.label_combo.findText(opts.labels)),

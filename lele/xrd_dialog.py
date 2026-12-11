@@ -65,6 +65,8 @@ class XrdDialog(QDialog):
         plot_layout = QVBoxLayout(plot_page)
         plot_layout.setContentsMargins(0, 0, 0, 0)
         self.figure = Figure(figsize=(9, 4), tight_layout=True)
+        from .curve_style import CurveControls
+        self.curve_style = CurveControls(plot_layout, self.draw, 1.4)
         self.canvas = FigureCanvasQTAgg(self.figure)
         self.canvas.get_default_filename = lambda: str(self.source_path.with_name(self.source_path.stem + '_xrd.svg'))
         plot_layout.addWidget(FigureExportToolbar(self.canvas, self))
@@ -163,13 +165,14 @@ class XrdDialog(QDialog):
         pattern = self.pattern
         self.figure.clear()
         axes = self.figure.add_subplot(111)
-        axes.plot(pattern.two_theta, pattern.intensity, color='#285b93', lw=1.4)
+        displayed = self.curve_style.values(pattern.intensity)
+        axes.plot(pattern.two_theta, displayed, color='#285b93', lw=self.curve_style.width.value())
         if self.sticks.isChecked():
             axes.vlines([p.two_theta for p in pattern.peaks], -7, -2, colors='#c76545', linewidths=.9)
         if self.labels.isChecked():
             for peak in sorted(pattern.peaks, key=lambda p: p.intensity, reverse=True)[:12]:
                 import numpy as np
-                height = float(np.interp(peak.two_theta, pattern.two_theta, pattern.intensity))
+                height = float(np.interp(peak.two_theta, pattern.two_theta, displayed))
                 representative = max(peak.hkls)
                 axes.annotate('(' + ' '.join(map(str, representative)) + ')',
                     (peak.two_theta, height), xytext=(0, 5), textcoords='offset points',

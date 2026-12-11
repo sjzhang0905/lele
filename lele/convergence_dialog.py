@@ -8,6 +8,15 @@ from PySide6.QtWidgets import QVBoxLayout, QHBoxLayout, QLabel, QComboBox, QChec
 from .dialog_policy import QDialog, QFileDialog
 
 
+VASP_SERIES = {
+    'vasp_nelect': 'Printed electron count (e)',
+    'vasp_fermi_last_ev': 'Last printed E-fermi (eV)',
+    'vasp_ediel_sol_ev': 'Last printed Ediel_sol (eV)',
+    'vasp_md_temperature_k': 'Ionic temperature (K)',
+    'vasp_md_kinetic_ev': 'Ionic kinetic energy (eV)',
+    'vasp_md_total_ev': 'Thermostat-system ETOTAL (eV)',
+}
+
 MD_SERIES = {
     'cp2k_md_temperature_K': 'Temperature (K)',
     'cp2k_md_kinetic_hartree': 'Kinetic energy (Eh)',
@@ -52,6 +61,8 @@ class ConvergenceDialog(QDialog):
                        self.all_cp2k_evaluations):controls.addWidget(widget)
         self.note=QLabel('Click a plotted point to display its geometry frame.');self.note.setWordWrap(True);layout.addWidget(self.note)
         self.figure=Figure(figsize=(8,6),tight_layout=True)
+        from .curve_style import CurveControls
+        self.curve_style = CurveControls(layout, self.redraw, 1.5)
         self.canvas=FigureCanvasQTAgg(self.figure)
         self.canvas.get_default_filename=lambda:str(document.path.with_name(document.path.stem+'_convergence.png'))
         layout.addWidget(NavigationToolbar2QT(self.canvas,self));layout.addWidget(self.canvas,1)
@@ -98,9 +109,11 @@ class ConvergenceDialog(QDialog):
                         self.metric_combo.addItem('Optimizer gradient norm (Eh/α)', 'optimizer_norm')
                 self.metric_combo.setVisible(self.metric_combo.count() > 1)
                 return
-            if self.is_md:
-                here = [s for s in self.results.steps if s.stage_index == stage]
-                for key, label in MD_SERIES.items():
+            if self.is_md or self.is_vasp:
+                here = [s for s in self.results.steps if s.job_index == self.job.currentData()
+                        and (stage is None or s.stage_index == stage)]
+                series = VASP_SERIES if self.is_vasp else MD_SERIES
+                for key, label in series.items():
                     if any(key in s.info for s in here):
                         self.metric_combo.addItem(label, key)
             self.metric_combo.addItem('Maximum / RMS force', 'force')
@@ -165,7 +178,7 @@ class ConvergenceDialog(QDialog):
         if gaps:
             valid=[(row.get('x',row['frame']+1 if row['frame'] is not None else 0),row['frame'],
                     np.nan if value is None else value) for row,value in zip(rows,values)]
-        line,=axes.plot([x for x,_,_ in valid],[v for _,_,v in valid],'.-',label=label,picker=7,**kwargs)
+        line,=self.curve_style.plot(axes, [x for x,_,_ in valid],[v for _,_,v in valid],'.-',label=label,picker=7,**kwargs)
         self.line_frames[line]=[i for _,i,_ in valid]
         return line
 
@@ -198,13 +211,14 @@ class ConvergenceDialog(QDialog):
                 'Click a point with matched coordinates to display that structure.\n'+self.document.note)
             self.canvas.draw();return
         metric = self.metric_combo.currentData()
-        if metric in MD_SERIES:
-            self._plot(self.metric_axes, rows, [r['extra'].get(metric) for r in rows], MD_SERIES[metric], gaps=True)
-            self.metric_axes.set_ylabel(MD_SERIES[metric])
+        series = VASP_SERIES if self.is_vasp else MD_SERIES
+        if metric in series:
+            self._plot(self.metric_axes, rows, [r['extra'].get(metric) for r in rows], series[metric], gaps=True)
+            self.metric_axes.set_ylabel(series[metric])
             for axes in (self.energy_axes, self.metric_axes):
-                axes.set_xlabel('MD step')
+                axes.set_xlabel('Ionic step' if self.is_vasp else 'MD step')
                 axes.grid(True, alpha=.2)
-            self.note.setText(f'{len(rows)} MD records · {sum(r["frame"] is not None for r in rows)} with coordinates. '
+            self.note.setText(f'{len(rows)} records · {sum(r["frame"] is not None for r in rows)} with coordinates. '
                               'Click a point to display its matched trajectory frame.')
             self.canvas.draw()
             return
@@ -273,13 +287,15 @@ class ConvergenceDialog(QDialog):
             return
         if self.is_vasp:
             keys=('max_force','rms_force')
+            extra = [key for key in VASP_SERIES if any(key in r['extra'] for r in self._rows)]
             with open(path,'w',encoding='utf-8-sig',newline='') as stream:
                 writer=csv.writer(stream)
                 writer.writerow(['ionic_record','geometry_frame','energy_E0_eV',
-                    *[key+'_eV_A' for key in keys],'source_line'])
+                    *[key+'_eV_A' for key in keys],'source_line', *extra])
                 for row in progress_items(self._rows,'Writing convergence CSV'):
                     writer.writerow([row['x'],None if row['frame'] is None else row['frame']+1,row['energy_ev'],
-                        *[row['metrics'].get(key,(None,None))[0] for key in keys],row['source_line']])
+                        *[row['metrics'].get(key,(None,None))[0] for key in keys],row['source_line'],
+                        *[row['extra'].get(key) for key in extra]])
             return
         if self.is_xtb:
             with open(path,'w',encoding='utf-8-sig',newline='') as stream:

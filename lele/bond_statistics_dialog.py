@@ -1,5 +1,5 @@
 from PySide6.QtCore import QAbstractTableModel,QModelIndex,Qt,QTimer,Signal
-from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QDoubleSpinBox, QFormLayout,
+from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QDoubleSpinBox, QFormLayout, QHBoxLayout, QSpinBox,
                                QApplication, QLabel, QPushButton, QTableView, QToolTip, QVBoxLayout)
 from .dialog_policy import QDialog, QFileDialog, QMessageBox
 from .bond_statistics import bond_sample, export_bond_csv
@@ -71,9 +71,34 @@ class BondStatistics(QDialog):
             spin.setDecimals(4);spin.setRange(0,100);spin.setSuffix(' Å');spin.setKeyboardTracking(False)
         self.high.setValue(3)
         self.bonded=QCheckBox('Only bonds from current bonding rules and edits')
-        for label,w in [('Element 1',self.first),('Element 2',self.second),('Minimum',self.low),('Maximum',self.high)]:
+        self.atom_filters = []
+        for n, element in enumerate((self.first, self.second), 1):
+            spin = QSpinBox()
+            spin.setRange(0, len(frame.symbols))
+            spin.setSpecialValueText('All of element')
+            spin.setPrefix('#')
+            spin.setKeyboardTracking(False)
+            spin.setToolTip('Enter the original 1-based atom index, or choose zero to include all atoms of the element.')
+            def pick(value, box=element):
+                if value:
+                    box.setCurrentText(frame.symbols[value-1])
+                box.setEnabled(not value)
+                self._schedule_refresh()
+            spin.valueChanged.connect(pick)
+            use = QPushButton('Use selected atom')
+            use.clicked.connect(lambda checked=False, target=spin: self.use_selected_atom(target))
+            self.atom_filters.append(spin)
+            row = QHBoxLayout()
+            for widget in (element, spin, use):
+                row.addWidget(widget)
+            form.addRow(f'Endpoint {n}', row)
+        for label,w in [('Minimum',self.low),('Maximum',self.high)]:
             form.addRow(label,w)
         form.addRow(self.bonded)
+        self.canvas_lengths = QCheckBox('Show bond lengths and selected distance on canvas')
+        self.canvas_lengths.setChecked(parent.render_options.bond_lengths)
+        self.canvas_lengths.toggled.connect(self.toggle_canvas_lengths)
+        form.addRow(self.canvas_lengths)
         self.summary=SummaryLine()
         self.summary.copyRequested.connect(self.copy_summary)
         layout.addWidget(self.summary)
@@ -92,6 +117,25 @@ class BondStatistics(QDialog):
             sig.connect(self._schedule_refresh)
         self.refresh()
 
+    def use_selected_atom(self, spin):
+        from .atom_indices import atom_mapping
+        window = self.window
+        if window.doc is self.document and len(window.selection) == 1:
+            mapping = atom_mapping(window.frame, self.frame, allow_partial=True)
+            if mapping is not None and (index := mapping[window.selection[0]]) is not None:
+                spin.setValue(index + 1)
+                return
+        self.note.setText('Select one atom on the source canvas first.')
+
+    def toggle_canvas_lengths(self, enabled):
+        window = self.window
+        index = window._document_index(self.document)
+        if index is None:
+            return
+        if window.doc is not self.document:
+            window.change_frame(self.frame_index, switch_doc=index)
+        window.bond_length_check.setChecked(enabled)
+
     def copy_summary(self):
         if self.timer.isActive():
             self.refresh()
@@ -108,8 +152,9 @@ class BondStatistics(QDialog):
         self.timer.stop()
         args=(self.first.currentText(),self.second.currentText(),self.low.value(),self.high.value())
         bonded=self.bonded.isChecked()
+        indices = [spin.value() - 1 if spin.value() else None for spin in self.atom_filters]
         try:
-            rows=run_data_task(self,'Measuring element pairs',lambda: bond_sample(self.frame,*args,bonded=bonded,cutoff=self.cutoff),cancellable=True)
+            rows=run_data_task(self,'Measuring element pairs',lambda: bond_sample(self.frame,*args,bonded=bonded,cutoff=self.cutoff, first_atom=indices[0], second_atom=indices[1]),cancellable=True)
             ds=np.array([r[-1] for r in rows])
             label = 'bond' if len(rows) == 1 else 'bonds'
             message=(f'{len(rows)} {label} · Min {ds.min():.5f} · Max {ds.max():.5f} · Mean {ds.mean():.5f} · '
@@ -120,7 +165,9 @@ class BondStatistics(QDialog):
         self.measured_elements = args[:2]
         self.table.setEnabled(True)
         self.export_button.setEnabled(bool(rows))
-        self.note.setText('Click the summary to copy it. Click a row to select its atoms. Each pair and lattice shift is counted once per cell. Site occupancies are unweighted.')
+        counting = ('Each pair and lattice shift is counted once per cell.' if all(i is None for i in indices)
+                    else 'Opposite periodic neighbours of a fixed atom are listed separately.')
+        self.note.setText(f'Click the summary to copy it. Click a row to select its atoms. {counting} Site occupancies are unweighted.')
 
     def select_pair(self, index):
         if not index.isValid() or self.timer.isActive():

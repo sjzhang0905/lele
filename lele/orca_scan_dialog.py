@@ -44,6 +44,8 @@ class ScanDialog(QDialog):
         for widget in (self.run, self.x_axis, self.unit, self.include_incomplete):
             controls.addWidget(widget)
         self.note = QLabel(); self.note.setWordWrap(True); layout.addWidget(self.note)
+        from .curve_style import CurveControls
+        self.curve_style = CurveControls(layout, self.redraw, 1.5)
         self.fig, self.canvas = figure(layout)
         self.canvas.get_default_filename = lambda: str(document.path.with_name(document.path.stem + '_scan.png'))
         self.table = table(self, []); layout.addWidget(self.table, 1)
@@ -103,7 +105,7 @@ class ScanDialog(QDialog):
         good_x = [float(v) if v is not None and isfinite(v) else np.nan for v in x]
         good_y = [v if p.converged and v is not None else np.nan for p, v in zip(self._points, y)]
         if any(np.isfinite(good_y)):
-            line, = self.axes.plot(good_x, good_y, 'o-', color='#286d9a', markersize=5,
+            line, = self.curve_style.plot(self.axes, good_x, good_y, 'o-', color='#286d9a', markersize=5,
                                    picker=6, label='Converged scan endpoints')
             self.links[line] = self._points
         if self.include_incomplete.isChecked():
@@ -112,7 +114,7 @@ class ScanDialog(QDialog):
             for i in range(1, len(self._points)):
                 if (not self._points[i - 1].converged or not self._points[i].converged) and all(
                         v is not None and isfinite(v) for v in (x[i - 1], x[i], y[i - 1], y[i])):
-                    self.axes.plot(x[i - 1:i + 1], y[i - 1:i + 1], '--', color='#b87526', alpha=.65)
+                    self.axes.plot(x[i - 1:i + 1], y[i - 1:i + 1], '--', lw=self.curve_style.width.value(), color='#b87526', alpha=.65)
             indices = [i for i, p in enumerate(self._points) if not p.converged and y[i] is not None
                        and x[i] is not None and isfinite(x[i])]
             if indices:

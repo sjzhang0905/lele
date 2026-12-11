@@ -11,6 +11,7 @@ from ase.data import atomic_masses, atomic_numbers
 
 from .calculation_results import (CalculationJob, CalculationResults,
                                   CalculationStage, CalculationStep, NUMBER)
+from . import vasp_electrochemistry as electrochem
 from .core import Frame, NormalMode, VibrationalAnalysis
 from .output_text import read_output_lines, check_load_cancelled, load_progress, scan_lines
 
@@ -176,6 +177,7 @@ def _metadata(lines):
                 for token in stripped.split(separator,1)[1].split():
                     symbol=token.split('_')[0].strip(':')
                     if symbol in atomic_numbers:labels[key].append(symbol);break
+        electrochem.add_settings(line, tags)
         if stripped.startswith('POMASS') and '=' in line:
             candidate=re.findall(NUMBER,line.split('=',1)[1].split(';',1)[0])
             if candidate:masses.append([number(x) for x in candidate])
@@ -224,8 +226,16 @@ def _read_outcar_segment(lines, offset, results, *, selected_geometry=None):
     results.stages.append(stage)
     info = {'poscar_groups': list(zip(species, counts))} if species else {}
     nelect = tags.get('NELECT')
+    settings = electrochem.settings(tags)
+    info.update(settings)
+    if settings:
+        job.route += ', ' + ', '.join(f'{key[5:].upper()}={value}' for key, value in settings.items())
+        if tags.get('LSOL'):
+            job.solvent = 'VASPsol'
     if nelect is not None:
-        info['vasp_nelect'] = nelect
+        info['vasp_nelect_initial' if settings else 'vasp_nelect'] = nelect
+    ionic_step = None
+    electronic = {}
     cell = np.zeros((3, 3))
     current = None
     initial = None
@@ -245,11 +255,21 @@ def _read_outcar_segment(lines, offset, results, *, selected_geometry=None):
         line = lines[i]
         lower = line.lower()
         source = offset+i+1
-        iteration = re.search(r'Iteration\s+\d+\(\s*(\d+)\)', line) if 'Iteration' in line else None
+        iteration = re.search(r'Iteration\s+(\d+)\(\s*(\d+)\)', line) if 'Iteration' in line else None
         if iteration:
             in_scf = True
             current = None
-            job.scf_cycles = int(iteration[1])
+            job.scf_cycles = int(iteration[2])
+            if iteration[1] != ionic_step:
+                electronic = {}
+                ionic_step = iteration[1]
+        if settings:
+            electrochem.electronic_record(line, electronic)
+            if current is not None and current.geometry is not None and (md := electrochem.MD.match(line)):
+                key = 'vasp_md_kinetic_ev' if md[1].lower().startswith('kinetic') else 'vasp_md_total_ev'
+                current.info[key] = number(md[2])
+            if current is not None and (temperature := electrochem.TEMP.search(line)):
+                current.info['vasp_md_temperature_k'] = number(temperature[1])
         if 'free energie of the ion-electron system' in lower:
             in_scf = False
         if 'direct lattice vectors' in lower:
@@ -268,6 +288,7 @@ def _read_outcar_segment(lines, offset, results, *, selected_geometry=None):
         if 'position' in lower and re.match(r'^\s*POSITION\s+TOTAL-FORCE', line, re.I):
             in_scf = False
             cycle += 1
+            step_electronic, electronic = electronic, {}
             if selected_geometry is not None and i != selected_geometry:
                 current = VaspStep(ji, source, stage_index=si, cycle=cycle)
                 i += 1
@@ -275,6 +296,10 @@ def _read_outcar_segment(lines, offset, results, *, selected_geometry=None):
             rows, end = lines.rows(i+1, 6, natoms or None)
             frame = _frame(symbols, rows[:, :3].copy(), cell, info) if len(rows) == natoms else None
             current = VaspStep(ji, source, frame, stage_index=si, cycle=cycle)
+            if settings and frame is not None:
+                current.info.update(settings, **step_electronic)
+                if fermi_records := step_electronic.get('vasp_fermi_records_ev'):
+                    current.info['vasp_fermi_last_ev'] = fermi_records[-1]
             if frame is not None:
                 force = rows[:, 3:]
                 values = {'max_force': float(np.abs(force).max()),
