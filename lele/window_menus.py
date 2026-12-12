@@ -168,7 +168,6 @@ def _display_actions(w):
 
 
 def _analysis(w, menu):
-    w.dipole_action = _add(w, menu, 'Dipole…', lambda: w._show_settings_window(w.dipole_window))
     w.overview_action = _add(w, menu, 'Calculation overview…', w.show_calculation_overview)
     menu.addSection('Structure and paths')
     w.bond_statistics_action = _add(w, menu, 'Bond-length statistics…', w.show_bond_statistics)
@@ -187,6 +186,7 @@ def _analysis(w, menu):
     w.stm_action = _add(w, menu, 'STM from VASP PARCHG…', w.show_stm)
     menu.addSection('Electronic structure')
     w.orbital_action = _add(w, menu, 'HOMO / LUMO and orbital energies…', w.show_orbital_energies)
+    w.dipole_action = _add(w, menu, 'Dipole…', lambda: w._show_settings_window(w.dipole_window))
     w.transition_action = _add(w, menu, 'Excited-state transitions…', w.show_transition_results)
     w.soc_action = _add(w, menu, 'Spin–orbit coupling (SOC)…', w.show_soc_results)
     menu.addSection('Spectra and vibrations')

@@ -35,7 +35,7 @@ def test_generic_cube_grid_does_not_create_periodic_atoms_or_cell_box(tmp_path):
     assert draw.boundary_display is None
     assert len(draw.displayed_atoms()) == 2
     segments = []
-    draw._tube_segments = lambda *args: segments.append(args)
+    draw._cell_lines = segments.extend
     draw._cell(frame)
     assert segments == []
 

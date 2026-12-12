@@ -403,8 +403,6 @@ class LELEWindow(FrameSceneActions, LoadedDocumentActions, BatchExportActions, A
         if frame is None:
             self.results_only_title.setText(doc.path.name+' · calculation results')
             self.results_only_info.setPlainText(info.text)
-        else:
-            self.footer_row.arrange()
 
     def _paged_inspector(self):
         return self.frame is not None and (len(self.frame.symbols) >= 256 or self._large_trajectory())
@@ -568,7 +566,7 @@ class LELEWindow(FrameSceneActions, LoadedDocumentActions, BatchExportActions, A
         self._measurement_context=None;self._measurement_pending=False
         self.footer_row.setVisible(frame is not None)
         if frame is None or not self.selection:
-            self.footer_row.arrange()
+            self.measurement_label.hide()
             return
         from .boundary_selection import selected_images, image_label, image_measurement, image_editable
         images = selected_images(self)
@@ -580,8 +578,9 @@ class LELEWindow(FrameSceneActions, LoadedDocumentActions, BatchExportActions, A
                 quantity, value = image_measurement(frame, images)
                 units = 'Å' if quantity == 'distance' else '°'
                 name = {'distance': 'Bond length', 'angle': 'Bond angle', 'dihedral': 'Dihedral'}[quantity]
-                self.measurement_label.setText(f'{name}  {"—".join(atoms)}')
-                self.measurement_label.setToolTip('Index (1-based), [a,b,c] lattice image: ' + ' — '.join(atoms))
+                sites = '—'.join(atoms)
+                self.measurement_label.setText(f'{name}  {sites}', compact=sites)
+                self.measurement_label.setToolTip(f'{name} · Index (1-based), [a,b,c] lattice image: ' + ' — '.join(atoms))
                 with QSignalBlocker(self.measurement_value):
                     self.measurement_value.setRange(0., max(10000.,value*2) if quantity=='distance' else 180.)
                     if quantity=='angle':self.measurement_value.setRange(0.,180.)
@@ -598,8 +597,8 @@ class LELEWindow(FrameSceneActions, LoadedDocumentActions, BatchExportActions, A
                 self._measurement_context=(id(self.doc),self.frame_index,tuple(self.selection))
             except (ValueError, IndexError):
                 self.measurement_label.setText('Selected geometry undefined')
-
-        self.footer_row.arrange()
+                self.measurement_label.setToolTip('Selected geometry undefined')
+        self.measurement_label.setVisible(bool(self.measurement_label.text()))
 
     def _measurement_value_changed(self,_value):
         self._measurement_pending=True

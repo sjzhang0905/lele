@@ -68,7 +68,7 @@ def test_negative_real_supercell_render_origin_and_undo(gui):
     window.render_options.boundary_enabled=False
     window.refresh_scene()
     captured=[]
-    with patch.object(window.renderer,'_tube_segments',side_effect=lambda edges,width:captured.extend(edges)):
+    with patch.object(window.renderer,'_cell_lines',side_effect=captured.extend):
         window.renderer._cell(window.renderer.frame)
     np.testing.assert_allclose(np.asarray([p for edge in captured for p in edge[:2]])@np.linalg.inv(cell),
         lines.reshape(-1,3)@np.linalg.inv(cell),atol=1.e-10)

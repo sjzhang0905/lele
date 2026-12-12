@@ -268,12 +268,9 @@ def _build_inspector(w):
     column.addWidget(w.inspector_splitter, 1)
     w.footer_row = InspectorFooter(w)
     column.addWidget(w.footer_row)
-    # Keep the viewport and camera geometry stable when a narrow inspector
-    # needs a second line for a distance, angle or dihedral editor.
+    # The single footer row already accounts for the measurement controls.
     inspectors.setMinimumHeight(w.inspector_splitter.minimumSizeHint().height()
-                                + w.footer_row.sizeHint().height()
-                                + max(w.measurement_value.sizeHint().height(),
-                                      w.measurement_set.sizeHint().height()))
+                                + w.footer_row.sizeHint().height())
     w.lower_splitter.addWidget(inspectors)
     w.lower_splitter.setSizes([355, 675])
     lower_layout.addWidget(w.lower_splitter, 1)
