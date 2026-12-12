@@ -218,8 +218,8 @@ class CoordinateUIRegressionTests(unittest.TestCase):
         self.assertEqual(code.count('root.addWidget('), 2)
         self.assertIn('root.addWidget(w.sidebar_column)', code)
         self.assertIn('sidebar_layout.addWidget(w.menuBar())', code)
-        self.assertIn('root.addWidget(canvas_column)', code)
-        self.assertIn('canvas_layout.addWidget(centre, 1)', code)
+        self.assertIn('root.addWidget(centre)', code)
+        self.assertNotIn('root.addWidget(canvas_column)', code)
         self.assertIn("sidebar_tabs.addTab(files_page, 'Data')", code)
         for name in ('Style', 'Axes / Color Bar', 'Labels', 'Field', 'Geometry', 'Scene', 'View', 'Appearance'):
             self.assertIn(f"control_page('{name}')", code)

@@ -481,14 +481,12 @@ class LELEWindow(FrameSceneActions, LoadedDocumentActions, BatchExportActions, A
             return
         picked = self.renderer.pick_index(dx, dy, vw, vh)
         if picked is None:
-            self.statusBar().showMessage('No atom at cursor (drag to rotate; click directly on an atom).', 3000)
             return
         self.renderer.periodic_preview = None
-        from .boundary_selection import toggle_atom_image, image_label
-        image = toggle_atom_image(self, picked, getattr(self.renderer, 'last_pick_position', None))
+        from .boundary_selection import toggle_atom_image
+        toggle_atom_image(self, picked, getattr(self.renderer, 'last_pick_position', None))
         self._sync_selection_to_table(preserve_images=True)
         self._refresh_selection_scene()
-        self.statusBar().showMessage(f'Atom {image_label(self.frame, image)}', 2500)
 
     def _sync_selection_to_table(self, *, preserve_images=False):
         if not preserve_images:
@@ -637,7 +635,6 @@ class LELEWindow(FrameSceneActions, LoadedDocumentActions, BatchExportActions, A
     def _right_click_clear(self):
         if self.selection or self._selected_annotation is not None:
             self.clear_selection()
-            self.statusBar().showMessage('Atom selection cleared', 2500)
 
     def clear_selection(self):
         if hasattr(self, '_selected_annotation'):

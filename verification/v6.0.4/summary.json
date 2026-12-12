@@ -1,0 +1,443 @@
+{
+  "version": "6.0.4",
+  "previous": "6.0.3",
+  "date": "2026-12-12",
+  "timezone": "America/Chicago",
+  "suite": {
+    "passed": 3061,
+    "subtests_passed": 78,
+    "skipped": 16,
+    "failures": 0,
+    "errors": 0,
+    "warnings": 31,
+    "junit": "pytest.xml",
+    "skipped_tests": [
+      "tests.test_acceptance_extended_v2121.test_supplied_chemcraft_cif_without_spacegroup_metadata",
+      "tests.test_acceptance_extended_v2121.test_supplied_poscar1_preserves_all_selective_flags_and_rows[unchanged]",
+      "tests.test_acceptance_extended_v2121.test_supplied_poscar1_preserves_all_selective_flags_and_rows[vacuum]",
+      "tests.test_acceptance_extended_v2121.test_supplied_poscar1_preserves_all_selective_flags_and_rows[reindex]",
+      "tests.test_boundary_surface_v354.test_actual_chgcar_periodic_meshes_keep_boundary_repetition",
+      "tests.test_chgcar_gui_v352.test_supplied_chgcar_renamed_exact_original_grid",
+      "tests.test_cif_spacegroup_v357.test_supplied_dpa_cif_matches_explicit_operations",
+      "tests.test_coordinate_reorientation_v2110.test_actual_poscar_pair_is_a_rigid_reorientation",
+      "tests.test_coordinate_reorientation_v2110.test_local_axes_match_supplied_rotation_script_without_pymatgen",
+      "tests.test_delta_acceptance_v2131.test_user_poscar_vacuum_append_and_export[poscar-direct]",
+      "tests.test_delta_acceptance_v2131.test_user_poscar_vacuum_append_and_export[poscar-cartesian]",
+      "tests.test_molden_and_legend_v280.test_actual_124_atom_example_all_frequencies_and_frozen_rows",
+      "tests.test_qe_v2100.test_real_supplied_qe_files",
+      "tests.test_real_wavecar_reference_v321.test_real_wavecar_independent_direct_sum",
+      "tests.test_selection_results_v510.test_delete_retains_periodic_chgcar_surfaces",
+      "tests.test_windows_places_v430.test_read_live_explorer_namespace_on_windows"
+    ]
+  },
+  "environment": {
+    "os": "Linux",
+    "arch": "x86_64",
+    "python": "3.12.16",
+    "PySide6-Essentials": "6.12.1",
+    "vtk": "9.7.2",
+    "ase": "3.30.0",
+    "numpy": "2.3.5",
+    "scipy": "1.17.0",
+    "pytest": "9.2.0",
+    "pyscf": "2.15.1",
+    "pillow": "12.3.0",
+    "matplotlib": "3.10.8"
+  },
+  "wheel": {
+    "name": "lele_explorer-6.0.4-py3-none-any.whl",
+    "sha256": "16aed3d0b7317424e3b01001c07393edea5bf249403b98d51eb43a1775cecead",
+    "entry_point": "lele.app:main",
+    "runtime_files": 321,
+    "files_equal_source_and_install": true,
+    "open_from_welcome": true,
+    "help_links": {
+      "Periodic Table": "https://sjzhang0905.dpdns.org/tools/periodic-table/",
+      "Unit Converter": "https://sjzhang0905.dpdns.org/tools/unit-converter/",
+      "GitHub Repo": "https://github.com/sjzhang0905/lele",
+      "Manual": "https://sjzhang0905.dpdns.org/lele/manual/",
+      "Scientific Computing Services": "https://www.shiyanjia.com/simulate.html"
+    },
+    "link_keyboard_after_open": true,
+    "link_actions_on_welcome": true,
+    "legacy_600_project": true,
+    "frame_and_selection": true,
+    "random_background": true,
+    "success_message_suppressed": true,
+    "gradient": "Midnight",
+    "scene_shortcut": "Alt+N",
+    "appearance_shortcut": "Alt+P",
+    "wheel_guard": true,
+    "footer_alignment": true,
+    "viewport": [
+      1071,
+      621
+    ],
+    "caption_controls": [
+      "Minimize",
+      "Maximize",
+      "Restore",
+      "Close"
+    ]
+  },
+  "navigation": {
+    "menu_alt": {
+      "File": "F",
+      "Edit": "E",
+      "Analysis": "A",
+      "Help": "H"
+    },
+    "tab_alt": {
+      "Data": "D",
+      "Atoms": "O",
+      "Style": "Y",
+      "Field": "I",
+      "Geometry": "G",
+      "Axes / Color Bar": "X",
+      "Labels": "L",
+      "Boundary": "B",
+      "Scene": "N",
+      "View": "V",
+      "Appearance": "P",
+      "Coordinates": "C",
+      "Results": "R",
+      "Selected": "T",
+      "Fragments": "M",
+      "Query": "Q"
+    },
+    "reserved_for_external_apps": [
+      "Alt+S"
+    ],
+    "add_atom": "Ctrl+Shift+A",
+    "repeated_workbench_shortcuts": 0,
+    "qt_mnemonics_exercised": 20
+  },
+  "start_icons": {
+    "pyinstaller": "6.22.3",
+    "pefile": "2024.8.26",
+    "method": "Linux static resource test. Read ICO with Windows PyInstaller IconFile. Assembled a temporary PE test fixture from the x64 windowed bootloader and these icon resources using LIEF. Checked RT_GROUP_ICON plus every RT_ICON using pefile. Did not run a Windows build or test the Windows shell.",
+    "embedded_sizes": [
+      16,
+      20,
+      24,
+      30,
+      32,
+      36,
+      40,
+      48,
+      60,
+      64,
+      72,
+      80,
+      96,
+      128,
+      256
+    ],
+    "all_png_bytes_match": true,
+    "tiles": [
+      70,
+      150
+    ],
+    "ico_sha256": "b864aeece0590aea0b41d0772b7ac83737d00a22f49258394cd21a4137eb1883"
+  },
+  "appearance": {
+    "feather": "#C3C0DA",
+    "menu_and_tab_style": "v6.0.1",
+    "menu_and_tab_font": "Qt default",
+    "menu_spacing": "Qt default",
+    "menu_stylesheet_and_tab_function_equal_to_601": true,
+    "data_heading": false,
+    "translucent_panels": [
+      "caption",
+      "sidebar",
+      "lower controls",
+      "welcome shortcut groups"
+    ],
+    "window_opacity": 1.0,
+    "desktop_blur": false,
+    "ordinary_open_notice": false
+  },
+  "panel_repaint": {
+    "method": "Linux offscreen, Qt Fusion 1280 x 800, 500 periodic atoms. VTK Render disabled for UI isolation. Two processes per version. Each number is the median in milliseconds after 4 warmups and 50 repetitions. Frame includes non-raster scene updates. The two full panel repaints are timed separately. Results vary by machine and are not Windows or end-to-end timings.",
+    "final_and_previous": [
+      {
+        "version": "6.0.4",
+        "frame_ms": 57.198,
+        "selection_ms": 5.182,
+        "sidebar_repaint_ms": 1.354,
+        "controls_repaint_ms": 0.671
+      },
+      {
+        "version": "6.0.3",
+        "frame_ms": 56.77,
+        "selection_ms": 5.442,
+        "sidebar_repaint_ms": 1.566,
+        "controls_repaint_ms": 0.388
+      },
+      {
+        "version": "6.0.3",
+        "frame_ms": 56.598,
+        "selection_ms": 4.89,
+        "sidebar_repaint_ms": 1.691,
+        "controls_repaint_ms": 0.382
+      },
+      {
+        "version": "6.0.4",
+        "frame_ms": 58.699,
+        "selection_ms": 5.082,
+        "sidebar_repaint_ms": 1.43,
+        "controls_repaint_ms": 0.764
+      }
+    ],
+    "experimental_uncached": [
+      {
+        "version": "6.0.4",
+        "frame_ms": 63.555,
+        "selection_ms": 5.77,
+        "sidebar_repaint_ms": 2.439,
+        "controls_repaint_ms": 1.237
+      },
+      {
+        "version": "6.0.4",
+        "frame_ms": 62.508,
+        "selection_ms": 5.532,
+        "sidebar_repaint_ms": 2.441,
+        "controls_repaint_ms": 1.15
+      }
+    ],
+    "tested_scales": [
+      1.0,
+      1.25,
+      1.5,
+      2.0
+    ],
+    "explicit_cache_invalidation_after_resize": true
+  },
+  "help_links": {
+    "count": 5,
+    "qt_url_dispatch_checked": true,
+    "welcome_and_structure": true,
+    "mouse_clicks_in_two_states": 10,
+    "failed_launch_shows_url": true,
+    "network_check": false
+  },
+  "reference_comparison": {
+    "version": "6.0.3",
+    "graph_cases": 100,
+    "image_size": [
+      640,
+      480
+    ],
+    "all_graph_and_rgb_hashes_equal": true,
+    "sha256": {
+      "graphs": "801c5820248e5ffc7aa079bb55b4eb257c1d64fcc7577db6e92808f479a8afdc",
+      "rgb": {
+        "Ball and stick": "da8c73197242c19b01bdd7526e3127000a7d415a8a4e0efca6a8174e1a6b6d77",
+        "Wireframe": "5942a97f309a7d09b4b70fea9e3bad594a97d9fa5e03397d7293f66e174332e7",
+        "Sticks": "78e769c5f174e08079c7667ea19997a0be51280ff5372863f8f77f0f17a7e95e",
+        "Space filling": "cf1099b45d8159949eeef448339dcb5c34d87a21c3e30d54a5f9ed727aeff1c0"
+      }
+    }
+  },
+  "workspace": {
+    "display_checks": [
+      {
+        "style": "Fusion",
+        "dpr": 1.0,
+        "appearance_buttons": 8,
+        "field_inline": true,
+        "menus_visible": true,
+        "alignment": true,
+        "stable_canvas": true,
+        "wheel_stable": true,
+        "scene_random_visible": true,
+        "native_spacing": true,
+        "native_font": true,
+        "link_items": 5
+      },
+      {
+        "style": "Windows",
+        "dpr": 1.0,
+        "appearance_buttons": 8,
+        "field_inline": true,
+        "menus_visible": true,
+        "alignment": true,
+        "stable_canvas": true,
+        "wheel_stable": true,
+        "scene_random_visible": true,
+        "native_spacing": true,
+        "native_font": true,
+        "link_items": 5
+      },
+      {
+        "style": "Fusion",
+        "dpr": 1.25,
+        "appearance_buttons": 8,
+        "field_inline": true,
+        "menus_visible": true,
+        "alignment": true,
+        "stable_canvas": true,
+        "wheel_stable": true,
+        "scene_random_visible": true,
+        "native_spacing": true,
+        "native_font": true,
+        "link_items": 5
+      },
+      {
+        "style": "Windows",
+        "dpr": 1.25,
+        "appearance_buttons": 8,
+        "field_inline": true,
+        "menus_visible": true,
+        "alignment": true,
+        "stable_canvas": true,
+        "wheel_stable": true,
+        "scene_random_visible": true,
+        "native_spacing": true,
+        "native_font": true,
+        "link_items": 5
+      },
+      {
+        "style": "Fusion",
+        "dpr": 1.5,
+        "appearance_buttons": 8,
+        "field_inline": true,
+        "menus_visible": true,
+        "alignment": true,
+        "stable_canvas": true,
+        "wheel_stable": true,
+        "scene_random_visible": true,
+        "native_spacing": true,
+        "native_font": true,
+        "link_items": 5
+      },
+      {
+        "style": "Windows",
+        "dpr": 1.5,
+        "appearance_buttons": 8,
+        "field_inline": true,
+        "menus_visible": true,
+        "alignment": true,
+        "stable_canvas": true,
+        "wheel_stable": true,
+        "scene_random_visible": true,
+        "native_spacing": true,
+        "native_font": true,
+        "link_items": 5
+      },
+      {
+        "style": "Fusion",
+        "dpr": 2.0,
+        "appearance_buttons": 8,
+        "field_inline": true,
+        "menus_visible": true,
+        "alignment": true,
+        "stable_canvas": true,
+        "wheel_stable": true,
+        "scene_random_visible": true,
+        "native_spacing": true,
+        "native_font": true,
+        "link_items": 5
+      },
+      {
+        "style": "Windows",
+        "dpr": 2.0,
+        "appearance_buttons": 8,
+        "field_inline": true,
+        "menus_visible": true,
+        "alignment": true,
+        "stable_canvas": true,
+        "wheel_stable": true,
+        "scene_random_visible": true,
+        "native_spacing": true,
+        "native_font": true,
+        "link_items": 5
+      }
+    ],
+    "summary_alignment_widths": [
+      800,
+      1100,
+      1366,
+      1600
+    ],
+    "tab_wheel_switching": false,
+    "appearance_position": "after View",
+    "checked": [
+      "Window resize and both lower splitters",
+      "Stable first render size from welcome and results pages",
+      "Stable viewport during measurement edits",
+      "Light state and annotation editing",
+      "Field controls at 295 logical pixels",
+      "Qt Windows and Fusion styles"
+    ]
+  },
+  "canvas": {
+    "modes": [
+      "Solid",
+      "Vertical",
+      "Horizontal",
+      "Radial",
+      "Glow"
+    ],
+    "presets": {
+      "Mist": [
+        "Vertical",
+        "#FFFFFF",
+        "#D6E3EF"
+      ],
+      "Glacier": [
+        "Glow",
+        "#FFFFFF",
+        "#A5C6DD"
+      ],
+      "Linen": [
+        "Horizontal",
+        "#F8E6D2",
+        "#FAFAF6"
+      ],
+      "Sage": [
+        "Radial",
+        "#FCFFFC",
+        "#B4CFC5"
+      ],
+      "Dawn": [
+        "Vertical",
+        "#FFE3CF",
+        "#B0CDE6"
+      ],
+      "Lagoon": [
+        "Horizontal",
+        "#10334C",
+        "#206E78"
+      ],
+      "Graphite": [
+        "Radial",
+        "#596673",
+        "#18212B"
+      ],
+      "Midnight": [
+        "Glow",
+        "#2D5174",
+        "#08111F"
+      ]
+    },
+    "default": "Solid #FFFFFF",
+    "checks": [
+      "XYZ and async cube status cleared",
+      "Random gradient PNG and white print override then restored",
+      "Random solid and gradient with one draw per click",
+      "Random project roundtrip",
+      "Switch frames and documents",
+      "Legacy project",
+      "Style preset and overall settings",
+      "Cropped PNG and GIF",
+      "White print override",
+      "Restore live gradient"
+    ]
+  },
+  "limits": [
+    "Linux Qt offscreen and VTK EGL",
+    "Windows desktop, Explorer and OS-wide key bindings were not tested.",
+    "Link tests capture URLs at Qt dispatch. They do not load external websites."
+  ]
+}

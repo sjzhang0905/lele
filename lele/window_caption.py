@@ -5,6 +5,8 @@ from PySide6.QtCore import QEvent, QSize, Qt
 from PySide6.QtGui import QColor, QIcon, QPalette, QPainter, QLinearGradient
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QSizePolicy, QToolButton, QWidget
 
+from .theme import FEATHER
+
 
 def caption_colors(palette):
     return QColor('#EBEAF4'), palette.color(QPalette.ColorRole.WindowText)
@@ -73,18 +75,24 @@ class PanelCaption(QWidget):
         super().__init__(window)
         self.owner = window
         self.setAutoFillBackground(True)
-        # Only the title strip is composited. The native 3D window stays opaque.
+        # Two static translucent layers over the caption. Keep the 3D view opaque.
         self._glass = QLinearGradient(0, 0, 0, 1)
         self._glass.setCoordinateMode(QLinearGradient.CoordinateMode.ObjectBoundingMode)
         self._glass.setColorAt(0., QColor(255, 255, 255, 244))
-        self._glass.setColorAt(.48, QColor(251, 251, 253, 145))
-        self._glass.setColorAt(.52, QColor(244, 246, 251, 91))
-        self._glass.setColorAt(1., QColor(211, 218, 234, 87))
-        self._sheen = QLinearGradient(0, 0, 1, .4)
+        self._glass.setColorAt(.48, QColor(254, 254, 255, 169))
+        self._glass.setColorAt(.52, QColor(222, 228, 242, 82))
+        self._glass.setColorAt(1., QColor(184, 201, 226, 112))
+        self._sheen = QLinearGradient(0, 0, 1, .046)
         self._sheen.setCoordinateMode(QLinearGradient.CoordinateMode.ObjectBoundingMode)
-        self._sheen.setColorAt(0, QColor(223, 222, 238, 88))
-        self._sheen.setColorAt(.55, QColor(255, 255, 255, 108))
-        self._sheen.setColorAt(1, QColor(226, 237, 246, 70))
+        self._sheen.setColorAt(0, QColor(225, 223, 242, 131))
+        self._sheen.setColorAt(.24, QColor(255, 255, 255, 120))
+        self._sheen.setColorAt(.40, QColor(216, 235, 251, 90))
+        self._sheen.setColorAt(.66, QColor(255, 255, 255, 161))
+        self._sheen.setColorAt(.675, QColor(255, 255, 255, 49))
+        feather = QColor(FEATHER)
+        feather.setAlpha(66)
+        self._sheen.setColorAt(.85, feather)
+        self._sheen.setColorAt(1, QColor(238, 244, 255, 124))
         self.setFixedHeight(max(32, self.fontMetrics().height() + 12))
         layout = QHBoxLayout(self)
         layout.setContentsMargins(9, 0, 0, 0)

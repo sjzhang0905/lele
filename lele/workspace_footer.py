@@ -1,4 +1,4 @@
-"""Inline workspace messages and the summary beneath the two inspection panels."""
+"""Structure summary and measurements beneath the two inspection panels."""
 from PySide6.QtCore import Qt, QSize
 from PySide6.QtWidgets import (
     QBoxLayout, QDoubleSpinBox, QHBoxLayout, QLabel, QPushButton, QSizePolicy, QWidget,
@@ -48,19 +48,6 @@ class CompactLabel(QLabel):
         return QSize(0, self.sizeHint().height())
 
 
-def status_label(window):
-    label = CompactLabel()
-    label.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
-    label.setContentsMargins(8, 2, 4, 2)
-    label.setStyleSheet('color: #656B83;')
-    bar = window.statusBar()
-    bar.messageChanged.connect(label.setText)
-    bar.messageChanged.connect(label.setToolTip)
-    label.setText(bar.currentMessage())
-    label.setToolTip(bar.currentMessage())
-    return label
-
-
 class InspectorFooter(QWidget):
     """Stay aligned with Coordinates as either splitter moves, without timers."""
 
@@ -71,7 +58,7 @@ class InspectorFooter(QWidget):
         self.setStyleSheet("""
             QWidget#inspectorFooter { border-top: 1px solid #D1D7E3;
                background: qlineargradient(x1:0,y1:0,x2:0,y2:1,
-               stop:0 rgba(255,255,255,238),stop:1 rgba(229,232,242,155)); }
+               stop:0 rgba(255,255,255,228),stop:0.5 rgba(255,255,255,125),stop:1 rgba(213,224,242,113)); }
         """)
         self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
         self.rows = QBoxLayout(QBoxLayout.Direction.LeftToRight, self)
@@ -93,10 +80,7 @@ class InspectorFooter(QWidget):
         self.contacts.setToolTip('Click to inspect atom pairs and distances.')
         self.contacts.clicked.connect(w.show_short_contacts)
         primary.addWidget(self.contacts)
-        w.status_message_label = status_label(w)
-        self.setToolTip(w.statusBar().currentMessage())
-        w.statusBar().messageChanged.connect(self.setToolTip)
-        primary.addWidget(w.status_message_label, 1)
+        primary.addStretch(1)
 
         self.detail = QHBoxLayout()
         self.detail.setSpacing(3)

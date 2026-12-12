@@ -1,0 +1,178 @@
+{
+  "version": "6.0.5",
+  "previous": "6.0.4",
+  "date": "2026-12-12",
+  "timezone": "America/Chicago",
+  "suite": {
+    "passed": 3064,
+    "subtests_passed": 78,
+    "skipped": 16,
+    "failures": 0,
+    "errors": 0,
+    "warnings": 31,
+    "junit": "pytest.xml",
+    "skipped_tests": [
+      "tests.test_acceptance_extended_v2121.test_supplied_chemcraft_cif_without_spacegroup_metadata",
+      "tests.test_acceptance_extended_v2121.test_supplied_poscar1_preserves_all_selective_flags_and_rows[unchanged]",
+      "tests.test_acceptance_extended_v2121.test_supplied_poscar1_preserves_all_selective_flags_and_rows[vacuum]",
+      "tests.test_acceptance_extended_v2121.test_supplied_poscar1_preserves_all_selective_flags_and_rows[reindex]",
+      "tests.test_boundary_surface_v354.test_actual_chgcar_periodic_meshes_keep_boundary_repetition",
+      "tests.test_chgcar_gui_v352.test_supplied_chgcar_renamed_exact_original_grid",
+      "tests.test_cif_spacegroup_v357.test_supplied_dpa_cif_matches_explicit_operations",
+      "tests.test_coordinate_reorientation_v2110.test_actual_poscar_pair_is_a_rigid_reorientation",
+      "tests.test_coordinate_reorientation_v2110.test_local_axes_match_supplied_rotation_script_without_pymatgen",
+      "tests.test_delta_acceptance_v2131.test_user_poscar_vacuum_append_and_export[poscar-direct]",
+      "tests.test_delta_acceptance_v2131.test_user_poscar_vacuum_append_and_export[poscar-cartesian]",
+      "tests.test_molden_and_legend_v280.test_actual_124_atom_example_all_frequencies_and_frozen_rows",
+      "tests.test_qe_v2100.test_real_supplied_qe_files",
+      "tests.test_real_wavecar_reference_v321.test_real_wavecar_independent_direct_sum",
+      "tests.test_selection_results_v510.test_delete_retains_periodic_chgcar_surfaces",
+      "tests.test_windows_places_v430.test_read_live_explorer_namespace_on_windows"
+    ],
+    "skipped_unchanged": true
+  },
+  "environment": {
+    "os": "Linux",
+    "arch": "x86_64",
+    "python": "3.12.16",
+    "PySide6-Essentials": "6.12.1",
+    "vtk": "9.7.2",
+    "ase": "3.30.0",
+    "numpy": "2.3.5",
+    "scipy": "1.17.0",
+    "pytest": "9.2.0",
+    "pyscf": "2.15.1",
+    "pillow": "12.3.0",
+    "matplotlib": "3.10.8"
+  },
+  "wheel": {
+    "name": "lele_explorer-6.0.5-py3-none-any.whl",
+    "sha256": "2129daa06a8b56dd4230fa25fedb6f0b4cc01a1c7ff554c6f1753a5df14e21f3",
+    "entry_point": "lele.app:main",
+    "runtime_files": 321,
+    "files_equal_source_and_install": true,
+    "changed_runtime_files": [
+      "lele/__init__.py",
+      "lele/app.py",
+      "lele/window_help.py",
+      "lele/window_layout.py",
+      "lele/workspace_footer.py"
+    ],
+    "only_license_dialog_has_music_credit": true,
+    "open_from_welcome": true,
+    "help_links": {
+      "Periodic Table": "https://sjzhang0905.dpdns.org/tools/periodic-table/",
+      "Unit Converter": "https://sjzhang0905.dpdns.org/tools/unit-converter/",
+      "GitHub Repo": "https://github.com/sjzhang0905/lele",
+      "Manual": "https://sjzhang0905.dpdns.org/lele/manual/",
+      "Scientific Computing Services": "https://www.shiyanjia.com/simulate.html"
+    },
+    "link_keyboard_after_open": true,
+    "link_actions_on_welcome": true,
+    "legacy_600_project": true,
+    "frame_and_selection": true,
+    "random_background": true,
+    "success_message_suppressed": true,
+    "gradient": "Midnight",
+    "scene_shortcut": "Alt+N",
+    "appearance_shortcut": "Alt+P",
+    "wheel_guard": true,
+    "footer_alignment": true,
+    "viewport": [
+      1071,
+      624
+    ],
+    "caption_controls": [
+      "Minimize",
+      "Maximize",
+      "Restore",
+      "Close"
+    ]
+  },
+  "help": {
+    "music_section_in_shortcuts": false,
+    "license_dialog_credit_count": 1,
+    "external_recording_link_preserved": true,
+    "recording_and_license_files_unchanged": true
+  },
+  "workspace": {
+    "status_bar_visible": false,
+    "footer_message_widget": false,
+    "footer_message_tooltip": false,
+    "welcome_and_results_at_full_height": true,
+    "summary_and_measurements_preserved": true,
+    "checks": [
+      "Asynchronous cube and XYZ import without visible status area",
+      "PNG export with gradients and white background override",
+      "Qt timed and persistent status messages",
+      "QStatusTipEvent",
+      "Click empty space, select O9, deselect, right click in empty space",
+      "Select coordinate row",
+      "Switch documents, then expand a trajectory and change frame",
+      "Selection highlights, Selected panel and bond lengths",
+      "Independent dialogs left intact"
+    ],
+    "pixel_verification": {
+      "bottom_rows": 52,
+      "pages": [
+        "welcome",
+        "structure",
+        "measurement",
+        "results"
+      ],
+      "pixel_checks": 28,
+      "all_equal": true
+    },
+    "display_checks": [
+      {
+        "style": "Fusion",
+        "device_pixel_ratio": 1.0,
+        "status_events_during_clicks": 0
+      },
+      {
+        "style": "Windows",
+        "device_pixel_ratio": 1.0,
+        "status_events_during_clicks": 0
+      },
+      {
+        "style": "Fusion",
+        "device_pixel_ratio": 1.25,
+        "status_events_during_clicks": 0
+      },
+      {
+        "style": "Windows",
+        "device_pixel_ratio": 1.25,
+        "status_events_during_clicks": 0
+      },
+      {
+        "style": "Fusion",
+        "device_pixel_ratio": 1.5,
+        "status_events_during_clicks": 0
+      },
+      {
+        "style": "Windows",
+        "device_pixel_ratio": 1.5,
+        "status_events_during_clicks": 0
+      },
+      {
+        "style": "Fusion",
+        "device_pixel_ratio": 2.0,
+        "status_events_during_clicks": 0
+      },
+      {
+        "style": "Windows",
+        "device_pixel_ratio": 2.0,
+        "status_events_during_clicks": 0
+      }
+    ],
+    "comparison": {
+      "baseline": "6.0.4",
+      "fixture": "nine.xyz with oxygen at index 9, then water_trajectory.xyz",
+      "previous_residual_messages": 3,
+      "current_residual_messages": 0
+    }
+  },
+  "limits": [
+    "Qt offscreen and VTK EGL on Linux. Windows refers to a Qt style. Native Windows desktop and the Windows executable were not exercised."
+  ]
+}

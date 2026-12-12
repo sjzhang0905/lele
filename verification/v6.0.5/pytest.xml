@@ -1,0 +1,8 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="LELE v6.0.5 verification">
+  <testsuite name="pytest" errors="0" failures="0" skipped="16" tests="3158" time="242.549">
+    <properties>
+      <property name="report_detail" value="Aggregate pytest results, including 78 passing subtests" />
+    </properties>
+  </testsuite>
+</testsuites>

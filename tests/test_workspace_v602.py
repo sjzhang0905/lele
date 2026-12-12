@@ -25,10 +25,11 @@ def show(gui, width=1380, height=850):
 def test_navigation_font_and_tab_wheel_suppression(gui):
     install_wheel_guard(gui.app)
     w = show(gui)
-    assert w.menuBar().fontMetrics().height() > w.fontMetrics().height()
+    # 6.0.4 restores the 6.0.1 native text size, retaining wheel suppression.
+    assert w.menuBar().fontMetrics().height() == w.fontMetrics().height()
     for tabs in (w.bottom_control_tabs, w.tabs, w.selection_tabs, w.sidebar_tabs):
         bar = tabs.tabBar()
-        assert bar.fontMetrics().height() > w.fontMetrics().height()
+        assert bar.fontMetrics().height() == w.fontMetrics().height()
         assert bar.tabRect(1).left() > bar.tabRect(0).right()
         tabs.setCurrentIndex(1)
         bar.setFocus()
@@ -111,7 +112,7 @@ def test_summary_belongs_to_inspectors_and_never_spans_controls(gui, width):
     assert not w.statusBar().isVisible()
     assert 'Composition' not in w.summary_label.text()
     assert w.summary_label.text().startswith('Atoms 4  |  C4  |')
-    assert not w.page_status.isVisible()
+    assert w.centralWidget().widget(1) is w.canvas_stack
     for target in ((340, 800), (508, 640)):
         w.lower_splitter.setSizes(target)
         w.inspector_splitter.setSizes([355, 300])
@@ -135,13 +136,13 @@ def test_summary_belongs_to_inspectors_and_never_spans_controls(gui, width):
                 assert w.measurement_set.mapTo(w, w.measurement_set.rect().topRight()).x() < w.width()
     message = 'Active file ' + 'x' * 180
     w.statusBar().showMessage(message)
-    assert w.status_message_label.toolTip() == message
+    assert not w.footer_row.toolTip()
     w.canvas_stack.setCurrentWidget(w.welcome_page)
     gui.app.processEvents()
-    assert w.page_status.isVisible() and w.page_status.toolTip() == message
+    assert not w.statusBar().isVisible() and not w.footer_row.isVisible()
     w.canvas_stack.setCurrentWidget(w.structure_page)
     gui.app.processEvents()
-    assert w.footer_row.isVisible() and not w.page_status.isVisible()
+    assert w.footer_row.isVisible() and not w.statusBar().isVisible()
 
 
 
@@ -150,10 +151,10 @@ def test_structure_fills_final_viewport_before_first_render(gui):
     for page in (w.welcome_page, w.results_only_page):
         w.canvas_stack.setCurrentWidget(page)
         gui.app.processEvents()
-        assert w.page_status.isVisible()
         before = w.canvas_stack.height()
+        assert before == w.centralWidget().height()
         w._show_structure_canvas()
         initial = w.vtk.size()
-        assert w.canvas_stack.height() > before
+        assert w.canvas_stack.height() == before
         gui.app.processEvents()
         assert w.vtk.size() == initial

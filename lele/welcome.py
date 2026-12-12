@@ -185,10 +185,17 @@ class WelcomePage(QScrollArea):
                              border-radius: 10px; padding: 3px 12px; background: #F0F1F7; }
             QLabel#contactEmail, QLabel#repositoryUrl, QLabel#manualUrl { font-size: 12px; }
             QLabel#parrotCaption { color: #637582; font-size: 12px; }
-            QWidget#shortcutGroup { background: qlineargradient(x1:0,y1:0,x2:0.25,y2:1, stop:0 rgba(255,255,255,245),stop:0.25 rgba(246,247,251,186),stop:1 rgba(230,234,244,146)); border: 1px solid #DEE1EB; border-radius: 12px; }
+            QWidget#shortcutGroup {
+                background: qlineargradient(x1:0,y1:0,x2:.83,y2:1, stop:0 rgba(232,235,250,176),
+                    stop:.24 rgba(239,244,252,170),stop:.38 rgba(255,255,255,202),
+                    stop:.40 rgba(225,233,248,110),stop:.72 rgba(209,222,239,152),
+                    stop:1 rgba(223,221,242,126));
+                border: 1px solid rgba(168,181,203,148); border-top-color: #E3E7F0;
+                border-left-color: #E4E8F2; border-radius: 12px; }
             QLabel#groupTitle { color: #474C60; font-size: 13px; font-weight: 600; padding-bottom: 4px; }
-            QLabel#shortcutKey { color: #4C516C; background: rgba(225,225,240,168); border-radius: 4px;
-                                 padding: 2px 4px; font-size: 11px; font-weight: 600; }
+            QLabel#shortcutKey { color: #4C516C; background: rgba(255,255,255,167); border-radius: 4px;
+                border: 1px solid rgba(175,181,208,126); border-top-color: white;
+                                 padding: 1px 3px; font-size: 11px; font-weight: 600; }
             QLabel#shortcutDescription { color: #445565; font-size: 12px; }
         ''')
         outer = QVBoxLayout(self.body)

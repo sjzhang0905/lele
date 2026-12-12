@@ -9,7 +9,7 @@ import pytest
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QIcon, QImage
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication, QStyle
 
 from lele.backgrounds import (BACKGROUND_MODES, GRADIENT_MODES, option_background,
                               random_background, scene_background, validate_background)
@@ -87,8 +87,9 @@ def test_left_packed_menus_and_scene_controls(gui, style):
             app.processEvents()
             bar = w.menuBar()
             rects = [bar.actionGeometry(action) for action in bar.actions()]
-            assert 0 <= rects[0].left() <= 3
-            assert all(0 <= b.left() - a.right() - 1 <= 2 for a, b in zip(rects, rects[1:]))
+            spacing = bar.style().pixelMetric(QStyle.PixelMetric.PM_MenuBarItemSpacing, None, bar)
+            assert 0 <= rects[0].left() <= spacing + 1
+            assert all(b.left() - a.right() - 1 == spacing for a, b in zip(rects, rects[1:]))
             assert rects[-1].right() < bar.width()
             positions.append(rects)
             check_row(page, [w.bg_preset, w.bg_random])
@@ -107,12 +108,13 @@ def test_open_does_not_echo_filename_and_counts(gui):
         w._open_path_now(EXAMPLES / filename)
         gui.app.processEvents()
         assert w.doc.path.name == filename
-        assert not w.statusBar().currentMessage() and not w.status_message_label.text()
-        assert not w.status_message_label.toolTip() and not w.footer_row.toolTip()
+        assert not w.statusBar().currentMessage() and not w.statusBar().isVisible()
+        assert not w.footer_row.toolTip()
         assert w.summary_label.text().startswith(f'Atoms {len(w.frame.symbols)} ')
     assert not any(m.startswith('Opened ') for m in log)
     w.statusBar().showMessage('Example warning', 5000)
-    assert w.status_message_label.text() == 'Example warning'
+    assert w.statusBar().currentMessage() == 'Example warning'
+    assert not w.statusBar().isVisible() and not w.footer_row.toolTip()
 
 
 @pytest.mark.parametrize('mode', BACKGROUND_MODES)
