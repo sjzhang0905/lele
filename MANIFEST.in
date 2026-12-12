@@ -51,3 +51,6 @@ recursive-include tools/icons *.svg *.py
 recursive-include tools/pyinstaller/start_menu *.xml *.png
 include docs/LELE_v6.0.3_*.png
 recursive-include verification/v6.0.3 *.json *.xml
+include docs/LELE_v6.0.4_*.png
+recursive-include verification/v6.0.4 *.json *.xml
+recursive-include verification/v6.0.5 *.json *.xml

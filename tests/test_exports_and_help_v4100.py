@@ -60,23 +60,26 @@ def test_help_displays_distributed_notices_and_data_sources(gui):
     assert w._licenses_window is None
 
 
-def test_welcome_recording_credit_and_link_in_help(gui):
-    from PySide6.QtWidgets import QLabel
+def test_welcome_recording_credit_only_in_licenses(gui):
+    from PySide6.QtWidgets import QLabel, QPlainTextEdit
     source = 'https://www.bilibili.com/video/BV1Bfht6sEQp/'
     help_window = gui.window.help_dialog()
     licenses = gui.window.show_licenses()
     try:
-        label, = [w for w in help_window.findChildren(QLabel) if source in w.text()]
-        project = licenses.tabs.widget(0)
-        assert label.openExternalLinks() and project.openExternalLinks()
-        assert f'href="{source}"' in label.text() and f'href="{source}"' in project.toHtml()
+        guide = help_window.findChild(QPlainTextEdit).toPlainText()
+        assert 'Ctrl+O opens files' in guide and 'Help > Link' in guide
+        guide += ''.join(label.text() for label in help_window.findChildren(QLabel))
         terms = 'Used with permission for non-commercial use only. The MIT license does not cover this recording.'
+        credit = '波来岛PineNana《最好的朋友》'
+        for text in ('Welcome music', '♫', source, credit, terms):
+            assert text not in guide
+        project = licenses.tabs.widget(0)
+        assert project.openExternalLinks() and f'href="{source}"' in project.toHtml()
         contents = project.toPlainText()
         assert contents.index('Windows executable') < contents.index('Welcome music')
-        for text in (label.text(), contents):
-            assert '波来岛PineNana《最好的朋友》' in text
-            assert text.rstrip().endswith(terms)
-            assert '仅限非商业用途' not in text and '录音不适用' not in text
+        assert contents.count(credit) == contents.count(terms) == 1
+        assert contents.rstrip().endswith(terms)
+        assert '仅限非商业用途' not in contents and '录音不适用' not in contents
     finally:
         help_window.close()
         licenses.close()

@@ -3,7 +3,10 @@
 Document/tree and canvas context menus have explicit targets and live with
 their respective views. Permanent menu entries are all defined here.
 """
-from PySide6.QtGui import QAction, QActionGroup, QKeySequence
+from PySide6.QtCore import QUrl
+from PySide6.QtGui import QAction, QActionGroup, QDesktopServices, QKeySequence
+
+from . import APP_MANUAL_URL, APP_REPOSITORY_URL
 from .workspace_keys import ADD_ATOM_KEY, MENU_LABELS, underline_shortcuts
 
 
@@ -18,6 +21,26 @@ def _add(owner, menu, title, callback, shortcut=None):
     return action
 
 
+def _open_link(w, url):
+    if not QDesktopServices.openUrl(QUrl(url)):
+        from .dialog_policy import QMessageBox
+        QMessageBox.warning(w, 'Cannot open link', f'Open this address in your browser:\n{url}')
+
+
+def _help_links(w):
+    w.link_menu = w.help_menu.addMenu('Link')
+    links = (
+        ('Periodic Table', 'https://sjzhang0905.dpdns.org/tools/periodic-table/'),
+        ('Unit Converter', 'https://sjzhang0905.dpdns.org/tools/unit-converter/'),
+        ('GitHub Repo', APP_REPOSITORY_URL),
+        ('Manual', APP_MANUAL_URL),
+        ('Scientific Computing Services', 'https://www.shiyanjia.com/simulate.html'),
+    )
+    for label, url in links:
+        action = _add(w, w.link_menu, label, lambda address=url: _open_link(w, address))
+        action.setStatusTip(url)
+
+
 def install_menus(w):
     bar = w.menuBar()
     underline_shortcuts(bar)
@@ -28,6 +51,7 @@ def install_menus(w):
     _analysis(w, w.analysis_menu)
     _add(w, w.help_menu, 'Help and shortcuts…', w.help_dialog)
     _add(w, w.help_menu, 'Atom selection syntax…', w.show_selection_expression_help)
+    _help_links(w)
     _add(w, w.help_menu, 'Licenses and acknowledgements…', w.show_licenses)
 
 

@@ -12,7 +12,7 @@ from .welcome import WelcomePage
 from .vibration_controls import VibrationControls
 from .window_menus import install_menus, update_commands, apply_states
 from .workspace_commands import selection_commands
-from .theme import style_data, style_menu, style_tabs
+from .theme import GlassPanel, style_data, style_menu, style_tabs
 from .workspace_keys import WorkspaceTabs
 
 
@@ -51,7 +51,7 @@ def build_shell(w):
     sidebar_tabs.setMinimumWidth(SIDEBAR_MIN_WIDTH)
     sidebar_tabs.setMaximumWidth(475)
     sidebar_tabs.tabBar().setUsesScrollButtons(True)
-    w.sidebar_column = QWidget()
+    w.sidebar_column = GlassPanel()
     w.sidebar_column.setMinimumWidth(SIDEBAR_MIN_WIDTH)
     w.sidebar_column.setMaximumWidth(475)
     sidebar_layout = QVBoxLayout(w.sidebar_column)
@@ -72,26 +72,10 @@ def build_shell(w):
     w.canvas_stack = centre
     w.welcome_page = WelcomePage()
     centre.addWidget(w.welcome_page)
-    # Preserve QStatusBar's timeout and tip handling. Its visible message
-    # lives inside the corresponding page so neither left panel loses height.
-    from .workspace_footer import status_label
+    # Keep Qt's status channel available to commands without displaying
+    # messages or reserving a row on any page.
     w.statusBar().hide()
-    w.page_status = status_label(w)
-    canvas_column = QWidget()
-    canvas_layout = QVBoxLayout(canvas_column)
-    canvas_layout.setContentsMargins(0, 0, 0, 0)
-    canvas_layout.setSpacing(0)
-    canvas_layout.addWidget(centre, 1)
-    canvas_layout.addWidget(w.page_status)
-    root.addWidget(canvas_column)
-
-    def sync_page_status(_):
-        w.page_status.setVisible(centre.currentWidget() is not w.structure_page)
-        # Commit the available height before VTK's first render. Waiting
-        # for Qt's next layout pass resizes the framebuffer a second time.
-        canvas_layout.activate()
-
-    centre.currentChanged.connect(sync_page_status)
+    root.addWidget(centre)
     root.setStretchFactor(0, 0)
     root.setStretchFactor(1, 1)
     root.setSizes([SIDEBAR_MIN_WIDTH, max(1, w.width() - SIDEBAR_MIN_WIDTH - root.handleWidth())])
@@ -108,11 +92,9 @@ def _build_data(w, sidebar_tabs):
     w.files_page = files_page
     left = QVBoxLayout(files_page)
     left.setContentsMargins(8, 8, 8, 8)
-    heading = QLabel('Files and calculation steps')
-    heading.setStyleSheet('font-weight: 600; color: #364957; padding: 3px 1px;')
-    left.addWidget(heading)
     from .files_tree import FilesTree
     w.files_tree = FilesTree(w._browse_data_arrow)
+    w.files_tree.setAccessibleName('Files and frames')
     w.files_tree.setHeaderHidden(True)
     w.files_tree.setUniformRowHeights(True)
     w.files_tree.currentItemChanged.connect(w._tree_current_changed)
@@ -237,7 +219,7 @@ def _build_inspector(w):
     w.tabs.addTab(w.atom_table, 'Coordinates')
     w.info_view = ResultsText()
     w.tabs.addTab(w.info_view, 'Results')
-    lower_panel = QWidget()
+    lower_panel = GlassPanel(horizontal=True)
     # The settings can scroll on narrow desktops without widening the main window.
     lower_panel.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
     lower_layout = QVBoxLayout(lower_panel)
@@ -359,6 +341,14 @@ def build_workspace(w):
     build_scene(w, control_page('Scene'))
     build_view(w, control_page('View'))
     build_appearance(w, control_page('Appearance'))
+    # QScrollArea makes its content opaque by default. Expose only the
+    # controls' backing, leaving the coordinate table and results opaque.
+    for tabs in (w.sidebar_tabs, w.bottom_control_tabs):
+        for index in range(tabs.count()):
+            page = tabs.widget(index)
+            if isinstance(page, QScrollArea) and page.widget() is not None:
+                page.viewport().setAutoFillBackground(False)
+                page.widget().setAutoFillBackground(False)
     for tabs in (w.sidebar_tabs, w.bottom_control_tabs, w.tabs, w.selection_tabs):
         for index in range(tabs.count()):
             if not tabs.tabToolTip(index):
