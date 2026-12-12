@@ -104,4 +104,4 @@ def draw_guides(draw, frame):
     if edges and draw.options.unit_cell:
         def point(p):
             return np.asarray(p) @ draw.display_rotation + draw.display_translation
-        draw._tube_segments([(point(p), point(q), '#7D8CA4') for p, q in edges], .025).PickableOff()
+        draw._cell_lines([(point(p), point(q)) for p, q in edges])

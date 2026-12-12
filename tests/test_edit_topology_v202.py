@@ -146,14 +146,14 @@ def test_cell_outlines_and_atoms_share_rotation_and_translation_with_boundary(bo
     renderer=MoleculeRenderer(vtkRenderer());renderer.options.bonds=False;renderer.options.axes_position='Off'
     renderer.options.boundary_enabled=boundary;renderer.options.boundary_bounds=((0,2),(0,1),(0,1))
     renderer.alignment=DisplayAlignment(reference,(0,1,2))
-    with patch.object(renderer,'_tube_segments') as capture:renderer.set_scene(source)
+    with patch.object(renderer,'_cell_lines') as capture:renderer.set_scene(source)
     rotation,translation=renderer.display_rotation,renderer.display_translation
     if boundary:
         base=boundary_view(source,renderer.options.boundary_bounds,preserve_origin=True)
         expected_lines=np.asarray(base.cell_lines)@rotation+translation
         np.testing.assert_allclose(renderer.boundary_display.frame.positions,base.frame.positions@rotation+translation,atol=1e-12)
     else:expected_lines=np.asarray(unit_cell_edges(source.cell))@rotation+translation
-    actual=np.asarray([[p,q] for p,q,_ in capture.call_args.args[0]])
+    actual=np.asarray(capture.call_args.args[0])
     np.testing.assert_allclose(actual,expected_lines,atol=1e-12)
     np.testing.assert_allclose(renderer.frame.positions,reference.positions,atol=1e-12)
 

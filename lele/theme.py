@@ -46,16 +46,25 @@ def style_menu(bar):
 def style_tabs(tabs, *, sidebar=False):
     # Keep rules local to the tab strip. A style sheet on the window makes
     # every editor, table row and third-party dialog participate in matching.
+    bar = tabs.tabBar()
+    font = tabs.font()
+    if font.pointSizeF() > 0:
+        font.setPointSizeF(font.pointSizeF() + 1.5)
+        size = f'{font.pointSizeF():g}pt'
+    else:
+        font.setPixelSize(font.pixelSize() + 2)
+        size = f'{font.pixelSize()}px'
+    bar.setFont(font)
     padding = '6px 7px' if sidebar else '4px 7px'
-    tabs.tabBar().setStyleSheet("""
-        QTabBar { background: transparent; }
+    bar.setStyleSheet("""
+        QTabBar { background: transparent; font-size: %s; }
         QTabBar::tab { background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 rgba(255,255,255,242), stop:1 rgba(230,236,240,222)); border: 0; border-bottom: 2px solid transparent;
                         color: #445463; padding: %s; }
         QTabBar::tab:selected { color: #243750; background: rgba(255,255,255,249); border-bottom-color: #BFB5DC; }
         QTabBar::tab:hover:!selected { color: #263F50; background: #E0E8EE; }
         QTabBar::tab:disabled { color: #7B8792; }
         QTabBar::tab:focus { border-bottom-color: #69869B; }
-    """ % padding)
+    """ % (size, padding))
 
 
 def _panel_gradient(x, y, stops):

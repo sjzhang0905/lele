@@ -54,3 +54,5 @@ recursive-include verification/v6.0.3 *.json *.xml
 include docs/LELE_v6.0.4_*.png
 recursive-include verification/v6.0.4 *.json *.xml
 recursive-include verification/v6.0.5 *.json *.xml
+include docs/LELE_v6.0.6_*.png
+recursive-include verification/v6.0.6 *.json *.xml

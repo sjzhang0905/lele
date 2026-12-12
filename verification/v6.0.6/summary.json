@@ -1,0 +1,668 @@
+{
+  "version": "6.0.6",
+  "previous": "6.0.5",
+  "date": "2026-12-12",
+  "timezone": "America/Chicago",
+  "suite": {
+    "passed": 3070,
+    "subtests_passed": 78,
+    "skipped": 16,
+    "failures": 0,
+    "errors": 0,
+    "warnings": 31,
+    "junit": "pytest.xml",
+    "skipped_tests": [
+      "tests.test_acceptance_extended_v2121.test_supplied_chemcraft_cif_without_spacegroup_metadata",
+      "tests.test_acceptance_extended_v2121.test_supplied_poscar1_preserves_all_selective_flags_and_rows[unchanged]",
+      "tests.test_acceptance_extended_v2121.test_supplied_poscar1_preserves_all_selective_flags_and_rows[vacuum]",
+      "tests.test_acceptance_extended_v2121.test_supplied_poscar1_preserves_all_selective_flags_and_rows[reindex]",
+      "tests.test_boundary_surface_v354.test_actual_chgcar_periodic_meshes_keep_boundary_repetition",
+      "tests.test_chgcar_gui_v352.test_supplied_chgcar_renamed_exact_original_grid",
+      "tests.test_cif_spacegroup_v357.test_supplied_dpa_cif_matches_explicit_operations",
+      "tests.test_coordinate_reorientation_v2110.test_actual_poscar_pair_is_a_rigid_reorientation",
+      "tests.test_coordinate_reorientation_v2110.test_local_axes_match_supplied_rotation_script_without_pymatgen",
+      "tests.test_delta_acceptance_v2131.test_user_poscar_vacuum_append_and_export[poscar-direct]",
+      "tests.test_delta_acceptance_v2131.test_user_poscar_vacuum_append_and_export[poscar-cartesian]",
+      "tests.test_molden_and_legend_v280.test_actual_124_atom_example_all_frequencies_and_frozen_rows",
+      "tests.test_qe_v2100.test_real_supplied_qe_files",
+      "tests.test_real_wavecar_reference_v321.test_real_wavecar_independent_direct_sum",
+      "tests.test_selection_results_v510.test_delete_retains_periodic_chgcar_surfaces",
+      "tests.test_windows_places_v430.test_read_live_explorer_namespace_on_windows"
+    ],
+    "skipped_unchanged": true
+  },
+  "environment": {
+    "os": "Linux",
+    "arch": "x86_64",
+    "python": "3.12.16",
+    "PySide6-Essentials": "6.12.1",
+    "vtk": "9.7.2",
+    "ase": "3.30.0",
+    "numpy": "2.3.5",
+    "scipy": "1.17.0",
+    "pytest": "9.2.0",
+    "pyscf": "2.15.1",
+    "pillow": "12.3.0",
+    "matplotlib": "3.10.8"
+  },
+  "wheel": {
+    "name": "lele_explorer-6.0.6-py3-none-any.whl",
+    "sha256": "55ad1e4916556e4f15f5e542888a982cd45a06097e109357d3af56516ef12b16",
+    "entry_point": "lele.app:main",
+    "runtime_files": 321,
+    "files_equal_source_and_install": true,
+    "changed_runtime_files": [
+      "lele/__init__.py",
+      "lele/app.py",
+      "lele/caterpillar_display.py",
+      "lele/renderer.py",
+      "lele/theme.py",
+      "lele/window_layout.py",
+      "lele/window_menus.py",
+      "lele/workspace_footer.py"
+    ],
+    "only_license_dialog_has_music_credit": true,
+    "open_from_welcome": true,
+    "help_links": {
+      "Periodic Table": "https://sjzhang0905.dpdns.org/tools/periodic-table/",
+      "Unit Converter": "https://sjzhang0905.dpdns.org/tools/unit-converter/",
+      "GitHub Repo": "https://github.com/sjzhang0905/lele",
+      "Manual": "https://sjzhang0905.dpdns.org/lele/manual/",
+      "Scientific Computing Services": "https://www.shiyanjia.com/simulate.html"
+    },
+    "link_keyboard_after_open": true,
+    "link_actions_on_welcome": true,
+    "legacy_600_project": true,
+    "frame_and_selection": true,
+    "random_background": true,
+    "success_message_suppressed": true,
+    "gradient": "Midnight",
+    "scene_shortcut": "Alt+N",
+    "appearance_shortcut": "Alt+P",
+    "wheel_guard": true,
+    "footer_alignment": true,
+    "viewport": [
+      1071,
+      624
+    ],
+    "mouse_pick_pair_and_clear": true,
+    "measured_angstrom": 1.014,
+    "stable_heights": {
+      "footer": 26,
+      "atom_table": 126,
+      "coordinates": 154,
+      "selected": 154,
+      "canvas": 624
+    },
+    "dipole_dialog_opened": true,
+    "tabs_increase_points": 1.5,
+    "toggle_black_unit_cell": true,
+    "caption_controls": [
+      "Minimize",
+      "Maximize",
+      "Restore",
+      "Close"
+    ]
+  },
+  "workspace": {
+    "measurement_baseline": {
+      "version": "6.0.5",
+      "width": 1280,
+      "selected_counts": [
+        0,
+        2,
+        4,
+        0
+      ],
+      "height_logical_px": {
+        "Fusion": [
+          20,
+          43,
+          43,
+          20
+        ],
+        "Windows": [
+          20,
+          45,
+          45,
+          20
+        ]
+      }
+    },
+    "measurement": {
+      "single_row": true,
+      "selection_counts": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        2,
+        0
+      ],
+      "cases": 40,
+      "stable": true,
+      "compared": [
+        "canvas",
+        "coordinates",
+        "table",
+        "footer",
+        "selected"
+      ],
+      "display_checks": [
+        {
+          "style": "Fusion",
+          "dpr": 1.0,
+          "appearance_buttons": 8,
+          "field_inline": true,
+          "menus_visible": true,
+          "alignment": true,
+          "stable_canvas": true,
+          "wheel_stable": true,
+          "scene_random_visible": true,
+          "native_spacing": true,
+          "larger_tabs": true,
+          "link_items": 5,
+          "stable_heights": [
+            {
+              "width": 800,
+              "canvas": 618,
+              "coordinates": 152,
+              "table": 124,
+              "footer": 26,
+              "selected": 152
+            },
+            {
+              "width": 1100,
+              "canvas": 618,
+              "coordinates": 152,
+              "table": 124,
+              "footer": 26,
+              "selected": 152
+            },
+            {
+              "width": 1280,
+              "canvas": 618,
+              "coordinates": 152,
+              "table": 124,
+              "footer": 26,
+              "selected": 152
+            },
+            {
+              "width": 1440,
+              "canvas": 618,
+              "coordinates": 152,
+              "table": 124,
+              "footer": 26,
+              "selected": 152
+            },
+            {
+              "width": 1600,
+              "canvas": 618,
+              "coordinates": 152,
+              "table": 124,
+              "footer": 26,
+              "selected": 152
+            }
+          ]
+        },
+        {
+          "style": "Windows",
+          "dpr": 1.0,
+          "appearance_buttons": 8,
+          "field_inline": true,
+          "menus_visible": true,
+          "alignment": true,
+          "stable_canvas": true,
+          "wheel_stable": true,
+          "scene_random_visible": true,
+          "native_spacing": true,
+          "larger_tabs": true,
+          "link_items": 5,
+          "stable_heights": [
+            {
+              "width": 800,
+              "canvas": 618,
+              "coordinates": 150,
+              "table": 122,
+              "footer": 28,
+              "selected": 150
+            },
+            {
+              "width": 1100,
+              "canvas": 618,
+              "coordinates": 150,
+              "table": 122,
+              "footer": 28,
+              "selected": 150
+            },
+            {
+              "width": 1280,
+              "canvas": 618,
+              "coordinates": 150,
+              "table": 122,
+              "footer": 28,
+              "selected": 150
+            },
+            {
+              "width": 1440,
+              "canvas": 618,
+              "coordinates": 150,
+              "table": 122,
+              "footer": 28,
+              "selected": 150
+            },
+            {
+              "width": 1600,
+              "canvas": 618,
+              "coordinates": 150,
+              "table": 122,
+              "footer": 28,
+              "selected": 150
+            }
+          ]
+        },
+        {
+          "style": "Fusion",
+          "dpr": 1.25,
+          "appearance_buttons": 8,
+          "field_inline": true,
+          "menus_visible": true,
+          "alignment": true,
+          "stable_canvas": true,
+          "wheel_stable": true,
+          "scene_random_visible": true,
+          "native_spacing": true,
+          "larger_tabs": true,
+          "link_items": 5,
+          "stable_heights": [
+            {
+              "width": 800,
+              "canvas": 618,
+              "coordinates": 152,
+              "table": 124,
+              "footer": 26,
+              "selected": 152
+            },
+            {
+              "width": 1100,
+              "canvas": 618,
+              "coordinates": 152,
+              "table": 124,
+              "footer": 26,
+              "selected": 152
+            },
+            {
+              "width": 1280,
+              "canvas": 618,
+              "coordinates": 152,
+              "table": 124,
+              "footer": 26,
+              "selected": 152
+            },
+            {
+              "width": 1440,
+              "canvas": 618,
+              "coordinates": 152,
+              "table": 124,
+              "footer": 26,
+              "selected": 152
+            },
+            {
+              "width": 1600,
+              "canvas": 618,
+              "coordinates": 152,
+              "table": 124,
+              "footer": 26,
+              "selected": 152
+            }
+          ]
+        },
+        {
+          "style": "Windows",
+          "dpr": 1.25,
+          "appearance_buttons": 8,
+          "field_inline": true,
+          "menus_visible": true,
+          "alignment": true,
+          "stable_canvas": true,
+          "wheel_stable": true,
+          "scene_random_visible": true,
+          "native_spacing": true,
+          "larger_tabs": true,
+          "link_items": 5,
+          "stable_heights": [
+            {
+              "width": 800,
+              "canvas": 618,
+              "coordinates": 150,
+              "table": 122,
+              "footer": 28,
+              "selected": 150
+            },
+            {
+              "width": 1100,
+              "canvas": 618,
+              "coordinates": 150,
+              "table": 122,
+              "footer": 28,
+              "selected": 150
+            },
+            {
+              "width": 1280,
+              "canvas": 618,
+              "coordinates": 150,
+              "table": 122,
+              "footer": 28,
+              "selected": 150
+            },
+            {
+              "width": 1440,
+              "canvas": 618,
+              "coordinates": 150,
+              "table": 122,
+              "footer": 28,
+              "selected": 150
+            },
+            {
+              "width": 1600,
+              "canvas": 618,
+              "coordinates": 150,
+              "table": 122,
+              "footer": 28,
+              "selected": 150
+            }
+          ]
+        },
+        {
+          "style": "Fusion",
+          "dpr": 1.5,
+          "appearance_buttons": 8,
+          "field_inline": true,
+          "menus_visible": true,
+          "alignment": true,
+          "stable_canvas": true,
+          "wheel_stable": true,
+          "scene_random_visible": true,
+          "native_spacing": true,
+          "larger_tabs": true,
+          "link_items": 5,
+          "stable_heights": [
+            {
+              "width": 800,
+              "canvas": 618,
+              "coordinates": 152,
+              "table": 124,
+              "footer": 26,
+              "selected": 152
+            },
+            {
+              "width": 1100,
+              "canvas": 618,
+              "coordinates": 152,
+              "table": 124,
+              "footer": 26,
+              "selected": 152
+            },
+            {
+              "width": 1280,
+              "canvas": 618,
+              "coordinates": 152,
+              "table": 124,
+              "footer": 26,
+              "selected": 152
+            },
+            {
+              "width": 1440,
+              "canvas": 618,
+              "coordinates": 152,
+              "table": 124,
+              "footer": 26,
+              "selected": 152
+            },
+            {
+              "width": 1600,
+              "canvas": 618,
+              "coordinates": 152,
+              "table": 124,
+              "footer": 26,
+              "selected": 152
+            }
+          ]
+        },
+        {
+          "style": "Windows",
+          "dpr": 1.5,
+          "appearance_buttons": 8,
+          "field_inline": true,
+          "menus_visible": true,
+          "alignment": true,
+          "stable_canvas": true,
+          "wheel_stable": true,
+          "scene_random_visible": true,
+          "native_spacing": true,
+          "larger_tabs": true,
+          "link_items": 5,
+          "stable_heights": [
+            {
+              "width": 800,
+              "canvas": 618,
+              "coordinates": 150,
+              "table": 122,
+              "footer": 28,
+              "selected": 150
+            },
+            {
+              "width": 1100,
+              "canvas": 618,
+              "coordinates": 150,
+              "table": 122,
+              "footer": 28,
+              "selected": 150
+            },
+            {
+              "width": 1280,
+              "canvas": 618,
+              "coordinates": 150,
+              "table": 122,
+              "footer": 28,
+              "selected": 150
+            },
+            {
+              "width": 1440,
+              "canvas": 618,
+              "coordinates": 150,
+              "table": 122,
+              "footer": 28,
+              "selected": 150
+            },
+            {
+              "width": 1600,
+              "canvas": 618,
+              "coordinates": 150,
+              "table": 122,
+              "footer": 28,
+              "selected": 150
+            }
+          ]
+        },
+        {
+          "style": "Fusion",
+          "dpr": 2.0,
+          "appearance_buttons": 8,
+          "field_inline": true,
+          "menus_visible": true,
+          "alignment": true,
+          "stable_canvas": true,
+          "wheel_stable": true,
+          "scene_random_visible": true,
+          "native_spacing": true,
+          "larger_tabs": true,
+          "link_items": 5,
+          "stable_heights": [
+            {
+              "width": 800,
+              "canvas": 618,
+              "coordinates": 152,
+              "table": 124,
+              "footer": 26,
+              "selected": 152
+            },
+            {
+              "width": 1100,
+              "canvas": 618,
+              "coordinates": 152,
+              "table": 124,
+              "footer": 26,
+              "selected": 152
+            },
+            {
+              "width": 1280,
+              "canvas": 618,
+              "coordinates": 152,
+              "table": 124,
+              "footer": 26,
+              "selected": 152
+            },
+            {
+              "width": 1440,
+              "canvas": 618,
+              "coordinates": 152,
+              "table": 124,
+              "footer": 26,
+              "selected": 152
+            },
+            {
+              "width": 1600,
+              "canvas": 618,
+              "coordinates": 152,
+              "table": 124,
+              "footer": 26,
+              "selected": 152
+            }
+          ]
+        },
+        {
+          "style": "Windows",
+          "dpr": 2.0,
+          "appearance_buttons": 8,
+          "field_inline": true,
+          "menus_visible": true,
+          "alignment": true,
+          "stable_canvas": true,
+          "wheel_stable": true,
+          "scene_random_visible": true,
+          "native_spacing": true,
+          "larger_tabs": true,
+          "link_items": 5,
+          "stable_heights": [
+            {
+              "width": 800,
+              "canvas": 618,
+              "coordinates": 150,
+              "table": 122,
+              "footer": 28,
+              "selected": 150
+            },
+            {
+              "width": 1100,
+              "canvas": 618,
+              "coordinates": 150,
+              "table": 122,
+              "footer": 28,
+              "selected": 150
+            },
+            {
+              "width": 1280,
+              "canvas": 618,
+              "coordinates": 150,
+              "table": 122,
+              "footer": 28,
+              "selected": 150
+            },
+            {
+              "width": 1440,
+              "canvas": 618,
+              "coordinates": 150,
+              "table": 122,
+              "footer": 28,
+              "selected": 150
+            },
+            {
+              "width": 1600,
+              "canvas": 618,
+              "coordinates": 150,
+              "table": 122,
+              "footer": 28,
+              "selected": 150
+            }
+          ]
+        }
+      ]
+    },
+    "tab_groups": [
+      "sidebar",
+      "bottom controls",
+      "coordinates",
+      "selection"
+    ],
+    "tab_font_increase_points": 1.5,
+    "analysis": [
+      "Electronic structure",
+      "HOMO / LUMO and orbital energies",
+      "Dipole",
+      "Excited-state transitions"
+    ]
+  },
+  "unit_cell": {
+    "line_rgb": [
+      0,
+      0,
+      0
+    ],
+    "lighting": false,
+    "pickable": false,
+    "paths": [
+      "periodic structure",
+      "boundary replicas",
+      "fragment supercell",
+      "NEB cell guide"
+    ],
+    "png_comparison": {
+      "method": "Isolated cell on white, 480x360, oblique lattice. Compare four lights off, matte and zero highlights with all lights at maximum intensity, glossy and maximum highlights.",
+      "tests": [
+        {
+          "boundary": false,
+          "supersampling": 1,
+          "black_pixels": 5856,
+          "different_pixels": 0,
+          "restored_line_width": 1.5
+        },
+        {
+          "boundary": false,
+          "supersampling": 2,
+          "black_pixels": 2736,
+          "different_pixels": 0,
+          "restored_line_width": 1.5
+        },
+        {
+          "boundary": true,
+          "supersampling": 1,
+          "black_pixels": 6709,
+          "different_pixels": 0,
+          "restored_line_width": 1.5
+        },
+        {
+          "boundary": true,
+          "supersampling": 2,
+          "black_pixels": 2827,
+          "different_pixels": 0,
+          "restored_line_width": 1.5
+        }
+      ]
+    }
+  },
+  "limits": [
+    "Qt offscreen and VTK EGL on Linux. Windows identifies a Qt style. Native Windows and the Windows EXE were not tested."
+  ]
+}

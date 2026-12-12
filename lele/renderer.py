@@ -304,7 +304,7 @@ class MoleculeRenderer(CrystalRendering):
         report(3)
         if self.options.unit_cell:
             if boundary:
-                self._tube_segments([(p,q,'#7D8CA4') for p,q in self.boundary_display.cell_lines],.025)
+                self._cell_lines(self.boundary_display.cell_lines)
             elif self.periodic_preview is not None and self.periodic_preview.extra_tiles:
                 self._periodic_supercell_outline(frame)
             else:
@@ -608,9 +608,7 @@ class MoleculeRenderer(CrystalRendering):
         extent = np.asarray(preview.supercell_extent, dtype=float)
         origin = minimum @ frame.cell + self.display_translation
         enlarged_cell = frame.cell * extent[:, None]
-        edges = [(p + origin, q + origin, '#8199B5')
-                 for p, q in unit_cell_edges(enlarged_cell, frame.pbc)]
-        self._tube_segments(edges, .035)
+        self._cell_lines([(p + origin, q + origin) for p, q in unit_cell_edges(enlarged_cell, frame.pbc)])
 
     def _periodic_fragment_bonds(self, frame):
         preview = self.periodic_preview
@@ -669,7 +667,31 @@ class MoleculeRenderer(CrystalRendering):
             return
         edges = unit_cell_edges(frame.cell, frame.pbc)
         origin = self.display_translation + np.asarray(frame.info.get('cell_origin_fractional',(0,0,0))) @ frame.cell
-        self._tube_segments([(p + origin, q + origin, '#7D8CA4') for p, q in edges], .025)
+        self._cell_lines([(p + origin, q + origin) for p, q in edges])
+
+    def _cell_lines(self, edges):
+        """Draw the lattice as unlit black lines, independent of surface finishes."""
+        if not len(edges):
+            return
+        vertices = np.asarray(edges, dtype=np.float64).reshape(-1, 3)
+        points = vtkPoints()
+        points.SetData(numpy_to_vtk(vertices, deep=True))
+        lines = vtkCellArray()
+        lines.SetData(2, numpy_to_vtk(np.arange(len(vertices), dtype=np.int32), deep=True))
+        geometry = vtkPolyData()
+        geometry.SetPoints(points)
+        geometry.SetLines(lines)
+        mapper = vtkPolyDataMapper()
+        mapper.SetInputData(geometry)
+        mapper.ScalarVisibilityOff()
+        actor = vtkActor()
+        actor.SetMapper(mapper)
+        actor.PickableOff()
+        prop = actor.GetProperty()
+        prop.SetColor(0., 0., 0.)
+        prop.LightingOff()
+        prop.SetLineWidth(1.5)
+        self._add_actor(actor)
 
     def _atom_style(self,frame,index):
         override=appearance(frame,index).representation

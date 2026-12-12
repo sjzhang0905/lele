@@ -47,11 +47,11 @@ def test_aligned_unit_cell_follows_the_same_translation_as_atoms():
     renderer.options.bonds = False
     renderer.options.axes_position = 'Off'
     renderer.alignment = DisplayAlignment(reference, (0, 1, 2))
-    with patch.object(renderer, '_tube_segments') as capture:
+    with patch.object(renderer, '_cell_lines') as capture:
         renderer.set_scene(source)
     np.testing.assert_allclose(renderer.frame.positions, reference.positions, atol=1e-12)
     np.testing.assert_allclose(renderer.display_translation, [-4., 0, 0], atol=1e-12)
-    actual = np.array([[p, q] for p, q, color in capture.call_args.args[0]])
+    actual = np.array(capture.call_args.args[0])
     expected = np.array(unit_cell_edges(source.cell)) @ renderer.display_rotation + renderer.display_translation
     np.testing.assert_allclose(actual, expected, atol=1e-12,
                                err_msg='Cell outline remains at zero while atoms are translated')

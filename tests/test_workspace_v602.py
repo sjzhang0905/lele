@@ -25,11 +25,11 @@ def show(gui, width=1380, height=850):
 def test_navigation_font_and_tab_wheel_suppression(gui):
     install_wheel_guard(gui.app)
     w = show(gui)
-    # 6.0.4 restores the 6.0.1 native text size, retaining wheel suppression.
+    # Only tab titles grow in 6.0.6. Menus keep the native text size.
     assert w.menuBar().fontMetrics().height() == w.fontMetrics().height()
     for tabs in (w.bottom_control_tabs, w.tabs, w.selection_tabs, w.sidebar_tabs):
         bar = tabs.tabBar()
-        assert bar.fontMetrics().height() == w.fontMetrics().height()
+        assert bar.fontMetrics().height() > w.fontMetrics().height()
         assert bar.tabRect(1).left() > bar.tabRect(0).right()
         tabs.setCurrentIndex(1)
         bar.setFocus()

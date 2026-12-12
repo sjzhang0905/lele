@@ -1,5 +1,13 @@
 # 更新记录 / Changelog
 
+## 6.0.6
+
+- 右下角的测量栏始终为单行。选中两个、三个或四个原子显示键长、键角或二面角时，坐标表、选中原子面板和画布保持原有高度。
+- 主窗口四组标签名称增大 1.5 磅。菜单、表格和输入框保持原字号。
+- 将 Dipole 移到 Analysis 菜单的 Electronic structure 分组，排在轨道能级和激发态跃迁之间。
+- Scene 中的 Show unit cell 使用纯黑线，灯光、表面材质与高光设置均不改变晶胞框。
+- [界面预览与使用说明](docs/LELE_v6.0.6_CN.md)
+
 ## 6.0.5
 
 - 移除 Help → Help and shortcuts 中重复的欢迎音乐说明。录音署名、原始链接和授权条款保留在 Help → Licenses and acknowledgements → LELE。
