@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" width="96" height="96">
+  <title>LELE · face</title>
+  <g stroke="#555477" stroke-width="5" stroke-linejoin="round">
+    <path fill="#FFFAF4" d="M6 55C6 26 21 5 47 5C71 5 85 25 82 50Q80 82 59 90Q23 93 6 69Z"/>
+    <path fill="#C3C0DA" d="M8 45Q35 48 44 57L43 50Q56 61 71 66L74 60Q80 61 78 68Q70 92 45 91Q7 91 6 66Z"/>
+    <path stroke="#F5F3FF" fill="none" stroke-width="4" stroke-linecap="round" d="M16 66Q26 54 42 69"/>
+    <path fill="#F6D0CC" d="M72 40Q78 25 87 35Q98 50 83 60Q84 52 74 50Q67 46 72 40Z"/>
+    <ellipse cx="54" cy="46" rx="7" ry="3" stroke="none" fill="#F4D7D0"/>
+    <circle cx="54" cy="32" r="7.5" fill="#373551" stroke="none"/>
+    <circle cx="56" cy="29" r="2.5" fill="white" stroke="none"/>
+  </g>
+</svg>

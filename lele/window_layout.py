@@ -1,9 +1,9 @@
 """Qt-only builders for the visible shell and the deferred structure inspector."""
-from PySide6.QtCore import Qt, QTimer, QEvent
+from PySide6.QtCore import Qt, QEvent
 from PySide6.QtGui import QKeySequence
 from PySide6.QtWidgets import (
     QApplication, QWidget, QVBoxLayout, QHBoxLayout, QSplitter, QLabel,
-    QDoubleSpinBox, QPushButton, QSpinBox, QTabWidget,
+    QDoubleSpinBox, QPushButton, QSpinBox,
     QScrollArea, QPlainTextEdit, QAbstractItemView, QStyle, QStackedWidget,
     QHeaderView, QSizePolicy,
 )
@@ -12,6 +12,8 @@ from .welcome import WelcomePage
 from .vibration_controls import VibrationControls
 from .window_menus import install_menus, update_commands, apply_states
 from .workspace_commands import selection_commands
+from .theme import style_data, style_menu, style_tabs
+from .workspace_keys import WorkspaceTabs
 
 
 class ResultsText(QPlainTextEdit):
@@ -43,7 +45,7 @@ def build_shell(w):
     w.setCentralWidget(root)
 
     # All settings live in a single tabbed sidebar; the 3D canvas remains wide.
-    sidebar_tabs = QTabWidget()
+    sidebar_tabs = WorkspaceTabs()
     w.sidebar_tabs = sidebar_tabs
     sidebar_tabs.setDocumentMode(True)
     sidebar_tabs.setMinimumWidth(SIDEBAR_MIN_WIDTH)
@@ -57,11 +59,10 @@ def build_shell(w):
     sidebar_layout.setSpacing(0)
     sidebar_layout.addWidget(w.menuBar())
     sidebar_layout.addWidget(sidebar_tabs, 1)
-    sidebar_tabs.tabBar().setStyleSheet(
-        "QTabBar::tab { padding: 5px 7px; border-bottom: 2px solid transparent; }"
-        "QTabBar::tab:selected { border-bottom-color: palette(highlight); }"
-        "QTabBar::tab:hover:!selected { background: palette(midlight); }")
+    style_menu(w.menuBar())
+    style_tabs(sidebar_tabs, sidebar=True)
     _build_data(w, sidebar_tabs)
+    style_data(w)
     w._set_frame_controls_enabled(False)
     w.fps_spin.setEnabled(False)
     root.addWidget(w.sidebar_column)
@@ -71,7 +72,26 @@ def build_shell(w):
     w.canvas_stack = centre
     w.welcome_page = WelcomePage()
     centre.addWidget(w.welcome_page)
-    root.addWidget(centre)
+    # Preserve QStatusBar's timeout and tip handling. Its visible message
+    # lives inside the corresponding page so neither left panel loses height.
+    from .workspace_footer import status_label
+    w.statusBar().hide()
+    w.page_status = status_label(w)
+    canvas_column = QWidget()
+    canvas_layout = QVBoxLayout(canvas_column)
+    canvas_layout.setContentsMargins(0, 0, 0, 0)
+    canvas_layout.setSpacing(0)
+    canvas_layout.addWidget(centre, 1)
+    canvas_layout.addWidget(w.page_status)
+    root.addWidget(canvas_column)
+
+    def sync_page_status(_):
+        w.page_status.setVisible(centre.currentWidget() is not w.structure_page)
+        # Commit the available height before VTK's first render. Waiting
+        # for Qt's next layout pass resizes the framebuffer a second time.
+        canvas_layout.activate()
+
+    centre.currentChanged.connect(sync_page_status)
     root.setStretchFactor(0, 0)
     root.setStretchFactor(1, 1)
     root.setSizes([SIDEBAR_MIN_WIDTH, max(1, w.width() - SIDEBAR_MIN_WIDTH - root.handleWidth())])
@@ -88,7 +108,9 @@ def _build_data(w, sidebar_tabs):
     w.files_page = files_page
     left = QVBoxLayout(files_page)
     left.setContentsMargins(8, 8, 8, 8)
-    left.addWidget(QLabel('<b>Files and calculation steps</b>'))
+    heading = QLabel('Files and calculation steps')
+    heading.setStyleSheet('font-weight: 600; color: #364957; padding: 3px 1px;')
+    left.addWidget(heading)
     from .files_tree import FilesTree
     w.files_tree = FilesTree(w._browse_data_arrow)
     w.files_tree.setHeaderHidden(True)
@@ -97,9 +119,13 @@ def _build_data(w, sidebar_tabs):
     w.files_tree.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
     w.files_tree.customContextMenuRequested.connect(w._loaded_file_context_menu)
     left.addWidget(w.files_tree, 1)
-    left.addWidget(QLabel('Frame'))
+    frame_title = QLabel('Frame')
+    frame_title.setStyleSheet('font-weight: 600; color: #364957; padding: 2px 1px;')
+    left.addWidget(frame_title)
     control = QHBoxLayout()
-    w.prev_btn = QPushButton('◀')
+    w.prev_btn = QPushButton('◂')
+    w.prev_btn.setMinimumWidth(32)
+    w.prev_btn.setAccessibleName('Previous frame')
     w.prev_btn.clicked.connect(w._step_previous)
     control.addWidget(w.prev_btn)
     w.frame_spin = QSpinBox()
@@ -107,7 +133,9 @@ def _build_data(w, sidebar_tabs):
     w.frame_spin.setMaximum(1)
     w.frame_spin.valueChanged.connect(w._frame_number_changed)
     control.addWidget(w.frame_spin, 1)
-    w.next_btn = QPushButton('▶')
+    w.next_btn = QPushButton('▸')
+    w.next_btn.setMinimumWidth(32)
+    w.next_btn.setAccessibleName('Next frame')
     w.next_btn.clicked.connect(w._step_next)
     control.addWidget(w.next_btn)
     w.play_btn = QPushButton('Play')
@@ -173,8 +201,7 @@ def _build_result_page(w, centre):
 
 
 def _build_inspector(w):
-    w.tabs = QTabWidget()
-    w.tabs.installEventFilter(w)
+    w.tabs = WorkspaceTabs()
     from .coordinate_inspector import CoordinateTable
     w.atom_table = CoordinateTable()
     w.atom_table.orderChanged.connect(w._sort_coordinates)
@@ -196,8 +223,12 @@ def _build_inspector(w):
     for column in (1, 2, 3):
         w.atom_table.setColumnWidth(column, metrics.horizontalAdvance('-1234.123456') + 14)
     w.atom_table.setStyleSheet(
+        'QTableView { gridline-color: #E4E7EF; border: 1px solid #D7DDE6; '
+        'selection-background-color: #E2E2F0; selection-color: #303853; alternate-background-color: #F9FAFC; } '
         'QTableView::item { padding: 0px 3px; } '
-        'QHeaderView::section { padding: 2px 4px; }')
+        'QHeaderView::section { padding: 2px 4px; background: #F0F2F7; color: #414B5F; '
+        'border: none; border-right: 1px solid #D7DDE6; border-bottom: 1px solid #D7DDE6; }')
+    w.atom_table.setAlternatingRowColors(True)
     w.atom_table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
     w.atom_table.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
     w.atom_table.itemChanged.connect(w._coordinate_edited)
@@ -214,14 +245,18 @@ def _build_inspector(w):
     lower_layout.setSpacing(4)
     w.lower_splitter = QSplitter(Qt.Orientation.Horizontal)
     w.lower_splitter.setChildrenCollapsible(False)
-    w.bottom_control_tabs = QTabWidget()
+    w.bottom_control_tabs = WorkspaceTabs()
     w.bottom_control_tabs.setDocumentMode(True)
     w.bottom_control_tabs.tabBar().setUsesScrollButtons(True)
     w.lower_splitter.addWidget(w.bottom_control_tabs)
-    w.lower_splitter.addWidget(w.tabs)
+    w.inspector_splitter = QSplitter(Qt.Orientation.Horizontal)
+    w.inspector_splitter.setChildrenCollapsible(False)
+    w.inspector_splitter.addWidget(w.tabs)
     from .selection_panel import SelectionPanel, FragmentPanel
     from .atoms_selection_panel import AtomsSelectionPanel
-    w.selection_tabs = QTabWidget()
+    w.selection_tabs = WorkspaceTabs()
+    for tab_widget in (w.bottom_control_tabs, w.tabs, w.selection_tabs):
+        style_tabs(tab_widget)
     w.selection_tabs.setDocumentMode(True)
     w.selection_tabs.setMinimumWidth(230)
     w.selection_tabs.tabBar().setUsesScrollButtons(True)
@@ -238,98 +273,36 @@ def _build_inspector(w):
     w.fragment_panel.deleteRequested.connect(w.delete_named_fragment)
     w.fragment_panel.selectRequested.connect(w.select_named_fragment)
     w.fragment_panel.moveRequested.connect(w.move_named_fragment)
-    w.lower_splitter.addWidget(w.selection_tabs)
-    w.lower_splitter.setStretchFactor(0, 1)
-    w.lower_splitter.setStretchFactor(1, 1)
-    w.lower_splitter.setStretchFactor(2, 1)
-    w.lower_splitter.setSizes([300, 380, 350])
+    w.inspector_splitter.addWidget(w.selection_tabs)
+    w.inspector_splitter.setSizes([350, 320])
+
+    # Coordinates and Selected share a footer. The settings pane to their
+    # left and the Data column can use the full remaining window height.
+    from .workspace_footer import InspectorFooter
+    inspectors = QWidget()
+    column = QVBoxLayout(inspectors)
+    column.setContentsMargins(0, 0, 0, 0)
+    column.setSpacing(0)
+    column.addWidget(w.inspector_splitter, 1)
+    w.footer_row = InspectorFooter(w)
+    column.addWidget(w.footer_row)
+    # Keep the viewport and camera geometry stable when a narrow inspector
+    # needs a second line for a distance, angle or dihedral editor.
+    inspectors.setMinimumHeight(w.inspector_splitter.minimumSizeHint().height()
+                                + w.footer_row.sizeHint().height()
+                                + max(w.measurement_value.sizeHint().height(),
+                                      w.measurement_set.sizeHint().height()))
+    w.lower_splitter.addWidget(inspectors)
+    w.lower_splitter.setSizes([355, 675])
     lower_layout.addWidget(w.lower_splitter, 1)
     w.structure_page.addWidget(lower_panel)
     w.structure_page.setSizes([660, 190])
 
 
-def _build_footer(w):
-    w.summary_label = QLabel('Atoms 0  |  Formula -  |  electrons -  |')
-    w.summary_label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
-    w.summary_label.setWordWrap(False)
-    w.summary_label.setContentsMargins(0, 0, 6, 0)
-    w.summary_label.setToolTip(
-        'Total atoms and composition in the active frame. Electron parity uses the net charge; '
-        'neutral is assumed when charge is unknown. Short contacts use the periodic minimum image.')
-    summary_row = QHBoxLayout()
-    summary_row.setSpacing(0)
-    summary_row.addWidget(w.summary_label, 0, Qt.AlignmentFlag.AlignVCenter)
-    w.short_contacts_button = QPushButton('Short contacts -')
-    w.short_contacts_button.setFlat(True)
-    w.short_contacts_button.setEnabled(False)
-    w.short_contacts_button.setCursor(Qt.CursorShape.PointingHandCursor)
-    contact_font = w.short_contacts_button.font(); contact_font.setUnderline(True)
-    w.short_contacts_button.setFont(contact_font)
-    w.short_contacts_button.setStyleSheet('QPushButton { color: palette(link); padding: 1px 2px; border: none; }')
-    w.short_contacts_button.setToolTip('Click to inspect atom pairs and distances.')
-    w.short_contacts_button.clicked.connect(w.show_short_contacts)
-    summary_row.addWidget(w.short_contacts_button)
-    summary_row.addStretch(1)
-    w.measurement_label = QLabel()
-    w.measurement_label.setObjectName('selectionMeasurement')
-    w.measurement_label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
-    w.measurement_label.setWordWrap(False)
-    w.measurement_label.setContentsMargins(8, 0, 2, 0)
-    w.measurement_label.setStyleSheet('font-weight: 600;')
-    w.measurement_label.setToolTip(
-        'Measurement in selection order: two atoms give a bond length, three a bond angle, '
-        'and four a dihedral. Uses the active frame coordinates, including the frequency reference.')
-    summary_row.addWidget(w.measurement_label, 0, Qt.AlignmentFlag.AlignVCenter)
-    w.measurement_value = QDoubleSpinBox()
-    w.measurement_value.setDecimals(4)
-    w.measurement_value.setKeyboardTracking(False)
-    w.measurement_value.installEventFilter(w)
-    w.measurement_value.lineEdit().installEventFilter(w)
-    w.measurement_value.setFixedWidth(118)
-    w.measurement_value.setToolTip('Enter a target value and press Enter or Set. Move the last selected atom and its bonded terminal fragment.')
-    w.measurement_value.valueChanged.connect(w._measurement_value_changed)
-    w.measurement_value.editingFinished.connect(w._apply_measurement_value)
-    w.measurement_set = QPushButton('Set')
-    w.measurement_set.setFixedWidth(36)
-    w.measurement_set.clicked.connect(w._apply_measurement_value)
-    w.measurement_value.hide();w.measurement_set.hide()
-    w._measurement_context = None
-    w._measurement_pending = False
-    summary_row.addWidget(w.measurement_value)
-    summary_row.addWidget(w.measurement_set)
-    w.footer_row = QWidget()
-    w.footer_row.setLayout(summary_row)
-    summary_row.setContentsMargins(0, 0, 4, 0)
-    # Keep space for the native editor height even when it is hidden.
-    # Showing a bond length/angle must not resize QStatusBar and the canvas.
-    footer_widgets = (w.summary_label, w.short_contacts_button,
-                      w.measurement_label, w.measurement_value, w.measurement_set)
-    for widget in footer_widgets:
-        widget.ensurePolished()
-    w.footer_row.setFixedHeight(max(widget.sizeHint().height() for widget in footer_widgets))
-    w.footer_row.setSizePolicy(QSizePolicy.Policy.Ignored,QSizePolicy.Policy.Fixed)
-    w.footer_row.hide()
-    # One bottom row replaces the former summary row plus separate status
-    # strip. Keep full status text available on hover in its compact cell.
-    w.status_message_label = QLabel()
-    w.status_message_label.setFixedWidth(235)
-    w.status_message_label.setContentsMargins(5,0,5,0)
-    bar=w.statusBar();bar.setSizeGripEnabled(False)
-    w._summary_status_bar=bar
-    bar.addPermanentWidget(w.status_message_label)
-    bar.addPermanentWidget(w.footer_row,1)
-    bar.messageChanged.connect(w._status_message_changed)
-    bar.layout().setContentsMargins(0,0,0,0)
-    w._footer_alignment_timer=QTimer(w);w._footer_alignment_timer.setSingleShot(True)
-    w._footer_alignment_timer.setInterval(0);w._footer_alignment_timer.timeout.connect(w._align_summary_footer)
-    for watched in (bar,w.footer_row,w.status_message_label):watched.installEventFilter(w)
-    w._status_message_changed(bar.currentMessage())
-
-
 def build_workspace(w):
     """Complete the shell on the GUI thread, without replacing the Data tab."""
     from .atom_panel import AtomPanel
-    from .display_panels import build_style, build_axes, build_labels, build_geometry, build_scene, build_view
+    from .display_panels import build_style, build_axes, build_labels, build_geometry, build_scene, build_view, build_appearance
     sidebar_tabs = w.sidebar_tabs
     centre = w.canvas_stack
     for index in reversed(range(1, sidebar_tabs.count())):
@@ -346,7 +319,6 @@ def build_workspace(w):
     centre.addWidget(w.structure_page)
     _build_result_page(w, centre)
     _build_inspector(w)
-    _build_footer(w)
 
     def control_page(title):
         scroll = QScrollArea()
@@ -357,7 +329,7 @@ def build_workspace(w):
         layout.setContentsMargins(10, 12, 10, 10)
         layout.setSpacing(10)
         scroll.setWidget(body)
-        target = w.bottom_control_tabs if title in ('Axes / Color Bar', 'Labels', 'Scene', 'View') else sidebar_tabs
+        target = w.bottom_control_tabs if title in ('Axes / Color Bar', 'Labels', 'Scene', 'View', 'Appearance') else sidebar_tabs
         target.addTab(scroll, title)
         return layout
 
@@ -386,6 +358,11 @@ def build_workspace(w):
     w._install_crystal_controls()
     build_scene(w, control_page('Scene'))
     build_view(w, control_page('View'))
+    build_appearance(w, control_page('Appearance'))
+    for tabs in (w.sidebar_tabs, w.bottom_control_tabs, w.tabs, w.selection_tabs):
+        for index in range(tabs.count()):
+            if not tabs.tabToolTip(index):
+                tabs.setTabToolTip(index, '')
     w._init_document_views()
     w._install_annotation_actions()
     w._sync_color_controls()
@@ -396,7 +373,8 @@ def build_workspace(w):
     control_width = max(page.widget().minimumSizeHint().width() + 2 * page.frameWidth()
                         + page.verticalScrollBar().sizeHint().width() for page in pages)
     tab_border = w.style().pixelMetric(QStyle.PixelMetric.PM_DefaultFrameWidth)
-    w._control_row_width = control_width + 2 * tab_border
+    w._control_row_width = max(control_width + 2 * tab_border,
+                               w.bottom_control_tabs.tabBar().sizeHint().width() + 2 * tab_border)
     w.lower_splitter.installEventFilter(w)
     w._coordinate_viewport = w.atom_table.viewport()
     w._coordinate_viewport.installEventFilter(w)

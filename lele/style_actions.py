@@ -5,6 +5,7 @@ from PySide6.QtCore import QSignalBlocker, QStandardPaths
 from PySide6.QtGui import QColor
 
 from .color_controls import set_color_swatch
+from .backgrounds import BACKGROUND_PRESETS, apply_background, random_background
 from .dialog_policy import QColorDialog, QInputDialog, QMessageBox
 from .operations import ui_checkpoint, ui_operation
 from .settings import read_style_presets, update_style_preset
@@ -58,7 +59,19 @@ class StyleActions:
     def _sync_color_controls(self, *_):
         opts = self.render_options
         if hasattr(self, 'bg_btn'):
-            set_color_swatch(self.bg_btn, opts.background, 'Background color')
+            gradient = opts.background_mode != 'Solid'
+            with QSignalBlocker(self.bg_mode), QSignalBlocker(self.bg_preset):
+                self.bg_mode.setCurrentText(opts.background_mode)
+                current = (opts.background_mode, opts.background.upper(), opts.background_end.upper())
+                preset = next((k for k, v in BACKGROUND_PRESETS.items() if v == current), None)
+                self.bg_preset.setItemText(0, 'Custom' if gradient else 'Choose…')
+                self.bg_preset.setCurrentIndex(self.bg_preset.findText(preset) if preset else 0)
+            self.bg_swap.setVisible(gradient)
+            self.bg_end_btn.setVisible(gradient)
+            start, end = {'Vertical': ('Bottom', 'Top'), 'Horizontal': ('Left', 'Right'),
+                          'Glow': ('Center', 'Corner')}.get(opts.background_mode, ('Center', 'Edge'))
+            set_color_swatch(self.bg_btn, opts.background, start + ' color' if gradient else 'Background color')
+            set_color_swatch(self.bg_end_btn, opts.background_end, end + ' color')
         if hasattr(self, 'label_color_btn'):
             set_color_swatch(self.label_color_btn, opts.label_color, 'Label text color')
 
@@ -143,7 +156,16 @@ class StyleActions:
             self._custom_style_state = snapshot(self.render_options)
             with QSignalBlocker(self.preset_combo):
                 self.preset_combo.setCurrentIndex(self.preset_combo.findData(CUSTOM_KEY))
-        if option in ('background', 'label_color', 'element_colors', 'atom_palette'):
+        if option in ('background', 'background_end', 'background_mode'):
+            self._sync_color_controls()
+            if self.renderer is not None and self.frame is not None:
+                from .field_legend import set_legend_contrast
+                apply_background(self.scene, self.render_options)
+                for bar in (*self.renderer.field_scalar_bars, *self.renderer.plane_field_bars):
+                    set_legend_contrast(bar, self.render_options)
+                self.vtk.GetRenderWindow().Render()
+            return
+        if option in ('label_color', 'element_colors', 'atom_palette'):
             self._sync_color_controls()
         if option in ('highlight_size', 'highlight_brightness', 'surface_finish'):
             if self.renderer is not None and self.frame is not None:
@@ -187,11 +209,30 @@ class StyleActions:
         if picked.isValid():
             self._set_option('element_colors', {**colors, symbol: picked.name()})
 
-    def pick_background(self):
-        current = QColor(self.render_options.background)
-        picked = QColorDialog.getColor(current, self, 'Background color')
+    def _choose_gradient(self, name):
+        if name in BACKGROUND_PRESETS:
+            self._apply_background_colors(*BACKGROUND_PRESETS[name])
+
+    def _randomize_background(self, kind='current'):
+        self._apply_background_colors(*random_background(self.render_options, kind=kind))
+
+    def _apply_background_colors(self, mode, first, end):
+        # Commit the complete style together, then update contrast and draw once.
+        self.render_options.background = first
+        self.render_options.background_end = end
+        self._set_option('background_mode', mode)
+
+    def _swap_background(self):
+        opts = self.render_options
+        first, opts.background = opts.background, opts.background_end
+        self._set_option('background_end', first)
+
+    def pick_background(self, option='background'):
+        current = QColor(getattr(self.render_options, option))
+        button = self.bg_btn if option == 'background' else self.bg_end_btn
+        picked = QColorDialog.getColor(current, self, button.accessibleName())
         if picked.isValid():
-            self._set_option('background', picked.name())
+            self._set_option(option, picked.name())
 
     def _set_light_enabled(self, index, enabled):
         values = list(self.render_options.light_enabled)

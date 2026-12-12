@@ -12,6 +12,7 @@ from PySide6.QtWidgets import (QGridLayout, QHBoxLayout, QLabel,
 from . import (APP_CONTACT_EMAIL, APP_CONTACT_EMAIL_SECONDARY, APP_FULL_NAME, APP_MANUAL_URL,
                APP_NAME, APP_REPOSITORY_URL, __version__)
 from .welcome_music import WelcomeMusic
+from .workspace_keys import ADD_ATOM_KEY
 
 
 POSE_INTERVAL_MS = 800
@@ -35,7 +36,7 @@ SHORTCUT_GROUPS = (
         ('Ctrl+Shift+Z', 'Redo edit'),
     )),
     ('Atom selection & editing', (
-        ('Insert', 'Add atom'),
+        (ADD_ATOM_KEY, 'Add atom'),
         ('Ctrl+A', 'Select all atoms'),
         ('Ctrl+I', 'Invert atom selection'),
         ('Ctrl+F', 'Fix selected atoms'),
@@ -69,7 +70,7 @@ def _white(widget):
     palette = widget.palette()
     palette.setColor(QPalette.ColorRole.Window, QColor('#FFFFFF'))
     palette.setColor(QPalette.ColorRole.Base, QColor('#FFFFFF'))
-    palette.setColor(QPalette.ColorRole.WindowText, QColor('#303343'))
+    palette.setColor(QPalette.ColorRole.WindowText, QColor('#2C3946'))
     widget.setPalette(palette)
     widget.setAutoFillBackground(True)
 
@@ -177,18 +178,21 @@ class WelcomePage(QScrollArea):
         self.body.setObjectName('welcomeBody')
         _white(self.body)
         self.body.setStyleSheet('''
-            QLabel { color: #303343; background: transparent; font-size: 13px; }
-            QLabel#appName { color: #77678F; font-size: 52px; font-weight: 700; }
-            QLabel#appFullName { color: #77678F; font-size: 17px; }
-            QLabel#version { color: #85818D; font-size: 12px; }
+            QLabel { color: #2C3946; background: transparent; font-size: 13px; }
+            QLabel#appName { color: #8986AB; font-size: 54px; font-weight: 700; letter-spacing: 4px; }
+            QLabel#appFullName { color: #8986AB; font-size: 17px; }
+            QLabel#version { color: #5A5C76; font-size: 12px; font-weight: 600;
+                             border-radius: 10px; padding: 3px 12px; background: #F0F1F7; }
             QLabel#contactEmail, QLabel#repositoryUrl, QLabel#manualUrl { font-size: 12px; }
-            QLabel#parrotCaption { color: #8B819B; font-size: 12px; }
-            QLabel#groupTitle { color: #77678F; font-size: 13px; font-weight: 600; }
-            QLabel#shortcutKey { color: #51475E; font-size: 12px; font-weight: 600; }
-            QLabel#shortcutDescription { color: #64616B; font-size: 12px; }
+            QLabel#parrotCaption { color: #637582; font-size: 12px; }
+            QWidget#shortcutGroup { background: qlineargradient(x1:0,y1:0,x2:0.25,y2:1, stop:0 rgba(255,255,255,245),stop:0.25 rgba(246,247,251,186),stop:1 rgba(230,234,244,146)); border: 1px solid #DEE1EB; border-radius: 12px; }
+            QLabel#groupTitle { color: #474C60; font-size: 13px; font-weight: 600; padding-bottom: 4px; }
+            QLabel#shortcutKey { color: #4C516C; background: rgba(225,225,240,168); border-radius: 4px;
+                                 padding: 2px 4px; font-size: 11px; font-weight: 600; }
+            QLabel#shortcutDescription { color: #445565; font-size: 12px; }
         ''')
         outer = QVBoxLayout(self.body)
-        outer.setContentsMargins(30, 24, 30, 24)
+        outer.setContentsMargins(28, 23, 28, 12)
         outer.setSpacing(6)
 
         self.title_label = QLabel(APP_NAME)
@@ -205,10 +209,10 @@ class WelcomePage(QScrollArea):
         self.version_label = QLabel(f'Version {__version__}')
         self.version_label.setObjectName('version')
         self.version_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        outer.addWidget(self.version_label)
+        outer.addWidget(self.version_label, 0, Qt.AlignmentFlag.AlignHCenter)
         self.contact_label = QLabel(
-            f'<a style="color: #77678F;" href="mailto:{APP_CONTACT_EMAIL}">{APP_CONTACT_EMAIL}</a>'
-            f' &nbsp; | &nbsp; <a style="color: #77678F;" href="mailto:{APP_CONTACT_EMAIL_SECONDARY}">{APP_CONTACT_EMAIL_SECONDARY}</a>')
+            f'<a style="color: #536D81;" href="mailto:{APP_CONTACT_EMAIL}">{APP_CONTACT_EMAIL}</a>'
+            f' &nbsp; | &nbsp; <a style="color: #536D81;" href="mailto:{APP_CONTACT_EMAIL_SECONDARY}">{APP_CONTACT_EMAIL_SECONDARY}</a>')
         self.contact_label.setObjectName('contactEmail')
         self.contact_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.contact_label.setTextInteractionFlags(
@@ -217,14 +221,14 @@ class WelcomePage(QScrollArea):
         self.contact_label.setAccessibleName('Contact emails: ' + APP_CONTACT_EMAIL+'; '+APP_CONTACT_EMAIL_SECONDARY)
         outer.addWidget(self.contact_label)
         self.repository_label = QLabel(
-            f'<a style="color: #77678F;" href="{APP_REPOSITORY_URL}">{APP_REPOSITORY_URL}</a>')
+            f'<a style="color: #536D81;" href="{APP_REPOSITORY_URL}">{APP_REPOSITORY_URL}</a>')
         self.repository_label.setObjectName('repositoryUrl')
         self.repository_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.repository_label.setTextInteractionFlags(
             Qt.TextInteractionFlag.TextBrowserInteraction | Qt.TextInteractionFlag.TextSelectableByKeyboard)
         self.repository_label.setOpenExternalLinks(True)
         self.repository_label.setAccessibleName('Source repository: ' + APP_REPOSITORY_URL)
-        self.manual_label = QLabel(f'<a style="color: #77678F;" href="{APP_MANUAL_URL}">LELE Manual</a>')
+        self.manual_label = QLabel(f'<a style="color: #536D81;" href="{APP_MANUAL_URL}">LELE Manual</a>')
         self.manual_label.setObjectName('manualUrl')
         self.manual_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.manual_label.setTextInteractionFlags(self.repository_label.textInteractionFlags())
@@ -247,15 +251,17 @@ class WelcomePage(QScrollArea):
         outer.addSpacing(16)
 
         self.shortcut_grid = QGridLayout()
-        self.shortcut_grid.setHorizontalSpacing(24)
+        self.shortcut_grid.setHorizontalSpacing(12)
         self.shortcut_grid.setVerticalSpacing(20)
         self.shortcut_groups = []
         for title, rows in SHORTCUT_GROUPS:
             group = QWidget()
+            group.setObjectName('shortcutGroup')
+            group.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
             layout = QGridLayout(group)
-            layout.setContentsMargins(0, 8, 0, 0)
-            layout.setHorizontalSpacing(12)
-            layout.setVerticalSpacing(10)
+            layout.setContentsMargins(11, 13, 11, 12)
+            layout.setHorizontalSpacing(8)
+            layout.setVerticalSpacing(8)
             layout.setColumnStretch(1, 1)
             label = QLabel(title)
             label.setObjectName('groupTitle')
@@ -267,12 +273,12 @@ class WelcomePage(QScrollArea):
                 description_label.setObjectName('shortcutDescription')
                 description_label.setWordWrap(True)
                 description_label.setMinimumWidth(0)
-                layout.addWidget(key_label, i, 0, Qt.AlignmentFlag.AlignTop)
+                layout.addWidget(key_label, i, 0, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
                 layout.addWidget(description_label, i, 1)
             layout.setRowStretch(len(rows) + 1, 1)
             self.shortcut_groups.append(group)
         outer.addLayout(self.shortcut_grid)
-        outer.addSpacing(10)
+        outer.addSpacing(2)
         outer.addStretch(1)
         self._columns = 0
         # Keep playback within reach even when the shortcut groups scroll.

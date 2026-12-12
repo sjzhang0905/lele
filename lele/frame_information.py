@@ -189,11 +189,13 @@ def frame_information(doc, frame, frame_index=0, *, energy_index=None, vibration
     lines.append('\nAvailable geometry and energies are read from the file; Gaussian/ORCA harmonic modes '
                  'include printed frequencies, intensities and Cartesian displacements. '
                  'Spectra are broadened simulations from printed data, not new electronic calculations.')
-    system = 'Composition' if any(frame.pbc) else 'Formula'
+    formula = composition(frame)
+    if not any(frame.pbc):
+        formula = 'Formula ' + formula
     parity = electron_parity(frame)
     summary = (
         f'Atoms {len(frame.symbols)}  |  '
-        f'{system} {composition(frame)}  |  '
+        f'{formula}  |  '
         f'electrons {parity.split()[0].lower()}  |')
     tooltip = (
         f'Electron parity: {parity}\nComposition and counts refer to the active source geometry.')

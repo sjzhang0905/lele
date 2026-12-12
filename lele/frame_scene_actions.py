@@ -6,7 +6,7 @@ from .operations import gui_operation
 
 
 class FrameSceneActions:
-    @gui_operation('Preparing structure frame')
+    @gui_operation('Preparing structure frame', defer=True)
     def change_frame(self, index, *, switch_doc=None, reset_camera=False):
         if switch_doc not in (None, self.current_doc) or index != self.frame_index:
             self._end_atom_placement()
@@ -70,13 +70,33 @@ class FrameSceneActions:
         self._set_frame_controls_enabled(len(sequence) > 1)
         self.play_btn.setEnabled(len(sequence) > 1)
 
-    @gui_operation('Updating structure view')
+    @gui_operation('Updating structure view', defer=True)
     def refresh_scene(self, reset_camera=False):
         self._ensure_workspace()
         self._ensure_field_panel()
         self._refresh_frame_scene(FrameSceneState.capture(self, reset_camera))
 
-    def _refresh_frame_scene(self, state):
+    @gui_operation('Updating atom selection', defer=True)
+    def _refresh_selection_scene(self):
+        """Only explicit selection commands may reuse a completed scene."""
+        state = FrameSceneState.capture(self)
+        renderer = self.renderer
+        previous = getattr(renderer, '_selection_base', None)
+        if (previous is None or not previous.is_current(self)
+                or renderer.source_frame is not state.frame
+                or state.vibration is not None or state.options.bond_lengths
+                or renderer.periodic_preview is not None or renderer.measured_segment is not None
+                or getattr(self, '_statistics_pair', None) is not None
+                or self._plane_fit is not None or 'pinned_selection_plane' in state.frame.info
+                or getattr(self, '_rotation_preview', None) is not None
+                or getattr(renderer, '_fragment_pan_preview', None) is not None
+                or renderer._fragment_rotation_preview is not None
+                or state.camera.saved is not None or state.camera.fit_new_document):
+            self.refresh_scene()
+            return
+        self._refresh_frame_scene(state, selection_only=True)
+
+    def _refresh_frame_scene(self, state, *, selection_only=False):
         if not state.is_current(self):
             return False
         # A nested refresh can select the same frame with a different selection or camera.
@@ -101,7 +121,10 @@ class FrameSceneActions:
         self._refresh_properties()
         if self._scene_refresh_token is not token or not state.is_current(self):
             return False
-        self._draw_scene_geometry(state)
+        if selection_only:
+            self.renderer.replace_highlights(state.selection, state.image_positions)
+        else:
+            self._draw_scene_geometry(state)
         self._refresh_isosurface_style_controls()
         if self.renderer.field_warnings:
             self.field_note.setText(self.field_note.text()+'\n'+'\n'.join(dict.fromkeys(self.renderer.field_warnings)))
@@ -110,11 +133,21 @@ class FrameSceneActions:
             return False
         self._apply_document_camera(request=state.camera)
         self._refresh_crystal_controls()
-        self._sync_corner_axes()
+        if not selection_only:
+            self._sync_corner_axes()
         self.vtk.GetRenderWindow().Render()
         self._refresh_measurement()
-        self._refresh_atom_panel()
-        return self._scene_refresh_token is token and state.is_current(self)
+        if selection_only and self.atom_panel._frame is state.frame:
+            self.atom_panel.set_selection(state.selection)
+        else:
+            self._refresh_atom_panel()
+        current = self._scene_refresh_token is token and state.is_current(self)
+        if (current and not selection_only and state.vibration is None
+                and self.renderer.periodic_preview is None and not state.options.bond_lengths
+                and self.renderer.measured_segment is None and self.renderer.fitted_plane is None
+                and getattr(self, '_rotation_preview', None) is None):
+            self.renderer._selection_base = state
+        return current
 
     def _draw_scene_geometry(self, state):
         self.renderer.selected = list(state.selection)

@@ -28,7 +28,7 @@ def test_permanent_navigation_and_shortcuts_are_unambiguous(gui):
     panels = (w.sidebar_tabs, w.bottom_control_tabs, w.tabs, w.selection_tabs)
     tabs = [p.tabText(i) for p in panels for i in range(p.count())]
     menus = [act.text().replace('&','') for act in w.menuBar().actions()]
-    assert menus == ['File','Edit','Appearance','Analysis','Help']
+    assert menus == ['File','Edit','Analysis','Help']
     assert tabs[:5] == ['Data','Atoms','Style','Field','Geometry']
     assert len(menus+tabs) == len(set(menus+tabs))
     visible = list(commands(w.menuBar()))
@@ -39,7 +39,7 @@ def test_permanent_navigation_and_shortcuts_are_unambiguous(gui):
     keys = [key.toString() for act in set(visible + w.actions()) for key in act.shortcuts()]
     assert len(keys) == len(set(keys))
     assert w.apply_coordinates_action in list(commands(w.edit_menu))
-    assert w.add_text_action in list(commands(w.view_menu))
+    assert w.add_text_action in w.canvas_text_actions and w.add_text_action not in visible
     assert w.work_function_action in list(commands(w.analysis_menu))
     assert [text for text in titles if 'Raman' in text or 'UV-Vis' in text] == [w.spectrum_action.text()]
     assert not w.results_only_page.findChildren(QPushButton)

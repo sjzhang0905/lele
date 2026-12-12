@@ -95,6 +95,11 @@ class InteractiveVTKView(QVTKRenderWindowInteractor):
         return super().event(event)
 
     def keyPressEvent(self, event):
+        # Qt has already dispatched registered menu/tab mnemonics at this point.
+        # Never turn an unused Alt chord (e.g. Alt+S) into a VTK character command.
+        if event.modifiers() & Qt.KeyboardModifier.AltModifier:
+            event.ignore()
+            return
         if (event.modifiers() == Qt.KeyboardModifier.NoModifier and
                 event.key() in (Qt.Key.Key_Up, Qt.Key.Key_Down)):
             self.browseRequested.emit(-1 if event.key() == Qt.Key.Key_Up else 1)
@@ -109,6 +114,9 @@ class InteractiveVTKView(QVTKRenderWindowInteractor):
         super().keyPressEvent(event)
 
     def keyReleaseEvent(self, event):
+        if event.modifiers() & Qt.KeyboardModifier.AltModifier:
+            event.ignore()
+            return
         # VTK's character shortcuts (notably '3' for stereo) must never receive
         # either half of a numbered-fragment key stroke.
         if self._fragment_key_request(event) is not None:

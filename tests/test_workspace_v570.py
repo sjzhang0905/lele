@@ -143,7 +143,7 @@ def test_panel_and_color_controls(gui):
     assert any(b.defaultAction() is w.atom_legend_action for b in scene.findChildren(QToolButton))
     assert w.dipole_action in w.analysis_menu.actions()
     assert any(a.text() == 'Overall settings' for a in w.file_menu.actions())
-    assert w.convert_all_action.text() == 'Export all…' and w.add_atom_action.shortcut().toString() == 'Ins'
+    assert w.convert_all_action.text() == 'Export all…' and w.add_atom_action.shortcut().toString() == 'Ctrl+Shift+A'
     geom = page(w.sidebar_tabs, 'Geometry')
     assert geom.isAncestorOf(w.displacement_spin) and w.random_displace_action not in w.edit_menu.actions()
     assert not any('Rotate the complete structure' in l.text() or 'XYZ: periodic' in l.text() for l in geom.findChildren(QLabel))
@@ -219,8 +219,10 @@ def test_open_paths_tree_keys_title_camera_and_caption(tmp_path):
         QTest.keyClick(tree, Qt.Key.Key_Up)
         assert w.current_doc == 0 and w.frame_index == 0
         tree.setFocus()
-        QTest.keyClick(tree, Qt.Key.Key_Insert)
+        QTest.keyClick(tree, Qt.Key.Key_A, Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.ShiftModifier)
         assert w._element_picker.isVisible()
+        # QtTest may leave the second modifier latched after focus moves into the picker.
+        QTest.keyRelease(w._element_picker, Qt.Key.Key_Shift)
         w._element_picker.close()
         w._unload_document(w.doc)
         assert w.windowTitle() == APP_TITLE

@@ -80,7 +80,14 @@ def boundary_view(frame,bounds,cutoff=1.0,*,preserve_origin=False):
     shifts=[] if partial else [tile for tile in tiles for _ in range(n)]
     image_map={} if partial else {(i,tile):k*n+i for k,tile in enumerate(tiles) for i in range(n)}
     fractional = lattice_coordinates(base - origin, cell, frame.pbc)
-    for i in range(n):
+    # Complete tiles are already present. Only atoms on a periodic face
+    # require a Cartesian product of additional image choices.
+    if partial:
+        candidates = range(n)
+    else:
+        on_face = (np.abs(fractional) <= FACE_TOLERANCE) | (np.abs(fractional-1) <= FACE_TOLERANCE)
+        candidates = np.flatnonzero((on_face & np.asarray(frame.pbc)).any(axis=1)).tolist()
+    for i in candidates:
         choices=[]
         for axis,(lo,hi) in enumerate(limits):
             frac = fractional[i,axis]
@@ -116,8 +123,9 @@ def boundary_view(frame,bounds,cutoff=1.0,*,preserve_origin=False):
     edges=set()
     for a,b,shift in periodic_edges:
         if preserve_origin:shift=np.asarray(shift)+floors[a]-floors[b]
-        for tile,index in source_images.get(a,()):
-            other=image_map.get((b,tuple(np.asarray(tile)+shift)))
+        sx, sy, sz = shift
+        for (x, y, z), index in source_images.get(a, ()):
+            other=image_map.get((b, (x+sx, y+sy, z+sz)))
             if other is not None:
                 pair=tuple(sorted((index,other)))
                 if pair[0]!=pair[1]:edges.add(pair)

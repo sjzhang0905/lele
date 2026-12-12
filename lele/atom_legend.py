@@ -1,6 +1,6 @@
 """Unbonded atom samples on a dedicated legend canvas, independent of a model."""
 from copy import deepcopy
-import numpy as np
+from .backgrounds import apply_background, background_lightness, rgb, scene_background
 from vtkmodules.vtkFiltersSources import vtkSphereSource
 from vtkmodules.vtkRenderingCore import vtkActor,vtkPolyDataMapper,vtkTextActor
 from .atom_appearance import appearance,atom_is_drawn
@@ -40,11 +40,11 @@ class AtomLegend:
         renderer.AddObserver('StartEvent',lambda *_:self.layout())
 
     def set_samples(self,samples,options):
-        from .renderer import rgb
         from .lighting import apply_surface_finish, update_lights
         update_lights(self._lights, options)
         self.renderer.RemoveAllViewProps();self.actors=[];self.labels=[];self.spheres=[]
-        self.samples=deepcopy(samples);self.renderer.SetBackground(rgb(options.background))
+        self.samples = deepcopy(samples)
+        apply_background(self.renderer, options)
         for sample in self.samples:
             sphere=vtkSphereSource();sphere.SetThetaResolution(40);sphere.SetPhiResolution(32)
             mapper=vtkPolyDataMapper();mapper.SetInputConnection(sphere.GetOutputPort())
@@ -56,13 +56,12 @@ class AtomLegend:
             label.SetObjectName('lele-atom-legend-label')
             label.GetPositionCoordinate().SetCoordinateSystemToNormalizedViewport()
             label.GetTextProperty().SetJustificationToCentered();label.GetTextProperty().SetBold(True)
-            light=np.mean(rgb(options.background))>.48
-            label.GetTextProperty().SetColor(*((.10,.13,.18) if light else (.93,.95,.98)))
             self.renderer.AddViewProp(label);self.labels.append(label)
         self.layout()
 
     def layout(self):
         if not self.samples:return
+        background = scene_background(self.renderer)
         window=self.renderer.GetRenderWindow()
         width,height=window.GetSize() if window is not None else (800,300)
         width=max(1,width);height=max(1,height);aspect=width/height
@@ -74,5 +73,7 @@ class AtomLegend:
             actor.SetPosition(x + (self.center_x - .5)*span, .35 + 4*(self.center_y - .5), 0)
             sphere.SetRadius(sample['radius']*scale)
             label.SetPosition(self.center_x + x/span + self.text_x, self.text_y + self.center_y - .5)
+            light = background_lightness(background, *label.GetPosition()) > .48
+            label.GetTextProperty().SetColor(*((.10,.13,.18) if light else (.93,.95,.98)))
             label.GetTextProperty().SetFontSize(max(1,round(self.font_scale*max(6,min(24,height*.075,width/len(self.samples)/3)))))
         self.renderer.ResetCameraClippingRange()

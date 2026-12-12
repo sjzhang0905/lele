@@ -155,7 +155,7 @@ class StartupActions:
             self.vtk.Initialize()
             self._vtk_initialized = True
         from .core import Frame
-        from .renderer import rgb
+        from .backgrounds import apply_background
         options = self.renderer.options
         try:
             self.renderer.options = RenderOptions()
@@ -178,7 +178,7 @@ class StartupActions:
             self.renderer._boundary_cache = None
             self.renderer.options = options
             self.renderer.apply_lighting()
-            self.scene.SetBackground(rgb(options.background))
+            apply_background(self.scene, options)
             # Do not leave the temporary warmup pixels in a hidden framebuffer
             # that could flash when the first real document reveals the canvas.
             self.vtk.GetRenderWindow().Render()

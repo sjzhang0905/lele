@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Application xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <VisualElements
+    BackgroundColor="#F0F0F7"
+    ForegroundText="dark"
+    ShowNameOnSquare150x150Logo="off"
+    Square70x70Logo="LELEAssets\Square70x70Logo.png"
+    Square150x150Logo="LELEAssets\Square150x150Logo.png" />
+</Application>

@@ -23,6 +23,10 @@ def gui():
         yield case
     finally:
         case.doCleanups()
+        # deleteLater() is not drained by processEvents() alone. Dispose of
+        # this window here, outside the next test's timed frame or text update.
+        from PySide6.QtCore import QEvent
+        cls.app.sendPostedEvents(None, QEvent.Type.DeferredDelete)
         cls.app.processEvents()
 
 

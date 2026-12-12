@@ -7,7 +7,7 @@ from test_periodic_fragment_ui_v171 import gui
 def test_single_crystal_menu_entry_under_edit_and_neb_entry(gui):
     w = gui.window
     edit = [a.text() for a in w.edit_menu.actions()]
-    view = [a.text() for a in w.view_menu.actions()]
+    view = [a.text() for a in (*w.canvas_text_actions, *w.light_actions)]
     assert edit.count('Crystal tools…') == 1
     assert not {'Crystal tools…', 'Lattice planes / cuts…', 'Coordination polyhedra…'} & set(view)
     assert w.crystal_action.isEnabled()

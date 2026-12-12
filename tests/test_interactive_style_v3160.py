@@ -132,7 +132,7 @@ def test_panel_caption_tracks_title_and_window_state(gui):
     w.setWindowTitle('LELE caption test')
     assert caption.title.text() == w.windowTitle()
     background, _ = caption_colors(w.palette())
-    assert background.red() == background.green() == background.blue() < 255
+    assert background.blue() > background.red() >= background.green() > 225
     assert caption.palette().color(QPalette.ColorRole.Window) == background
     assert caption.geometry().bottom() < w.centralWidget().geometry().top()
     caption.maximize.click()

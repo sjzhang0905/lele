@@ -161,15 +161,8 @@ class AtomPanel(QWidget):
     def set_frame(self, frame, colors=(), selection=(), *, component_colors=None, element_colors=None, document_key=None):
         from .site_occupancy import site_species,description,component_rows
         from .core import colour
-        expanded={symbol for symbol,item in self._groups.items() if item.isExpanded()}
-        if document_key is not None and document_key != getattr(self,'_document_key',None):
-            expanded=set()
+        expanded, current_key, current_group = self._selection_context(document_key)
         self._document_key=document_key
-        current=self.tree.currentItem()
-        current_data=current.data(0,Qt.ItemDataRole.UserRole) if current is not None else None
-        current_symbol=current.data(0,COMPONENT_ROLE) if current is not None else None
-        current_key=(current_data,current_symbol) if isinstance(current_data,int) else None
-        current_group=current_symbol if current is not None and current.parent() is None else None
         sites=[] if frame is None else [site_species(frame,i) for i in range(len(frame.symbols))]
         self._frame,self._colors=frame,list(colors)
         if frame is not None and len(self._colors)!=len(frame.symbols):
@@ -228,6 +221,25 @@ class AtomPanel(QWidget):
                     visible=[appearance(frame,i).visible for i in self._item_indices(parent)]
                     parent.setCheckState(0,Qt.CheckState.Checked if all(visible) else
                                          Qt.CheckState.Unchecked if not any(visible) else Qt.CheckState.PartiallyChecked)
+        self._set_selection(selection, expanded, current_key, current_group)
+
+    def _selection_context(self, document_key):
+        expanded={symbol for symbol,item in self._groups.items() if item.isExpanded()}
+        if document_key is not None and document_key != getattr(self,'_document_key',None):
+            expanded=set()
+        current=self.tree.currentItem()
+        current_data=current.data(0,Qt.ItemDataRole.UserRole) if current is not None else None
+        current_symbol=current.data(0,COMPONENT_ROLE) if current is not None else None
+        current_key=(current_data,current_symbol) if isinstance(current_data,int) else None
+        current_group=current_symbol if current is not None and current.parent() is None else None
+        return expanded, current_key, current_group
+
+    def set_selection(self, selection):
+        """Update the current group and editor without rewriting atom metadata."""
+        self._set_selection(selection, *self._selection_context(self._document_key))
+
+    def _set_selection(self, selection, expanded, current_key, current_group):
+        with QSignalBlocker(self.tree):
             self.tree.clearSelection();selected_set=set(selection)
             for parent in self._groups.values():
                 indices=set(self._item_indices(parent))

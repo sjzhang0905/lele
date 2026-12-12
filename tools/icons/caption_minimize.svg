@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" width="120" height="120">
+  <title>Minimize · napping on a perch</title>
+  <g stroke="#555477" stroke-width="6" stroke-linejoin="round" stroke-linecap="round">
+    <path fill="#C3C0DA" d="M10 57Q10 29 39 28Q73 31 78 66L13 66Q3 65 10 57Z"/>
+    <path fill="#FAF9FF" stroke-width="4" d="M12 49Q29 72 42 50Q35 61 55 57L54 67Q33 70 12 58Z"/>
+    <path fill="#FFFAF4" d="M42 41C43 13 83 12 83 42Q89 67 64 68Q39 67 42 41Z"/>
+    <path fill="none" stroke-width="4.5" d="M51 44Q57 52 64 44"/>
+    <path fill="#F6D0CC" stroke-width="4" d="M74 51Q83 43 89 53L83 66Q68 63 74 51Z"/>
+    <path stroke-width="10" d="M10 75H86"/>
+  </g>
+</svg>

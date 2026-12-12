@@ -163,6 +163,7 @@ class _OffscreenScene:
         if settings.white_background:
             from .render_options import WHITE_BACKGROUND
             self.draw.options.background = WHITE_BACKGROUND
+            self.draw.options.background_mode = 'Solid'
         if source_size is not None and source_size[0] > 0:
             self.draw.options.label_font_size = max(1, round(options.label_font_size * settings.width*settings.supersample / source_size[0]))
         self.camera_supplied = camera is not None
@@ -283,8 +284,8 @@ def export_animation_gif(path, document, settings, options, *, camera=None,
         samples=np.unique(np.linspace(0,count-1,min(8,count),dtype=int))
         sheet=Image.new('RGB',(256,144*len(samples)))
         crop_box = None
-        from .renderer import rgb
-        background = tuple(round(255*c) for c in rgb(renderer.draw.options.background)) if settings.cropped else None
+        from .backgrounds import option_background
+        background = option_background(renderer.draw.options) if settings.cropped else None
         sample_rows = {int(i): j for j,i in enumerate(samples)}
         for i in (range(count) if settings.cropped else samples):
             if progress is not None:progress(0,count)

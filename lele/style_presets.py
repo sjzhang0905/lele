@@ -13,9 +13,10 @@ import re
 
 from .lighting import DEFAULT_HIGHLIGHT_BRIGHTNESS, DEFAULT_HIGHLIGHT_SIZE
 from .render_options import WHITE_BACKGROUND
+from .backgrounds import DEFAULT_END, validate_background
 
 STYLE_KEYS = (
-    'style', 'atom_scale', 'bond_scale', 'background', 'bonds',
+    'style', 'atom_scale', 'bond_scale', 'background', 'background_mode', 'background_end', 'bonds',
     'atom_palette', 'bond_palette', 'surface_finish', 'element_colors',
     'space_filling_radii', 'space_filling_scale', 'highlight_size', 'highlight_brightness',
 )
@@ -48,7 +49,8 @@ def _preset(style='Ball and stick', atom_scale=.45, bond_scale=.05,
             bond_palette='Element', surface_finish='Glossy',
             space_filling_radii='Atomic', space_filling_scale=1.):
     return dict(style=style, atom_scale=atom_scale, bond_scale=bond_scale,
-                background=background, bonds=bonds, atom_palette=atom_palette,
+                background=background, background_mode='Solid', background_end=DEFAULT_END,
+                bonds=bonds, atom_palette=atom_palette,
                 bond_palette=bond_palette, surface_finish=surface_finish,
                 element_colors={}, space_filling_radii=space_filling_radii,
                 space_filling_scale=space_filling_scale, highlight_size=DEFAULT_HIGHLIGHT_SIZE,
@@ -86,7 +88,7 @@ def snapshot(options):
 
 def validate_preset(values):
     """Validate a saved user preset before it is applied to render options."""
-    optional = {'element_colors', 'space_filling_radii', 'space_filling_scale', 'highlight_size', 'highlight_brightness'}
+    optional = {'background_mode', 'background_end', 'element_colors', 'space_filling_radii', 'space_filling_scale', 'highlight_size', 'highlight_brightness'}
     if not isinstance(values, dict) or not all(k in values for k in STYLE_KEYS if k not in optional):
         raise ValueError('Incomplete style preset')
     # v0.8.0 files predate per-preset element colours.
@@ -123,13 +125,9 @@ def validate_preset(values):
         if isinstance(value, bool) or not isinstance(value, (int, float)) or not lo <= value <= hi:
             raise ValueError(f'Invalid {key}')
         normalized[key] = float(value)
-    c = normalized['background']
-    if not isinstance(c, str) or len(c) != 7 or c[0] != '#':
-        raise ValueError('Invalid background color')
-    try:
-        int(c[1:], 16)
-    except ValueError as exc:
-        raise ValueError('Invalid background color') from exc
+    normalized['background_mode'] = values.get('background_mode', 'Solid')
+    normalized['background_end'] = values.get('background_end', DEFAULT_END)
+    validate_background(normalized['background_mode'], normalized['background'], normalized['background_end'])
     if not isinstance(normalized['bonds'], bool):
         raise ValueError('Invalid bonds flag')
     return normalized

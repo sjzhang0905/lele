@@ -212,6 +212,6 @@ def test_gui_fractional_composition_and_footer_left_edge_tracks_coordinate_tabs(
     assert 'Fe0.6Ni0.4O0.5' in w.summary_label.text() and 'electrons unknown' in w.summary_label.text()
     for width in (1280,1600,1100):
         w.resize(width,850);w.show()
-        for _ in range(3):gui.app.processEvents();w._align_summary_footer()
-        left=w.lower_splitter.mapToGlobal(QPoint(0,0)).x();actual=w.summary_label.mapToGlobal(QPoint(0,0)).x()
+        for _ in range(3):gui.app.processEvents()
+        left=w.tabs.mapToGlobal(QPoint(0,0)).x();actual=w.summary_label.mapToGlobal(QPoint(0,0)).x()
         assert abs(left-actual)<=1

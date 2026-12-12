@@ -20,8 +20,17 @@ def legend_lookup(lookup, multiplier):
     return scaled
 
 
+def set_legend_contrast(bar, options, background=None):
+    from .backgrounds import background_lightness, option_background
+    x, y = bar.GetPosition()
+    light = background_lightness(option_background(options, background),
+                                 x + bar.GetWidth()/2., y + bar.GetHeight()/2.)
+    shade = .1 if light > .5 else .95
+    for text in (bar.GetTitleTextProperty(), bar.GetLabelTextProperty()):
+        text.SetColor(shade, shade, shade)
+
+
 def field_legend(volume, lookup, title, row, background, options=None):
-    from .renderer import rgb
 
     bar = vtkScalarBarActor()
     multiplier = 1.
@@ -48,9 +57,8 @@ def field_legend(volume, lookup, title, row, background, options=None):
     bar.SetNumberOfLabels(5)
     bar.SetLabelFormat('%.3g')
     bar.SetUnconstrainedFontSize(True)
-    shade = .1 if sum(rgb(background)) / 3. > .5 else .95
+    set_legend_contrast(bar, options, background)
     for text in (bar.GetTitleTextProperty(), bar.GetLabelTextProperty()):
-        text.SetColor(shade, shade, shade)
         text.SetFontSize(getattr(options, 'field_legend_font_size', 12))
         text.BoldOff()
         text.ItalicOff()

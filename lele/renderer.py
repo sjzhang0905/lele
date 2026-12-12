@@ -26,15 +26,10 @@ from .hydrogen_bonds import hydrogen_bond_links
 from .periodic_geometry import periodic_basis, normalized_positions
 from .style_presets import element_palette_color
 from .render_options import RenderOptions, MIN_ISOVALUE
+from .backgrounds import apply_background, rgb
 from .atom_appearance import appearance, atom_is_drawn
 from .crystal_rendering import CrystalRendering
 from .output_text import load_progress,progress_items
-
-
-def rgb(hex_color):
-    c = hex_color.lstrip('#')
-    return tuple(int(c[i:i+2], 16) / 255.0 for i in (0, 2, 4))
-
 
 
 def volume_surface_specs(options):
@@ -90,7 +85,7 @@ class MoleculeRenderer(CrystalRendering):
     def __init__(self, renderer: vtkRenderer):
         self.renderer = renderer
         self.options = RenderOptions()
-        self.renderer.SetBackground(rgb(self.options.background))
+        apply_background(self.renderer, self.options)
         from .lighting import create_lights
         self._lights = create_lights(renderer)
         self.apply_lighting()
@@ -153,6 +148,7 @@ class MoleculeRenderer(CrystalRendering):
     def begin_document(self, options):
         """Bind a view and discard display geometry derived from the preceding file."""
         self.options = options
+        self._selection_base = None
         self._boundary_cache = None
         self.periodic_preview = self.fixed_bonds = None
         self.alignment = None
@@ -169,6 +165,7 @@ class MoleculeRenderer(CrystalRendering):
         return None
 
     def clear(self):
+        self._selection_base = None
         preview = getattr(self, '_fragment_pan_preview', None)
         if preview is not None:
             preview.close()
@@ -228,7 +225,7 @@ class MoleculeRenderer(CrystalRendering):
         self.clear()
         self._scalar_grids = retained
         self.mode_arrow_actors = []
-        self.renderer.SetBackground(rgb(self.options.background))
+        apply_background(self.renderer, self.options)
         self.apply_lighting()
         self.boundary_display = None
         boundary = self.options.boundary_enabled and periodic_basis(frame) is not None
@@ -391,7 +388,16 @@ class MoleculeRenderer(CrystalRendering):
     def _atoms(self, frame):
         groups = defaultdict(list)
         from .site_occupancy import site_species
+        # A frame-local lookup keeps edits to per-document palettes immediate.
+        plain = not frame.atom_appearance and frame.info.get('site_occupancies') is None
+        palette = {}
         for i, symbol in enumerate(progress_items(frame.symbols,'Preparing atom display')):
+            if plain:
+                if self.options.style != 'Wireframe':
+                    if symbol not in palette:
+                        palette[symbol] = self._display_color(symbol)
+                    groups[symbol, palette[symbol], 1., self.options.style].append(i)
+                continue
             mode=self._atom_style(frame,i)
             if atom_is_drawn(frame, i) and mode!='Wireframe' and not self._polyhedral_atom_hidden(frame,i):
                 values=site_species(frame,i)
@@ -411,9 +417,14 @@ class MoleculeRenderer(CrystalRendering):
             pts = vtkPoints()
             sizes = vtkFloatArray()
             sizes.SetName('atom_radius')
-            for i in indices:
-                pts.InsertNextPoint(*[float(x) for x in frame.positions[i]])
-                sizes.InsertNextValue(self._atom_display_radius(frame,i))
+            indices = np.asarray(indices, dtype=np.intp)
+            pts.SetData(numpy_to_vtk(frame.positions[indices].astype(np.float32), deep=True))
+            if plain:
+                sizes.SetNumberOfTuples(len(indices))
+                sizes.FillComponent(0, self._atom_radius(sym, mode))
+            else:
+                for i in indices:
+                    sizes.InsertNextValue(self._atom_display_radius(frame,i))
             pdata = vtkPolyData()
             pdata.SetPoints(pts)
             pdata.GetPointData().AddArray(sizes)
@@ -443,7 +454,7 @@ class MoleculeRenderer(CrystalRendering):
             self._finish(actor.GetProperty())
             self._add_actor(actor)
             self._keepalive.append((pts, pdata, sizes, mapper))
-            self.drag_atom_points.append((pts, np.asarray(indices, dtype=np.intp)))
+            self.drag_atom_points.append((pts, indices))
 
     def _occupied_site(self,frame,index,values):
         start=0.;scale=self._atom_display_radius(frame,index)
@@ -482,6 +493,12 @@ class MoleculeRenderer(CrystalRendering):
             color = uchar_rgb(col)
             colors.InsertNextTuple3(*color)
             colors.InsertNextTuple3(*color)
+        if endpoints is not None:
+            records = np.asarray(endpoints)
+            self.drag_bond_points.append((points, records[:, :2].astype(np.intp), records[:, 2:]))
+        return self._tube_actor(points, lines, colors, tube_radius, opacity)
+
+    def _tube_actor(self, points, lines, colors, tube_radius, opacity):
         geometry = vtkPolyData()
         geometry.SetPoints(points)
         geometry.SetLines(lines)
@@ -501,10 +518,30 @@ class MoleculeRenderer(CrystalRendering):
         actor.GetProperty().SetOpacity(opacity)
         self._finish(actor.GetProperty())
         self._keepalive.append((points, lines, geometry, tube, mapper, colors))
-        if endpoints is not None:
-            records = np.asarray(endpoints)
-            self.drag_bond_points.append((points, records[:, :2].astype(np.intp), records[:, 2:]))
         return self._add_actor(actor)
+
+    def _uniform_bonds(self, frame, pairs):
+        """Send a complete array of split, colored bonds through the same VTK tube filter."""
+        if self.options.style == 'Space filling':
+            return
+        ids = np.asarray(pairs, dtype=np.intp)
+        ends = frame.positions[ids]
+        # Compute midpoints in the source precision, then match vtkPoints' float format.
+        vertices = np.empty((len(ids), 4, 3), np.float32)
+        vertices[:, 0], vertices[:, 3] = ends[:, 0], ends[:, 1]
+        vertices[:, 1] = vertices[:, 2] = (ends[:, 0] + ends[:, 1]) * .5
+        points = vtkPoints()
+        points.SetData(numpy_to_vtk(vertices.reshape(-1, 3), deep=True))
+        lines = vtkCellArray()
+        lines.SetData(2, numpy_to_vtk(np.arange(len(ids)*4, dtype=np.int32), deep=True))
+        palette = {s: uchar_rgb(self._display_color(s, for_bond=True)) for s in set(frame.symbols)}
+        per_site = np.asarray([palette[s] for s in frame.symbols], dtype=np.uint8)
+        colors = numpy_to_vtk(per_site[ids.ravel()].repeat(2, axis=0), deep=True)
+        colors.SetName('segment_rgb')
+        fractions = np.tile(((0., .5), (.5, 1.)), (len(ids), 1))
+        self.drag_bond_points.append((points, ids.repeat(2, axis=0), fractions))
+        width = self.options.bond_scale * (.5 if self.options.style == 'Wireframe' else 1.)
+        return self._tube_actor(points, lines, colors, width, 1.)
 
     def _label_selected_bond(self, frame, a, b, p, q):
         display = self.boundary_display
@@ -525,6 +562,9 @@ class MoleculeRenderer(CrystalRendering):
         groups = defaultdict(list)
         endpoints = defaultdict(list)
         pairs = self.fixed_bonds if self.fixed_bonds is not None else visible_bonds(frame, self.options.bond_cutoff)
+        if not frame.atom_appearance and not self._length_sites and len(pairs) >= 32:
+            self._uniform_bonds(frame, pairs)
+            return
         for a, b in pairs:
             opacity = self._connection_opacity(frame, (a, b))
             if opacity == 0:
@@ -930,8 +970,9 @@ class MoleculeRenderer(CrystalRendering):
         if self.frame is None:
             return
         if self.selected_image_positions is not None:
+            selected = set(self.selected)
             locations = [(i, np.asarray(p) @ self.display_rotation + self.display_translation)
-                         for i, p in self.selected_image_positions if i in self.selected]
+                         for i, p in self.selected_image_positions if i in selected]
         elif self.boundary_display is not None:
             selected=set(self.selected)
             locations=[(i,p) for i,p in self.displayed_atoms() if i in selected]
@@ -982,7 +1023,12 @@ class MoleculeRenderer(CrystalRendering):
         return mapper
 
     def _select_fragment_highlights(self, indices):
-        if self.selected == list(indices) and self.selected_image_positions is None:
+        self.replace_highlights(indices)
+
+    def replace_highlights(self, indices, image_positions=None):
+        """Replace the screen-facing rings without touching scene geometry."""
+        indices = list(indices)
+        if self.selected == indices and self.selected_image_positions is None and image_positions is None:
             return
         old = set(self.atom_highlights)
         for actor in old:
@@ -991,10 +1037,48 @@ class MoleculeRenderer(CrystalRendering):
         self.fragment_geometry_actors[:] = [actor for actor in self.fragment_geometry_actors if actor not in old]
         self.atom_highlights.clear()
         self.highlight_indices.clear()
-        self.selected = list(indices)
-        self.selected_image_positions = None
+        self.selected = indices
+        self.selected_image_positions = None if image_positions is None else list(image_positions)
         self._highlights()
         self.fragment_geometry_actors.extend(self.atom_highlights)
+
+    def _pick_candidates(self, display_x, display_y, right):
+        """Cull distant centers in bulk. The final hit and depth tests stay in VTK."""
+        atoms = self.displayed_atoms()
+        if len(atoms) < 96:
+            return atoms
+        view = self.renderer
+        camera = view.GetActiveCamera()
+        window = view.GetRenderWindow()
+        if (window is None or window.GetStereoRender() or window.GetTileScale() != (1, 1)
+                or view.GetViewport() != (0., 0., 1., 1.) or view.GetPixelAspect() != (1., 1.)
+                or camera.GetUseOffAxisProjection() or camera.GetUseExplicitProjectionTransformMatrix()):
+            return atoms
+        size = np.asarray(window.GetSize(), float)
+        if np.any(size <= 0):
+            return atoms
+        matrix = camera.GetCompositeProjectionTransformMatrix(view.GetTiledAspectRatio(), 0., 1.)
+        transform = np.array([[matrix.GetElement(i, j) for j in range(4)] for i in range(4)])
+        frame = self.frame
+        if frame.atom_appearance:
+            radii = np.array([self._atom_display_radius(frame, i) for i, _ in atoms])
+        else:
+            radii_by_symbol = {s: self._atom_radius(s) for s in set(frame.symbols)}
+            radii = np.array([radii_by_symbol[frame.symbols[i]] for i, _ in atoms])
+        positions = np.asarray([p for _, p in atoms])
+        # Project both points like the exact picker, including perspective.
+        # Keep singular projections and a pixel of slack around all hits.
+        def pixels(points):
+            projected = points @ transform[:3, :3].T + transform[:3, 3]
+            w = points @ transform[3, :3] + transform[3, 3]
+            return (projected[:, :2] / w[:, None] + 1.) * (.5 * size)
+        with np.errstate(divide='ignore', invalid='ignore', over='ignore'):
+            centers = pixels(positions)
+            outer = pixels(positions + radii[:, None] * right)
+            radius_px = np.maximum(9., np.linalg.norm(outer - centers, axis=1))
+            distance = np.linalg.norm(centers - (display_x, display_y), axis=1)
+            far = (distance > 1.1 * radius_px + 1.) & np.isfinite(distance)
+        return [atoms[i] for i in np.flatnonzero(~far)]
 
     def pick_index(self, display_x: int, display_y: int, width: int = 0, height: int = 0):
         """Pick visible atom sphere in VTK *bottom-left-origin* display pixels.
@@ -1013,7 +1097,7 @@ class MoleculeRenderer(CrystalRendering):
         length = float(np.linalg.norm(right))
         right = right / length if length > 1.e-12 else np.array([1., 0., 0.])
         hits = []
-        candidates = self.displayed_atoms()
+        candidates = self._pick_candidates(display_x, display_y, right)
         for i, pos in candidates:
             if not atom_is_drawn(frame, i):
                 continue

@@ -116,10 +116,9 @@ class LoadedDocumentActions:
             # Do not commit a failed document or leave its indices in the tree.
             self._discard_failed_import(index, previous)
             raise
-        modes = sum(len(a.modes) for a in new_doc.vibrations)
-        suffix = f' • {modes} vibrational modes' if modes else ''
-        detail=(f'{len(new_doc.frames)} frame(s) • {len(new_doc.frames[0].symbols)} atoms' if new_doc.frames else 'calculation results • no structure')
-        self.statusBar().showMessage(f'Opened {new_doc.path.name} • {detail}{suffix}')
+        # File identity, frame and atom counts have dedicated controls. Clear
+        # the transient loading prompt only after a successful installation.
+        self.statusBar().clearMessage()
 
     def _discard_failed_import(self, index, previous):
         failed = self.documents.pop(index)

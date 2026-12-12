@@ -605,12 +605,12 @@ class SelectionWorkflowTests(unittest.TestCase):
         self.app.processEvents()
         self.assertEqual(w.lower_splitter.orientation(), Qt.Orientation.Horizontal)
         self.assertIs(w.lower_splitter.widget(0), w.bottom_control_tabs)
-        self.assertIs(w.lower_splitter.widget(1), w.tabs)
-        self.assertIs(w.lower_splitter.widget(2), w.selection_tabs)
-        sizes = w.lower_splitter.sizes()
+        self.assertIs(w.inspector_splitter.widget(0), w.tabs)
+        self.assertIs(w.inspector_splitter.widget(1), w.selection_tabs)
+        sizes = [w.lower_splitter.sizes()[0], *w.inspector_splitter.sizes()]
         self.assertEqual(len(sizes), 3)
         self.assertTrue(all(size >= 200 for size in sizes))
-        self.assertEqual([w.bottom_control_tabs.tabText(i) for i in range(w.bottom_control_tabs.count())], ['Axes / Color Bar','Labels','Boundary','Scene','View'])
+        self.assertEqual([w.bottom_control_tabs.tabText(i) for i in range(w.bottom_control_tabs.count())], ['Axes / Color Bar','Labels','Boundary','Scene','View','Appearance'])
         self.assertTrue(w.atom_table.verticalHeader().isHidden())
         self.assertLessEqual(w.atom_table.verticalHeader().defaultSectionSize(),
                              max(24, w.atom_table.fontMetrics().height() + 4))
@@ -748,7 +748,7 @@ class SelectionWorkflowTests(unittest.TestCase):
         w = self.window
         from PySide6.QtWidgets import QToolBar
         self.assertEqual([a.text().replace('&', '') for a in w.menuBar().actions()],
-                         ['File', 'Edit', 'Appearance', 'Analysis', 'Help'])
+                         ['File', 'Edit', 'Analysis', 'Help'])
         self.assertEqual(w.findChildren(QToolBar), [])
         self.assertIn(w.invert_action, w.edit_menu.actions())
         self.assertIn(w.delete_action, w.edit_menu.actions())
@@ -814,7 +814,7 @@ class SelectionWorkflowTests(unittest.TestCase):
         second = first.clone()
         volume = Volume(np.ones((2, 2, 2)), [0., 0., 0.], np.eye(3))
         self.attach(first, volume=volume, second_frame=second)
-        self.assertTrue(w.summary_label.text().startswith('Atoms 4  |  Composition C4'))
+        self.assertTrue(w.summary_label.text().startswith('Atoms 4  |  C4'))
         self.assertIn('electrons even', w.summary_label.text())
         self.assertNotRegex(w.summary_label.text(), r'\d+ electrons')
         self.select([0, 2])
@@ -824,7 +824,7 @@ class SelectionWorkflowTests(unittest.TestCase):
         self.assertEqual(w.frame.bond_added, {(0, 1)})
         self.assertEqual(w.atom_table.rowCount(), 2)
         self.assertEqual(w.selection, [])
-        self.assertTrue(w.summary_label.text().startswith('Atoms 2  |  Composition C2'))
+        self.assertTrue(w.summary_label.text().startswith('Atoms 2  |  C2'))
         self.assertIs(w.doc.volume, volume)
         self.assertTrue(w.frame.info['field_atoms_deleted'])
         self.assertNotIn('field_atoms_deleted', w.doc.frames[1].info)
@@ -834,7 +834,7 @@ class SelectionWorkflowTests(unittest.TestCase):
         self.assertEqual(w.selection, [0, 2])
         self.assertEqual(w.frame.bond_added, {(0, 2), (1, 3)})
         self.assertIs(w.doc.volume, volume)
-        self.assertTrue(w.summary_label.text().startswith('Atoms 4  |  Composition C4'))
+        self.assertTrue(w.summary_label.text().startswith('Atoms 4  |  C4'))
 
     def test_electron_parity_tracks_net_charge_and_frame_without_showing_total(self):
         w = self.window

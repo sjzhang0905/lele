@@ -533,7 +533,8 @@ def _xdat_header(lines, start):
 
 def read_xdatcar(path, max_frames=None, *, store=None):
     from .output_text import open_output_text
-    from .trajectory_io import numeric_array, coordinate_lines
+    from .trajectory_io import CoordinateBlocks, numeric_array, coordinate_lines
+    from .trajectory_storage import MIN_SOURCE_BYTES
     results=VaspResults()
     results.jobs.append(CalculationJob(0,1,tasks={'Structure trajectory'}))
     results.stages.append(CalculationStage(0,0,'XDATCAR trajectory','trajectory',1))
@@ -542,12 +543,14 @@ def read_xdatcar(path, max_frames=None, *, store=None):
     size=Path(path).stat().st_size
     progress=load_progress('VASP: XDATCAR coordinate frames',size)
     with open_output_text(path) as stream:
+        blocks = CoordinateBlocks(stream) if size >= MIN_SOURCE_BYTES else None
+        readline = blocks.readline if blocks else stream.readline
         line_number=0;pending=None
         def take():
             nonlocal line_number,pending
             if pending is not None:
                 item=pending;pending=None;return item
-            raw=stream.readline()
+            raw=readline()
             if not raw:return None
             line_number+=1
             return line_number,raw.rstrip('\r\n')
@@ -599,12 +602,23 @@ def read_xdatcar(path, max_frames=None, *, store=None):
             # No pending header line remains after a configuration marker.
             # Read the numeric table in bounded batches and parse normal
             # whitespace-separated coordinates in NumPy's C reader.
-            rows=coordinate_lines(stream,natoms)
-            line_number+=len(rows)
+            native = None
+            if blocks:
+                if selective:
+                    block = blocks.read_lines(natoms)
+                else:
+                    block, native = blocks.read_table(natoms, labeled=False)
+                rows = block.splitlines(keepends=True) if native is None else None
+            else:
+                rows = coordinate_lines(stream, natoms)
+            actual = natoms if native is not None else len(rows)
+            line_number += actual
             info = {'poscar_groups': list(groups)}
             try:
-                if len(rows)!=natoms:raise ValueError('Incomplete coordinate table')
-                if selective:
+                if actual != natoms:raise ValueError('Incomplete coordinate table')
+                if native is not None:
+                    numeric = native[0]
+                elif selective:
                     tokens = [row.split() for row in rows]
                     numeric = numeric_array([row[:3] for row in tokens])
                     flags = [[v.upper() for v in row[3:6]] for row in tokens]
@@ -612,14 +626,14 @@ def read_xdatcar(path, max_frames=None, *, store=None):
                         info['vasp_fixed_axes'] = [[v == 'F' for v in row] for row in flags]
                 elif natoms >= 24:
                     from ._cube_native import coordinate_array
-                    native = coordinate_array(rows)
+                    native = None if blocks else coordinate_array(rows)
                     if native is not None:
                         numeric = native[0]
                     else:
                         try:numeric=np.loadtxt(rows,comments=None,ndmin=2)
                         except ValueError:numeric=numeric_array([row.split() for row in rows])
                 else:numeric=numeric_array([row.split() for row in rows])
-                complete=(len(rows)==natoms and numeric.ndim==2 and numeric.shape[0]==natoms
+                complete=(numeric.ndim==2 and numeric.shape[0]==natoms
                           and numeric.shape[1]>=3 and np.isfinite(numeric).all())
             except (ValueError,TypeError):complete=False
             if not complete:
