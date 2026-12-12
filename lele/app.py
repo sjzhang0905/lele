@@ -70,6 +70,8 @@ class LELEWindow(FrameSceneActions, LoadedDocumentActions, BatchExportActions, A
     def __init__(self, initial_files=(), *, defer_panels=False):
         super().__init__()
         from .wheel_guard import install_wheel_guard
+        from .theme import explorer_palette
+        self.setPalette(explorer_palette(self.palette()))
         self.setWindowTitle(APP_TITLE)
         self.setWindowIcon(QIcon(str(ICON_PATH)))
         self.resize(1380, 850)
@@ -92,16 +94,10 @@ class LELEWindow(FrameSceneActions, LoadedDocumentActions, BatchExportActions, A
         self._init_startup(initial_files, get_backend_loader)
 
     def eventFilter(self, watched, event):
-        if watched is getattr(self,'tabs',None) and event.type() in (QEvent.Type.Move,QEvent.Type.Resize,QEvent.Type.Show):
-            self._queue_summary_alignment()
-        if (watched in (getattr(self,'footer_row',None),getattr(self,'status_message_label',None),getattr(self,'_summary_status_bar',None))
-                and event.type() in (QEvent.Type.Move,QEvent.Type.Resize,QEvent.Type.Show,QEvent.Type.LayoutRequest)):
-            self._queue_summary_alignment()
         if watched is getattr(self, '_coordinate_viewport', None) and event.type() == QEvent.Type.Resize:
             self._trajectory_table_visible()
         if watched is getattr(self, 'lower_splitter', None) and event.type() == QEvent.Type.Resize:
-            other_tabs = self.tabs.minimumSizeHint().width() + self.selection_tabs.minimumWidth()
-            available = event.size().width() - other_tabs - 2 * watched.handleWidth()
+            available = event.size().width() - self.inspector_splitter.minimumSizeHint().width() - watched.handleWidth()
             self.bottom_control_tabs.setMinimumWidth(max(0, min(self._control_row_width, available)))
         measurement=getattr(self,'measurement_value',None)
         if (measurement is not None and watched in (measurement,measurement.lineEdit())
@@ -272,11 +268,11 @@ class LELEWindow(FrameSceneActions, LoadedDocumentActions, BatchExportActions, A
             self._show_file_load_error(filename, str(ex))
             return
 
-    @gui_operation('Preparing structure view')
+    @gui_operation('Preparing structure view', defer=True)
     def _attach_loaded_document(self, new_doc):
         self._install_document(new_doc)
 
-    @gui_operation('Preparing file tree')
+    @gui_operation('Preparing file tree', defer=True)
     def _add_document_tree(self, index, new_doc):
         from .workflow_ui import add_document_tree
         add_document_tree(self, index, new_doc)
@@ -341,7 +337,7 @@ class LELEWindow(FrameSceneActions, LoadedDocumentActions, BatchExportActions, A
         """Keep coordinate edits and scroll signals out of a model refresh."""
         from .operations import ui_operation
         from .coordinate_inspector import fill_coordinates
-        with ui_operation(self, 'Updating coordinate table'):
+        with ui_operation(self, 'Updating coordinate table', defer=True):
             self._ignore_table = True
             try:
                 fill_coordinates(self.atom_table, self.frame,
@@ -401,36 +397,14 @@ class LELEWindow(FrameSceneActions, LoadedDocumentActions, BatchExportActions, A
             contact_threshold=getattr(self, '_short_contact_threshold', .6))
         self.info_view.setPlainText(info.text)
         self.summary_label.setText(info.summary)
-        self.summary_label.setToolTip(info.tooltip)
+        self.summary_label.setToolTip(info.summary + '\n' + info.tooltip)
         self.short_contacts_button.setEnabled(info.contacts is not None)
         self.short_contacts_button.setText(f'Short contacts {info.contacts if info.contacts is not None else "-"}')
         if frame is None:
             self.results_only_title.setText(doc.path.name+' · calculation results')
             self.results_only_info.setPlainText(info.text)
         else:
-            self._align_summary_footer()
-
-    def _align_summary_footer(self):
-        from shiboken6 import isValid
-        if not isValid(self):return
-        if not hasattr(self,'footer_row') or self.footer_row.isHidden():return
-        from PySide6.QtCore import QPoint
-        # A resize can deliver several events before QStatusBar applies its
-        # pending layout. Never accumulate a correction against stale geometry.
-        self._summary_status_bar.layout().activate()
-        target=self.lower_splitter.mapToGlobal(QPoint(0,0)).x()
-        current=self.footer_row.mapToGlobal(QPoint(0,0)).x()
-        if abs(target-current)>1:
-            self.status_message_label.setFixedWidth(max(0,self.status_message_label.width()+target-current))
-            self._summary_status_bar.layout().activate()
-
-    def _queue_summary_alignment(self):
-        timer=getattr(self,'_footer_alignment_timer',None)
-        if timer is not None and not timer.isActive():timer.start()
-
-    def resizeEvent(self,event):
-        super().resizeEvent(event)
-        self._queue_summary_alignment()
+            self.footer_row.arrange()
 
     def _paged_inspector(self):
         return self.frame is not None and (len(self.frame.symbols) >= 256 or self._large_trajectory())
@@ -441,12 +415,14 @@ class LELEWindow(FrameSceneActions, LoadedDocumentActions, BatchExportActions, A
             return
         if self._paged_inspector() and self.sidebar_tabs.currentWidget() is not self.atom_panel:
             return
-        colors = [self.renderer.atom_color(self.frame, i) for i in range(len(self.frame.symbols))]
         from .site_occupancy import site_species
         from .atom_appearance import appearance
-        component_colors={(i,symbol):appearance(self.frame,i).color or self.renderer._display_color(symbol)
-                          for i in range(len(self.frame.symbols)) for symbol in site_species(self.frame,i)}
-        element_colors = {symbol: self.renderer._display_color(symbol) for symbol in {s for _, s in component_colors}}
+        frame = self.frame
+        components = [(i, symbol) for i in range(len(frame.symbols)) for symbol in site_species(frame, i)]
+        symbols = set(frame.symbols).union(s for _, s in components)
+        element_colors = {s: self.renderer._display_color(s) for s in symbols}
+        colors = [appearance(frame, i).color or element_colors[s] for i, s in enumerate(frame.symbols)]
+        component_colors = {(i, s): appearance(frame, i).color or element_colors[s] for i, s in components}
         self.atom_panel.set_frame(self.frame, colors, self.selection, component_colors=component_colors,
                                   element_colors=element_colors, document_key=id(self.doc))
 
@@ -458,7 +434,7 @@ class LELEWindow(FrameSceneActions, LoadedDocumentActions, BatchExportActions, A
         self.selection = [i for i in self.selection if i in requested] + [i for i in indices if i not in previous]
         self.renderer.periodic_preview = None
         self._sync_selection_to_table()
-        self.refresh_scene()
+        self._refresh_selection_scene()
 
     def _change_atom_appearance(self, indices, values, *, reset=False):
         if self.frame is None:
@@ -511,7 +487,7 @@ class LELEWindow(FrameSceneActions, LoadedDocumentActions, BatchExportActions, A
         from .boundary_selection import toggle_atom_image, image_label
         image = toggle_atom_image(self, picked, getattr(self.renderer, 'last_pick_position', None))
         self._sync_selection_to_table(preserve_images=True)
-        self.refresh_scene()
+        self._refresh_selection_scene()
         self.statusBar().showMessage(f'Atom {image_label(self.frame, image)}', 2500)
 
     def _sync_selection_to_table(self, *, preserve_images=False):
@@ -521,22 +497,31 @@ class LELEWindow(FrameSceneActions, LoadedDocumentActions, BatchExportActions, A
             self._selected_atom_image_frame = None
         if self.frame is None:
             return
-        self._ignore_table = True
         scroll = self.atom_table.verticalScrollBar()
         previous_scroll = scroll.value()
-        self.atom_table.blockSignals(True)
-        self.atom_table.clearSelection()
-        if len(self.selection) == 1:
-            self.atom_table.selectRow(self.atom_table.row_for(self.selection[0]))
-        elif len(self.selection) > 1:
-            from PySide6.QtCore import QItemSelectionModel
-            model = self.atom_table.selectionModel()
-            for idx in self.selection:
-                index = self.atom_table.model().index(self.atom_table.row_for(idx), 0)
-                model.select(index, QItemSelectionModel.SelectionFlag.Select |
-                             QItemSelectionModel.SelectionFlag.Rows)
-        self.atom_table.blockSignals(False)
-        self._ignore_table = False
+        table = self.atom_table
+        with QSignalBlocker(table):
+            if not self.selection:
+                table.clearSelection()
+            elif len(self.selection) == 1:
+                table.clearSelection()
+                table.selectRow(table.row_for(self.selection[0]))
+            else:
+                # Sort display rows only. The selection sequence defines angle
+                # and dihedral direction and can differ from coordinate order.
+                from PySide6.QtCore import QItemSelection, QItemSelectionModel
+                rows = sorted({table.row_for(idx) for idx in self.selection})
+                ranges = QItemSelection()
+                index = table.model().index
+                last = table.columnCount() - 1
+                first = end = rows[0]
+                for row in rows[1:]:
+                    if row != end + 1:
+                        ranges.select(index(first, 0), index(end, last))
+                        first = row
+                    end = row
+                ranges.select(index(first, 0), index(end, last))
+                table.selectionModel().select(ranges, QItemSelectionModel.SelectionFlag.ClearAndSelect)
         if scroll.value() != previous_scroll:
             self._trajectory_table_visible()
 
@@ -546,7 +531,7 @@ class LELEWindow(FrameSceneActions, LoadedDocumentActions, BatchExportActions, A
         if not 0<=index<len(self.frame.symbols):return
         self.selection=[index]
         self.renderer.periodic_preview=None
-        self._sync_selection_to_table();self.refresh_scene()
+        self._sync_selection_to_table();self._refresh_selection_scene()
         self.sidebar_tabs.setCurrentWidget(self.atom_panel)
         self.atom_panel.reveal_atom(index)
 
@@ -574,7 +559,7 @@ class LELEWindow(FrameSceneActions, LoadedDocumentActions, BatchExportActions, A
         requested, previous = set(rows), set(self.selection)
         self.selection = [i for i in self.selection if i in requested] + [i for i in rows if i not in previous]
         self.renderer.periodic_preview = None
-        self.refresh_scene()
+        self._refresh_selection_scene()
 
     def _refresh_measurement(self):
         self._refresh_selection_panels()
@@ -584,8 +569,8 @@ class LELEWindow(FrameSceneActions, LoadedDocumentActions, BatchExportActions, A
         self.measurement_value.hide();self.measurement_set.hide()
         self._measurement_context=None;self._measurement_pending=False
         self.footer_row.setVisible(frame is not None)
-        self._status_message_changed(self.statusBar().currentMessage())
         if frame is None or not self.selection:
+            self.footer_row.arrange()
             return
         from .boundary_selection import selected_images, image_label, image_measurement, image_editable
         images = selected_images(self)
@@ -616,11 +601,7 @@ class LELEWindow(FrameSceneActions, LoadedDocumentActions, BatchExportActions, A
             except (ValueError, IndexError):
                 self.measurement_label.setText('Selected geometry undefined')
 
-    def _status_message_changed(self,text):
-        label=self.status_message_label
-        label.setVisible(not self.footer_row.isHidden())
-        label.setText(label.fontMetrics().elidedText(text,Qt.TextElideMode.ElideRight,label.width()-10))
-        label.setToolTip(text)
+        self.footer_row.arrange()
 
     def _measurement_value_changed(self,_value):
         self._measurement_pending=True
@@ -670,7 +651,7 @@ class LELEWindow(FrameSceneActions, LoadedDocumentActions, BatchExportActions, A
         self.atom_table.clearSelection()
         self._ignore_table = False
         if self.frame is not None:
-            self.refresh_scene()
+            self._refresh_selection_scene()
 
     def invert_selection(self):
         if self.frame is None:
@@ -679,7 +660,7 @@ class LELEWindow(FrameSceneActions, LoadedDocumentActions, BatchExportActions, A
         self.selection = [i for i in range(len(self.frame.symbols)) if i not in selected]
         self.renderer.periodic_preview = None
         self._sync_selection_to_table()
-        self.refresh_scene()
+        self._refresh_selection_scene()
 
     def select_all_atoms(self):
         if self.frame is None or self._text_editor_active():
@@ -689,7 +670,7 @@ class LELEWindow(FrameSceneActions, LoadedDocumentActions, BatchExportActions, A
             self._record_selection_undo()
             self.selection = selected
             self._sync_selection_to_table()
-            self.refresh_scene()
+            self._refresh_selection_scene()
 
     def _record_selection_undo(self):
         record_edit(self, ('selection', self.current_doc, self.frame_index,
@@ -1017,6 +998,8 @@ def main(argv=None):
     app.setApplicationVersion(__version__)
     app.setWindowIcon(QIcon(str(ICON_PATH)))
     app.setStyle('Fusion')
+    from .theme import explorer_palette
+    app.setPalette(explorer_palette(app.palette()))
     window = LELEWindow.desktop(argv)
     window.showMaximized()
     return app.exec()

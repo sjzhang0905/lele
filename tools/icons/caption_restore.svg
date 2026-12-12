@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" width="120" height="120">
+  <title>Restore · a tucked feather</title>
+  <g fill="none" stroke="#555477" stroke-linecap="round" stroke-linejoin="round">
+    <path stroke-width="8" d="M27 36V22Q27 17 33 17H74Q79 17 79 22V61Q79 66 74 66H61"/>
+    <rect x="9" y="36" width="53" height="51" rx="5" stroke-width="8" fill="#F8F8FF"/>
+    <path stroke-width="5" fill="#C3C0DA" d="M57 36C51 23 74 3 89 5Q94 18 81 33L80 28Q74 42 57 36Z"/>
+    <path stroke-width="4" stroke="#FFFFFF" d="M58 35L79 15"/>
+    <path stroke-width="4" d="M49 44L68 25"/>
+  </g>
+</svg>

@@ -41,3 +41,13 @@ recursive-include verification/v5.6.0 *.json *.xml
 include docs/LELE_v5.6.0_samples.png
 recursive-include verification/v5.6.1 *.json *.xml
 recursive-include verification/v5.7.0 *.json *.xml
+include docs/LELE_v6.0.0_*.png
+recursive-include verification/v6.0.0 *.json *.xml
+include docs/LELE_v6.0.1_*.png
+recursive-include verification/v6.0.1 *.json *.xml
+include docs/LELE_v6.0.2_*.png
+recursive-include verification/v6.0.2 *.json *.xml
+recursive-include tools/icons *.svg *.py
+recursive-include tools/pyinstaller/start_menu *.xml *.png
+include docs/LELE_v6.0.3_*.png
+recursive-include verification/v6.0.3 *.json *.xml

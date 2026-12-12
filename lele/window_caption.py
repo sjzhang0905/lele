@@ -1,15 +1,13 @@
-"""Give the main window the same neutral gray caption as its Qt panels."""
+"""Frosted title strip and Lele lovebird window controls."""
 from pathlib import Path, PureWindowsPath
 
 from PySide6.QtCore import QEvent, QSize, Qt
-from PySide6.QtGui import QColor, QIcon, QPalette
+from PySide6.QtGui import QColor, QIcon, QPalette, QPainter, QLinearGradient
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QSizePolicy, QToolButton, QWidget
 
 
 def caption_colors(palette):
-    panel = palette.color(QPalette.ColorRole.Window)
-    level = min(226, panel.lightness())
-    return QColor(level, level, level), palette.color(QPalette.ColorRole.WindowText)
+    return QColor('#EBEAF4'), palette.color(QPalette.ColorRole.WindowText)
 
 
 def document_title(document):
@@ -25,9 +23,8 @@ def document_title(document):
         path = windows_path
     else:
         path = document.path.absolute()
-    if document.ssneb is not None:
-        return f'{APP_TITLE}  ·  {path.name}  —  {path.parent} (SSNEB path)'
-    return f'{APP_TITLE}  ·  {path.name}  —  {path}'
+    suffix = ' (SSNEB path)' if document.ssneb is not None else ''
+    return f'{APP_TITLE}  ·  {path}{suffix}'
 
 
 class _TitleLabel(QLabel):
@@ -76,12 +73,26 @@ class PanelCaption(QWidget):
         super().__init__(window)
         self.owner = window
         self.setAutoFillBackground(True)
-        self.setFixedHeight(max(29, self.fontMetrics().height() + 10))
+        # Only the title strip is composited. The native 3D window stays opaque.
+        self._glass = QLinearGradient(0, 0, 0, 1)
+        self._glass.setCoordinateMode(QLinearGradient.CoordinateMode.ObjectBoundingMode)
+        self._glass.setColorAt(0., QColor(255, 255, 255, 244))
+        self._glass.setColorAt(.48, QColor(251, 251, 253, 145))
+        self._glass.setColorAt(.52, QColor(244, 246, 251, 91))
+        self._glass.setColorAt(1., QColor(211, 218, 234, 87))
+        self._sheen = QLinearGradient(0, 0, 1, .4)
+        self._sheen.setCoordinateMode(QLinearGradient.CoordinateMode.ObjectBoundingMode)
+        self._sheen.setColorAt(0, QColor(223, 222, 238, 88))
+        self._sheen.setColorAt(.55, QColor(255, 255, 255, 108))
+        self._sheen.setColorAt(1, QColor(226, 237, 246, 70))
+        self.setFixedHeight(max(32, self.fontMetrics().height() + 12))
         layout = QHBoxLayout(self)
         layout.setContentsMargins(9, 0, 0, 0)
         layout.setSpacing(5)
         self.icon = QLabel()
+        self.icon.setPixmap(QIcon(str(Path(__file__).with_name('assets') / 'lele_face.png')).pixmap(24, 24))
         self.title = _TitleLabel()
+        self.title.setStyleSheet('color: #304050; font-weight: 600;')
         self.icon.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
         layout.addWidget(self.icon)
         layout.addWidget(self.title, 1)
@@ -101,6 +112,16 @@ class PanelCaption(QWidget):
         window.installEventFilter(self)
         self._fit()
 
+    def paintEvent(self, event):
+        painter = QPainter(self)
+        painter.fillRect(self.rect(), self._glass)
+        painter.fillRect(self.rect(), self._sheen)
+        painter.setPen(QColor(255, 255, 255, 230))
+        painter.drawLine(0, 0, self.width(), 0)
+        painter.setPen(QColor(135, 154, 170, 80))
+        painter.drawLine(0, self.height()-1, self.width(), self.height()-1)
+        painter.end()
+
     def _button(self, layout, name, action):
         button = QToolButton()
         button.setAccessibleName(name)
@@ -108,6 +129,11 @@ class PanelCaption(QWidget):
         button.setIcon(_caption_icon(name))
         button.setIconSize(QSize(24, 24))
         button.setAutoRaise(True)
+        hover = '#F9DDE0' if name == 'Close' else 'rgba(255,255,255,214)'
+        button.setStyleSheet(
+            'QToolButton { border: 0; background: transparent; border-radius: 3px; }'
+            f'QToolButton:hover {{ background: {hover}; }}'
+            'QToolButton:pressed { background: #D4E0E9; }')
         button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         button.setFixedSize(40, self.height())
         button.clicked.connect(action)
@@ -122,7 +148,6 @@ class PanelCaption(QWidget):
         palette.setColor(QPalette.ColorRole.WindowText, fg)
         self.setPalette(palette)
         self.title.set_title(window.windowTitle())
-        self.icon.setPixmap(window.windowIcon().pixmap(18, 18))
         name = 'Restore' if window.isMaximized() else 'Maximize'
         self.maximize.setAccessibleName(name)
         self.maximize.setToolTip(name)

@@ -81,7 +81,7 @@ class GifExportDialog(QDialog):
         self.dither_check=QCheckBox('Dither GIF colors (shared animation palette)');self.dither_check.setChecked(True);layout.addWidget(self.dither_check)
         self.white_background_check = QCheckBox('White background')
         self.white_background_check.setChecked(True)
-        self.white_background_check.setToolTip('Clear this to export the current background color.')
+        self.white_background_check.setToolTip('Clear this to export the current solid color or gradient.')
         layout.addWidget(self.white_background_check)
         self.crop_check = QCheckBox('Crop empty margins across all frames (hide axes)')
         layout.addWidget(self.crop_check)

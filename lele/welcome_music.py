@@ -27,9 +27,9 @@ class WelcomeMusic(QWidget):
         self.button.setCursor(Qt.CursorShape.PointingHandCursor)
         self.button.setToolTip(CREDIT)
         self.button.setStyleSheet('''
-            QToolButton { color: #55426f; background: #f1ecf7; font-size: 16px;
-                          border: 1px solid #d9cce7; border-radius: 14px; }
-            QToolButton:hover, QToolButton:focus { background: #e4d9f1; }
+            QToolButton { color: #445B6D; background: #F0F4F7; font-size: 16px;
+                          border: 1px solid #D5DFE7; border-radius: 14px; }
+            QToolButton:hover, QToolButton:focus { background: #E3EBF1; }
         ''')
         self.button.clicked.connect(self.toggle)
         self.issue = QLabel(self)

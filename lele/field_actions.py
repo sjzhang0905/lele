@@ -80,7 +80,9 @@ class FieldActions:
         self.iso_apply_button.clicked.connect(self.iso_spin.interpretText)
         iso_row.addWidget(self.iso_apply_button)
         iso_row.addStretch(1)
-        self.surface_form.insertRow(1, 'Positive / shared |isovalue|', iso_row)
+        level_label = QLabel('Positive / shared |isovalue|')
+        level_label.setBuddy(self.iso_spin)
+        self.surface_form.insertRow(1, level_label, iso_row)
         iso_hint = QLabel('Type a value (e.g. 1.25e-5), then Enter or Apply.')
         iso_hint.setWordWrap(True)
         self.surface_form.insertRow(2, iso_hint)
@@ -88,7 +90,13 @@ class FieldActions:
         self.opacity_slider.setRange(5, 100)
         self.opacity_slider.setValue(round(self.render_options.volume_opacity * 100))
         self.opacity_slider.valueChanged.connect(lambda v: self._set_option('volume_opacity', v / 100))
-        self.surface_form.insertRow(3, 'Positive / shared opacity', self.opacity_slider)
+        opacity = QHBoxLayout()
+        opacity.setSpacing(5)
+        opacity_label = QLabel('Positive/shared opacity')
+        opacity_label.setBuddy(self.opacity_slider)
+        opacity.addWidget(opacity_label)
+        opacity.addWidget(self.opacity_slider, 1)
+        self.surface_form.insertRow(3, opacity)
         field_outer.addWidget(volume_group)
 
         field_outer.addStretch(1)
@@ -99,7 +107,7 @@ class FieldActions:
         for field_form in field_body.findChildren(QFormLayout):
             field_form.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapAllRows)
         for field_label in field_body.findChildren(QLabel):
-            field_label.setWordWrap(True)
+            field_label.setWordWrap(field_label.buddy() is None)
 
         compact_panel_sliders(field_body)
 
@@ -122,7 +130,13 @@ class FieldActions:
         self.field_signs = PanelComboBox(); self.field_signs.addItems(['Both', 'Positive', 'Negative', 'None'])
         self.field_signs.setToolTip('None hides all isosurface layers; datasets remain available for plane slices. With custom layers, the other choices retain those layer settings.')
         self.field_signs.currentTextChanged.connect(lambda value: self._set_option('volume_signs', value))
-        form.addRow('Isosurface signs', self.field_signs)
+        signs = QHBoxLayout()
+        signs_label = QLabel('Isosurface signs')
+        signs_label.setBuddy(self.field_signs)
+        signs.addWidget(signs_label)
+        signs.addWidget(self.field_signs)
+        signs.addStretch()
+        form.addRow(signs)
         self._build_isosurface_style_controls(form)
         self.mo_select = QPushButton('Select orbital…')
         self.mo_select.clicked.connect(self._choose_orbital)
@@ -187,6 +201,7 @@ class FieldActions:
         from .numeric_controls import IsovalueSpinBox
         self.surface_group = QGroupBox('Isosurface appearance')
         appearance = QFormLayout(self.surface_group)
+        appearance.setContentsMargins(7, 8, 7, 7)
         self.surface_form = appearance
         self.negative_independent = QCheckBox('Independent negative level')
         self.negative_independent.toggled.connect(lambda value:self._set_surface_option('volume_independent_negative',value))

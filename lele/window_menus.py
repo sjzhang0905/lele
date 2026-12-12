@@ -4,6 +4,7 @@ Document/tree and canvas context menus have explicit targets and live with
 their respective views. Permanent menu entries are all defined here.
 """
 from PySide6.QtGui import QAction, QActionGroup, QKeySequence
+from .workspace_keys import ADD_ATOM_KEY, MENU_LABELS, underline_shortcuts
 
 
 def _add(owner, menu, title, callback, shortcut=None):
@@ -19,14 +20,11 @@ def _add(owner, menu, title, callback, shortcut=None):
 
 def install_menus(w):
     bar = w.menuBar()
-    w.file_menu = bar.addMenu('&File')
-    w.edit_menu = bar.addMenu('&Edit')
-    w.view_menu = bar.addMenu('&Appearance')
-    w.analysis_menu = bar.addMenu('&Analysis')
-    w.help_menu = bar.addMenu('&Help')
+    underline_shortcuts(bar)
+    w.file_menu, w.edit_menu, w.analysis_menu, w.help_menu = map(bar.addMenu, MENU_LABELS)
     _file(w, w.file_menu)
     _edit(w, w.edit_menu)
-    _view(w, w.view_menu)
+    _display_actions(w)
     _analysis(w, w.analysis_menu)
     _add(w, w.help_menu, 'Help and shortcuts…', w.help_dialog)
     _add(w, w.help_menu, 'Atom selection syntax…', w.show_selection_expression_help)
@@ -80,7 +78,7 @@ def _edit(w, menu):
     w.cancel_pointer_action_key = _add(w, menu, 'Cancel pointer tool', w.cancel_pointer_action, 'Esc')
 
     menu.addSection('Atoms and bonds')
-    w.add_atom_action = _add(w, menu, 'Add atom…', w.choose_atom_to_add, 'Insert')
+    w.add_atom_action = _add(w, menu, 'Add atom…', w.choose_atom_to_add, ADD_ATOM_KEY)
     w.copy_action = _add(w, menu, 'Copy selected atoms', w.copy_selected_atoms, 'Ctrl+C')
     w.paste_action = _add(w, menu, 'Paste atoms at next click', w.begin_paste_atoms, 'Ctrl+V')
     w.delete_action = _add(w, menu, 'Delete selection', w._delete_shortcut, 'Delete')
@@ -109,7 +107,7 @@ def _edit(w, menu):
             action.setEnabled(False)
 
 
-def _view(w, menu):
+def _display_actions(w):
     from .lighting import LIGHT_NAMES
     w.fit_action = _add(w, w, 'Fit to window', w.reset_camera)
     w.isometric_action = _add(w, w, 'Isometric view', w.isometric_view)
@@ -126,22 +124,20 @@ def _view(w, menu):
         action = _add(w, w, axis, lambda a=axis: w.align_camera(a))
         action.setStatusTip(f'View from +{axis} without changing coordinates')
         w.axis_actions[axis] = action
-    menu.addSection('Scene')
-    lights = menu.addMenu('Lighting')
     w.light_actions = []
     for i, name in enumerate(LIGHT_NAMES):
-        action = lights.addAction(name)
+        action = QAction(name, w)
         action.setCheckable(True)
         action.setChecked(w.render_options.light_enabled[i])
         action.toggled.connect(lambda checked, index=i: w._set_light_enabled(index, checked))
         w.light_actions.append(action)
     w.atom_legend_action = _add(w, w, 'Atom legend…', w.show_atom_legend)
-    text = menu.addMenu('Canvas text')
-    w.add_text_action = _add(w, text, 'Add text…', w.add_canvas_text)
-    w.edit_text_action = _add(w, text, 'Edit selected text…', w.edit_canvas_text)
-    w.delete_text_action = _add(w, text, 'Delete selected text', w.delete_canvas_text)
-    w.manage_text_action = _add(w, text, 'Choose text…', w.choose_canvas_text)
-    for action in (*text.actions(), *w.axis_actions.values(), w.atom_legend_action,
+    w.add_text_action = _add(w, w, 'Add text…', w.add_canvas_text)
+    w.edit_text_action = _add(w, w, 'Edit selected text…', w.edit_canvas_text)
+    w.delete_text_action = _add(w, w, 'Delete selected text', w.delete_canvas_text)
+    w.manage_text_action = _add(w, w, 'Choose text…', w.choose_canvas_text)
+    w.canvas_text_actions = (w.add_text_action, w.manage_text_action, w.edit_text_action, w.delete_text_action)
+    for action in (*w.canvas_text_actions, *w.axis_actions.values(), w.atom_legend_action,
                    w.fit_action, w.isometric_action):
         action.setEnabled(False)
     w.projection_group.setEnabled(False)

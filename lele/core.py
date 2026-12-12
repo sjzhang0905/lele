@@ -476,6 +476,12 @@ def find_bonds(frame: Frame, multiplier: float = 1.0, *, max_bonds: int = 60000)
     pairs = nearby_pairs(xyz, search_range)
     if len(xyz) <= PAIR_SCAN_LIMIT and len(pairs) > max_bonds:
         pairs = nearby_pairs(xyz, search_range, tree_order=True)
+    if not rules and not only and 64 <= len(pairs) <= 500000 and max_bonds > 0:
+        from .bond_filter import default_pair_mask, prune_occluded
+        first, second = pairs.T
+        keep = default_pair_mask(frame.symbols, limits, first, second, xyz[first] - xyz[second])
+        edges = [(a, b, (0, 0, 0)) for a, b in pairs[keep][:max_bonds].tolist()]
+        return [(a, b) for a, b, _ in prune_occluded(xyz, edges)]
     result = [];explicit = []
     for a, b in pairs:
         distance = np.linalg.norm(xyz[a] - xyz[b])

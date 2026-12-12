@@ -20,7 +20,8 @@ def test_lower_actions_keep_natural_width_and_colors_remain_swatches(style):
         window.canvas_stack.setCurrentWidget(window.structure_page)
         window.structure_page.setSizes([400, 550])
         for width in (450, 700, 1000):
-            window.lower_splitter.setSizes([width, 1500-width, 300])
+            window.lower_splitter.setSizes([width, 1800-width])
+            window.inspector_splitter.setSizes([1500-width, 300])
             for tab in range(window.bottom_control_tabs.count()):
                 window.bottom_control_tabs.setCurrentIndex(tab)
                 app.processEvents()

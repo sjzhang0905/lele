@@ -7,7 +7,7 @@ from PySide6.QtCore import QEvent, QObject, QPointF
 from PySide6.QtGui import QWheelEvent
 from PySide6.QtWidgets import (
     QApplication, QAbstractItemView, QAbstractScrollArea, QAbstractSpinBox,
-    QComboBox, QWidget,
+    QComboBox, QTabBar, QWidget,
 )
 
 
@@ -18,6 +18,11 @@ class ParameterWheelGuard(QObject):
         widget = watched
         control = None
         while widget is not None:
+            # Includes scroll buttons on a crowded bar. Scroll areas inside
+            # the pages and the 3D viewport never pass through the tab bar.
+            if isinstance(widget, QTabBar):
+                event.accept()
+                return True
             # An opened combo popup must still scroll its list of choices.
             if isinstance(widget, QAbstractItemView):
                 return False

@@ -37,7 +37,7 @@ class PngExportDialog(QDialog):
         layout.addWidget(self.smooth_check)
         self.white_background_check = QCheckBox('White background')
         self.white_background_check.setChecked(True)
-        self.white_background_check.setToolTip('Clear this to export the current background color.')
+        self.white_background_check.setToolTip('Clear this to export the current solid color or gradient.')
         layout.addWidget(self.white_background_check)
         self.crop_check = QCheckBox('Cropped image (remove empty margins' + (', omit coordinate axes)' if scene_image else ')'))
         self.crop_check.setChecked(QSettings('LELE', 'LELE').value('image_export/cropped', False, type=bool))

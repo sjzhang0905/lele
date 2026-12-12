@@ -62,11 +62,11 @@ def test_mixed_cif_element_order_uses_original_component_rows(gui):
 
 def test_moved_panels_and_menu_windows_work(gui):
     w=gui.window
-    assert [w.bottom_control_tabs.tabText(i) for i in range(w.bottom_control_tabs.count())]==['Axes / Color Bar','Labels','Boundary','Scene','View']
+    assert [w.bottom_control_tabs.tabText(i) for i in range(w.bottom_control_tabs.count())]==['Axes / Color Bar','Labels','Boundary','Scene','View','Appearance']
     sidebar=[w.sidebar_tabs.tabText(i) for i in range(w.sidebar_tabs.count())]
     assert 'Field' in sidebar
     assert not set(sidebar)&{'Axes','Labels','Boundary','Crystal','Dipole'}
-    assert w.lower_splitter.widget(1) is w.tabs
+    assert w.inspector_splitter.widget(0) is w.tabs
     for action,dialog in ((w.crystal_action,w.crystal_window),(w.dipole_action,w.dipole_window)):
         action.trigger();assert dialog.isVisible()
         dialog.close();assert not dialog.isVisible()

@@ -1,5 +1,6 @@
 """Display settings that can be edited before the 3D backend is loaded."""
 from dataclasses import dataclass, field
+from .backgrounds import DEFAULT_END, validate_background
 from .lighting import (DEFAULT_HIGHLIGHT_BRIGHTNESS, DEFAULT_HIGHLIGHT_SIZE,
                        DEFAULT_LIGHT_ENABLED, DEFAULT_LIGHT_INTENSITIES, DEFAULT_LIGHT_POSITIONS)
 
@@ -82,7 +83,11 @@ class RenderOptions:
     highlight_size: float = DEFAULT_HIGHLIGHT_SIZE
     highlight_brightness: float = DEFAULT_HIGHLIGHT_BRIGHTNESS
 
+    background_mode: str = 'Solid'
+    background_end: str = DEFAULT_END
+
     def __post_init__(self):
+        validate_background(self.background_mode, self.background, self.background_end)
         # Projects saved before 2.13.4 use the palette's former name.
         if self.atom_palette == 'Sibyl':
             self.atom_palette = 'Default'

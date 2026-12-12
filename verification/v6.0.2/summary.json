@@ -1,0 +1,269 @@
+{
+  "version": "6.0.2",
+  "previous": "6.0.1",
+  "date": "2026-12-11",
+  "timezone": "America/Chicago",
+  "suite": {
+    "passed": 3045,
+    "subtests_passed": 78,
+    "skipped": 16,
+    "failures": 0,
+    "errors": 0,
+    "warnings": 31,
+    "junit": "pytest.xml",
+    "skipped_tests": [
+      "tests.test_acceptance_extended_v2121.test_supplied_chemcraft_cif_without_spacegroup_metadata",
+      "tests.test_acceptance_extended_v2121.test_supplied_poscar1_preserves_all_selective_flags_and_rows[unchanged]",
+      "tests.test_acceptance_extended_v2121.test_supplied_poscar1_preserves_all_selective_flags_and_rows[vacuum]",
+      "tests.test_acceptance_extended_v2121.test_supplied_poscar1_preserves_all_selective_flags_and_rows[reindex]",
+      "tests.test_boundary_surface_v354.test_actual_chgcar_periodic_meshes_keep_boundary_repetition",
+      "tests.test_chgcar_gui_v352.test_supplied_chgcar_renamed_exact_original_grid",
+      "tests.test_cif_spacegroup_v357.test_supplied_dpa_cif_matches_explicit_operations",
+      "tests.test_coordinate_reorientation_v2110.test_actual_poscar_pair_is_a_rigid_reorientation",
+      "tests.test_coordinate_reorientation_v2110.test_local_axes_match_supplied_rotation_script_without_pymatgen",
+      "tests.test_delta_acceptance_v2131.test_user_poscar_vacuum_append_and_export[poscar-direct]",
+      "tests.test_delta_acceptance_v2131.test_user_poscar_vacuum_append_and_export[poscar-cartesian]",
+      "tests.test_molden_and_legend_v280.test_actual_124_atom_example_all_frequencies_and_frozen_rows",
+      "tests.test_qe_v2100.test_real_supplied_qe_files",
+      "tests.test_real_wavecar_reference_v321.test_real_wavecar_independent_direct_sum",
+      "tests.test_selection_results_v510.test_delete_retains_periodic_chgcar_surfaces",
+      "tests.test_windows_places_v430.test_read_live_explorer_namespace_on_windows"
+    ],
+    "test_isolation": "Drain the Qt deferred deletes when closing the test window. Original 90 and 140 ms test waits retained."
+  },
+  "environment": {
+    "os": "Linux",
+    "arch": "x86_64",
+    "python": "3.12.16",
+    "PySide6-Essentials": "6.12.1",
+    "vtk": "9.7.2",
+    "ase": "3.30.0",
+    "numpy": "2.3.5",
+    "scipy": "1.17.0",
+    "pytest": "9.2.0",
+    "pyscf": "2.15.1",
+    "pillow": "12.3.0",
+    "matplotlib": "3.10.8"
+  },
+  "wheel": {
+    "name": "lele_explorer-6.0.2-py3-none-any.whl",
+    "sha256": "7064e6633e8ec5a0cf93c0f691ebf4decd366c67e020c7b8834f418000627de6",
+    "entry_point": "lele.app:main",
+    "runtime_files": 321,
+    "files_equal_source_and_install": true,
+    "open_from_welcome": true,
+    "legacy_600_project": true,
+    "frame_and_selection": true,
+    "gradient": "Midnight",
+    "scene_shortcut": "Alt+N",
+    "appearance_shortcut": "Alt+P",
+    "wheel_guard": true,
+    "footer_alignment": true,
+    "viewport": [
+      1071,
+      617
+    ],
+    "caption_controls": [
+      "Minimize",
+      "Maximize",
+      "Restore",
+      "Close"
+    ]
+  },
+  "navigation": {
+    "menu_alt": {
+      "File": "F",
+      "Edit": "E",
+      "Analysis": "A",
+      "Help": "H"
+    },
+    "tab_alt": {
+      "Data": "D",
+      "Atoms": "O",
+      "Style": "Y",
+      "Field": "I",
+      "Geometry": "G",
+      "Axes / Color Bar": "X",
+      "Labels": "L",
+      "Boundary": "B",
+      "Scene": "N",
+      "View": "V",
+      "Appearance": "P",
+      "Coordinates": "C",
+      "Results": "R",
+      "Selected": "T",
+      "Fragments": "M",
+      "Query": "Q"
+    },
+    "reserved_for_external_apps": [
+      "Alt+S"
+    ],
+    "add_atom": "Ctrl+Shift+A",
+    "repeated_workbench_shortcuts": 0,
+    "qt_mnemonics_exercised": 20
+  },
+  "workspace": {
+    "display_checks": [
+      {
+        "style": "Fusion",
+        "dpr": 1.0,
+        "appearance_buttons": 8,
+        "field_inline": true,
+        "menus_visible": true,
+        "alignment": true,
+        "stable_canvas": true,
+        "wheel_stable": true
+      },
+      {
+        "style": "Windows",
+        "dpr": 1.0,
+        "appearance_buttons": 8,
+        "field_inline": true,
+        "menus_visible": true,
+        "alignment": true,
+        "stable_canvas": true,
+        "wheel_stable": true
+      },
+      {
+        "style": "Fusion",
+        "dpr": 1.25,
+        "appearance_buttons": 8,
+        "field_inline": true,
+        "menus_visible": true,
+        "alignment": true,
+        "stable_canvas": true,
+        "wheel_stable": true
+      },
+      {
+        "style": "Windows",
+        "dpr": 1.25,
+        "appearance_buttons": 8,
+        "field_inline": true,
+        "menus_visible": true,
+        "alignment": true,
+        "stable_canvas": true,
+        "wheel_stable": true
+      },
+      {
+        "style": "Fusion",
+        "dpr": 1.5,
+        "appearance_buttons": 8,
+        "field_inline": true,
+        "menus_visible": true,
+        "alignment": true,
+        "stable_canvas": true,
+        "wheel_stable": true
+      },
+      {
+        "style": "Windows",
+        "dpr": 1.5,
+        "appearance_buttons": 8,
+        "field_inline": true,
+        "menus_visible": true,
+        "alignment": true,
+        "stable_canvas": true,
+        "wheel_stable": true
+      },
+      {
+        "style": "Fusion",
+        "dpr": 2.0,
+        "appearance_buttons": 8,
+        "field_inline": true,
+        "menus_visible": true,
+        "alignment": true,
+        "stable_canvas": true,
+        "wheel_stable": true
+      },
+      {
+        "style": "Windows",
+        "dpr": 2.0,
+        "appearance_buttons": 8,
+        "field_inline": true,
+        "menus_visible": true,
+        "alignment": true,
+        "stable_canvas": true,
+        "wheel_stable": true
+      }
+    ],
+    "summary_alignment_widths": [
+      800,
+      1100,
+      1366,
+      1600
+    ],
+    "tab_wheel_switching": false,
+    "appearance_position": "after View",
+    "checked": [
+      "Window resize and both lower splitters",
+      "Stable first render size from welcome and results pages",
+      "Stable viewport during measurement edits",
+      "Light state and annotation editing",
+      "Field controls at 295 logical pixels",
+      "Qt Windows and Fusion styles"
+    ]
+  },
+  "canvas": {
+    "modes": [
+      "Solid",
+      "Vertical",
+      "Horizontal",
+      "Radial",
+      "Glow"
+    ],
+    "presets": {
+      "Mist": [
+        "Vertical",
+        "#FFFFFF",
+        "#D6E3EF"
+      ],
+      "Glacier": [
+        "Glow",
+        "#FFFFFF",
+        "#A5C6DD"
+      ],
+      "Linen": [
+        "Horizontal",
+        "#F8E6D2",
+        "#FAFAF6"
+      ],
+      "Sage": [
+        "Radial",
+        "#FCFFFC",
+        "#B4CFC5"
+      ],
+      "Dawn": [
+        "Vertical",
+        "#FFE3CF",
+        "#B0CDE6"
+      ],
+      "Lagoon": [
+        "Horizontal",
+        "#10334C",
+        "#206E78"
+      ],
+      "Graphite": [
+        "Radial",
+        "#596673",
+        "#18212B"
+      ],
+      "Midnight": [
+        "Glow",
+        "#2D5174",
+        "#08111F"
+      ]
+    },
+    "default": "Solid #FFFFFF",
+    "checks": [
+      "Switch frames and documents",
+      "Legacy project",
+      "Style preset and overall settings",
+      "Cropped PNG and GIF",
+      "White print override",
+      "Restore live gradient"
+    ]
+  },
+  "limits": [
+    "Linux Qt offscreen and VTK EGL",
+    "Windows desktop, Explorer and OS-wide key bindings were not tested."
+  ]
+}

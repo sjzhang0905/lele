@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <title>LELE · White-faced lovebird</title>
+  <defs>
+    <linearGradient id="body" x1="0" y1="0" x2=".35" y2="1">
+      <stop stop-color="#DFDDF0"/><stop offset=".64" stop-color="#C3C0DA"/><stop offset="1" stop-color="#B1AECD"/>
+    </linearGradient>
+    <linearGradient id="wing" x2=".8" y2=".6">
+      <stop stop-color="#F5F3FE"/><stop offset="1" stop-color="#C3C0DA"/>
+    </linearGradient>
+    <linearGradient id="face" x2="0" y2="1">
+      <stop stop-color="#FFFFFF"/><stop offset="1" stop-color="#FDF5EA"/>
+    </linearGradient>
+    <path id="bird" d="M91 84C91 42 124 10 165 10Q215 10 232 57L230 89Q225 99 216 106C238 172 186 224 116 222Q90 222 72 212Q27 234 12 224Q4 218 26 197L53 170Q49 121 91 84Z"/>
+    <clipPath id="shape"><use href="#bird" xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#bird"/></clipPath>
+  </defs>
+  <g stroke="#555477" stroke-width="10" stroke-linejoin="round" stroke-linecap="round">
+    <path fill="#F8D4CF" d="M158 201H181L183 225C204 220 212 243 199 243H151C138 243 137 226 157 226Z"/>
+    <path fill="#FAD9D2" d="M104 207H126L131 230C149 223 162 246 146 246H95C80 246 83 229 104 229Z"/>
+    <use xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#bird" fill="url(#body)" stroke="none"/>
+    <g clip-path="url(#shape)" stroke="none">
+      <path fill="url(#face)" d="M76 -2H261V150L219 152L203 138L204 148Q179 134 164 108L162 119Q129 91 68 72Z"/>
+      <path fill="#FFFFFF" d="M0 171L124 167Q56 225 2 232Z"/>
+      <path fill="#FFF4EB" d="M15 196L84 191L29 224L-1 233Z"/>
+      <path fill="#9895BB" opacity=".45" d="M95 220Q208 204 223 132L244 211L119 239L77 221Z"/>
+    </g>
+    <use xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#bird" fill="none"/>
+    <path fill="#FAF9FF" stroke-width="7" d="M93 123C73 143 54 154 28 178Q8 198 51 195Q108 192 148 157Z"/>
+    <path fill="url(#wing)" stroke-width="9" d="M112 82Q70 96 46 144Q35 165 53 173C84 184 157 176 162 131Q165 88 112 82Z"/>
+    <path fill="#FFFFFF" stroke="none" d="M134 94C166 114 142 159 77 166Q147 170 157 134Q162 111 134 94Z"/>
+    <path fill="none" stroke="#A6A3C4" stroke-width="5" d="M61 152Q78 138 86 124"/>
+    <path fill="#F6D0CC" stroke-width="8" d="M211 80C202 70 217 48 232 52Q261 70 237 102Q231 90 211 80Z"/>
+    <path fill="none" stroke="white" stroke-width="5" d="M230 63Q237 65 238 72"/>
+    <ellipse cx="167" cy="86" rx="14" ry="6" fill="#F4D7D0" stroke="none" opacity=".75"/>
+    <circle cx="176" cy="59" r="14" fill="#373551" stroke="none"/>
+    <circle cx="181" cy="53" r="5" fill="white" stroke="none"/>
+  </g>
+</svg>

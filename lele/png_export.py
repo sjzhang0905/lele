@@ -5,6 +5,7 @@ from math import ceil
 from pathlib import Path
 import os
 import tempfile
+from .backgrounds import Gradient, scene_background
 
 MAX_OUTPUT_SIDE = 8192
 MAX_CAPTURE_PIXELS = 128_000_000
@@ -47,11 +48,31 @@ def _objects(items):
             yield item
 
 
-def content_box(image, background, *, padding=None, tolerance=3):
-    """Trim only empty margins; preserve labels, color bars, and all visible data.
+def _gradient_mask(image, gradient, tolerance):
+    """Match VTK's pixel centers in bands to bound memory for large PNGs."""
+    import numpy as np
 
-    Return a padded (left, upper, right, lower) box, or None for a blank image.
-    """
+    width, height = image.size
+    transparent = 'A' in image.getbands() or 'transparency' in image.info
+    first = np.asarray(gradient.first, dtype=np.float32)
+    delta = np.asarray(gradient.end, dtype=np.float32) - first
+    x = (np.arange(width, dtype=np.float32)[None, :] + .5) / width
+    mask = np.empty((height, width), dtype=bool)
+    for row in range(0, height, 128):
+        stop = min(row+128, height)
+        y = 1. - (np.arange(row, stop, dtype=np.float32)[:, None] + .5) / height
+        fraction = np.minimum(1., gradient.fraction(x, y))
+        expected = np.rint(first + fraction[..., None] * delta)
+        with image.crop((0, row, width, stop)) as strip:
+            values = np.asarray(strip.convert('RGBA' if transparent else 'RGB'))
+            diff = np.abs(values[..., :3] - expected)
+            if transparent:
+                diff *= values[..., 3:] / np.float32(255.)
+            mask[row:stop] = np.any(diff > tolerance, axis=2)
+    return mask
+
+
+def _solid_mask(image, background, tolerance):
     import numpy as np
 
     color = np.asarray(background, dtype=np.int16)
@@ -66,7 +87,18 @@ def content_box(image, background, *, padding=None, tolerance=3):
             composed.close()
     else:
         values = np.asarray(image.convert('RGB'), dtype=np.int16)
-    mask = np.any(np.abs(values - color) > tolerance, axis=2)
+    return np.any(np.abs(values - color) > tolerance, axis=2)
+
+
+def content_box(image, background, *, padding=None, tolerance=3):
+    """Trim only empty margins; preserve labels, color bars, and all visible data.
+
+    Return a padded (left, upper, right, lower) box, or None for a blank image.
+    """
+    import numpy as np
+
+    match = _gradient_mask if isinstance(background, Gradient) else _solid_mask
+    mask = match(image, background, tolerance)
     rows = np.flatnonzero(mask.any(axis=1))
     columns = np.flatnonzero(mask.any(axis=0))
     if not len(rows) or not len(columns):
@@ -372,8 +404,7 @@ def export_png(path, window, settings, *, mesh_items=(), progress=None):
                 image = resized
             if settings.cropped:
                 primary = next((r for r in window.GetRenderers() if r.GetLayer() == 0), None)
-                background = ((255, 255, 255) if primary is None else
-                              tuple(round(255 * v) for v in primary.GetBackground()))
+                background = scene_background(primary)
                 cropped = crop_background(image, background)
                 image.close()
                 image = cropped

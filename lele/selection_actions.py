@@ -14,7 +14,7 @@ class SelectionActions:
         atom=self.renderer.pick_index(dx,dy,width,height)
         if atom is None:self._right_click_clear();return
         if atom not in self.selection:
-            self.selection=[atom];self._sync_selection_to_table();self.refresh_scene()
+            self.selection=[atom];self._sync_selection_to_table();self._refresh_selection_scene()
         from .structure_edit_dialogs import AtomIndexDialog
         editable=self._active_vibration is None and not self._alignment_enabled()
         dialog=AtomIndexDialog(self.frame,atom,self.selection,editable=editable,parent=self)
@@ -339,7 +339,7 @@ class SelectionActions:
         if self.renderer is not None:
             self.renderer.periodic_preview = None
         self._sync_selection_to_table()
-        self.refresh_scene()
+        self._refresh_selection_scene()
 
     def move_named_fragment(self, name, destination):
         if self.frame is None or not self._geometry_edit_allowed():

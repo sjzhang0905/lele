@@ -234,6 +234,24 @@ def normalized_positions(frame: Frame):
     return frame.positions - floors @ cell, floors
 
 
+def _ordinary_edges(frame, limits, first, second, vectors, shifts):
+    """Canonicalize both directed lists, including self-images and ties."""
+    from .bond_filter import default_pair_mask
+    keep = default_pair_mask(frame.symbols, limits, first, second, vectors)
+    a, b = first[keep], second[keep]
+    translations = shifts[keep]
+    translations[a > b] *= -1
+    edges = set()
+    for i, j, sx, sy, sz in np.column_stack((np.minimum(a, b), np.maximum(a, b), translations)).tolist():
+        shift = (sx, sy, sz)
+        if i == j:
+            if not any(shift):
+                continue
+            shift = max(shift, (-sx, -sy, -sz))
+        edges.add((i, j, shift))
+    return edges
+
+
 def periodic_bonds(frame: Frame, cutoff=1.0, *, max_bonds=150000):
     """All periodic covalent edges as (i,j,shift) for normalized coordinates.
 
@@ -257,15 +275,37 @@ def periodic_bonds(frame: Frame, cutoff=1.0, *, max_bonds=150000):
                 _, shift = minimum_image(xyz[j] - xyz[i], frame)
                 edges.add((i, j, shift))
         return sorted(edges)
-    from .display_reference import bond_limits, pair_limit
+    from .display_reference import bond_limits
     limits = bond_limits(frame.symbols, cutoff, frame.info.get('bond_model', 'Chemcraft pair ranges'))
-    from .element_rules import frame_rules, pair_decision, search_radius
+    from .element_rules import frame_rules, search_radius
     rules, only = frame_rules(frame)
     search_range = search_radius(rules, max(limits.values(), default=0.), only=only)
     edges = set();explicit = set()
     if search_range <= 0:
         return [(i, j, minimum_image(xyz[j]-xyz[i], frame)[1]) for i, j in sorted(frame.bond_added-frame.bond_removed)]
     first, second, vectors, shifts = periodic_neighbors(frame, search_range+1.e-8, xyz)
+    if not rules and not only and not frame.bond_removed and 64 <= len(first) <= 500000:
+        edges = _ordinary_edges(frame, limits, first, second, vectors, shifts)
+        if len(edges) > max_bonds:
+            raise ValueError('Periodic graph is too large for interactive fragment expansion')
+    else:
+        edges, explicit = _rule_edges(frame, limits, rules, only, first, second, vectors, shifts, max_bonds)
+    # A manual link overrides the normal distance rule with the nearest image.
+    from .bond_filter import prune_occluded
+    edges = set(prune_occluded(xyz, edges, cell)) | explicit
+    for pair in frame.bond_added:
+        if pair in frame.bond_removed:
+            continue
+        i, j = pair
+        _, shift = minimum_image(xyz[j] - xyz[i], frame)
+        edges.add((i, j, shift))
+    return sorted(edges)
+
+
+def _rule_edges(frame, limits, rules, only, first, second, vectors, shifts, max_bonds):
+    from .display_reference import pair_limit
+    from .element_rules import pair_decision
+    edges, explicit = set(), set()
     for i, j, vector, shift_array in zip(first, second, vectors, shifts):
         i, j = int(i), int(j)
         shift = tuple(int(x) for x in shift_array)
@@ -285,16 +325,7 @@ def periodic_bonds(frame: Frame, cutoff=1.0, *, max_bonds=150000):
         (explicit if matched else edges).add((pair[0], pair[1], oriented_shift))
         if len(edges)+len(explicit) > max_bonds:
             raise ValueError('Periodic graph is too large for interactive fragment expansion')
-    # A manual link overrides the normal distance rule with the nearest image.
-    from .bond_filter import prune_occluded
-    edges = set(prune_occluded(xyz, edges, cell)) | explicit
-    for pair in frame.bond_added:
-        if pair in frame.bond_removed:
-            continue
-        i, j = pair
-        _, shift = minimum_image(xyz[j] - xyz[i], frame)
-        edges.add((i, j, shift))
-    return sorted(edges)
+    return edges, explicit
 
 
 @dataclass

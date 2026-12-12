@@ -119,7 +119,7 @@ def run_data_task(parent, title, function, *, cancellable=False):
         timer=getattr(root,name,None)
         if timer is not None and timer.isActive():timer.stop();timers.append(timer)
     outer=_ui_scope.get()
-    if outer is not None:outer.timer.stop();outer.hide()
+    if outer is not None:outer.pause()
     worker=DataWorker(function,cancellable)
     loop=QEventLoop()
     worker.finished.connect(loop.quit,Qt.ConnectionType.QueuedConnection)
@@ -168,22 +168,68 @@ def run_data_task(parent, title, function, *, cancellable=False):
         guard.deleteLater()
         worker.deleteLater()
         for timer in timers:timer.start()
-        if outer is not None:outer.started=monotonic();outer.timer.start()
+        if outer is not None:outer.resume()
+
+
+class _UiProgress:
+    """Share one clock across nested UI work. Short actions allocate no popup."""
+    def __init__(self, parent, title):
+        self.parent, self.title = parent, title
+        self.started = self.last_pump = monotonic()
+        self.stage = (title, 0, 0)
+        self.dialog = None
+
+    def ensure_dialog(self):
+        if self.dialog is None:
+            self.dialog = OperationProgress(self.parent, self.title)
+            self.dialog.started = self.started
+            self.dialog.stage = self.stage
+        return self.dialog
+
+    def pause(self):
+        if self.dialog is not None:
+            self.dialog.timer.stop()
+            self.dialog.hide()
+
+    def resume(self):
+        self.started = self.last_pump = monotonic()
+        if self.dialog is not None:
+            self.dialog.started = self.started
+            self.dialog.timer.start()
+
+    def checkpoint(self, label=None, value=0, total=0):
+        if self.dialog is None:
+            if label is not None:
+                self.stage = (label, value, total)
+            now = monotonic()
+            if (now - self.started) * 1000 < DELAY_MS:
+                if now - self.last_pump >= .05:
+                    self.last_pump = now
+                    QApplication.processEvents(QEventLoop.ProcessEventsFlag.ExcludeUserInputEvents)
+                return
+            self.ensure_dialog()
+        self.dialog.checkpoint(label, value, total)
+
+    def finish(self, completed):
+        if self.dialog is not None:
+            self.dialog.finish(completed)
 
 
 @contextmanager
-def ui_operation(parent,title):
+def ui_operation(parent,title, *, defer=False):
     """Cooperative progress for Qt/VTK updates that must stay on the GUI thread."""
     if not isinstance(parent,QWidget) or QApplication.instance() is None:
         yield None;return
-    if _ui_scope.get() is not None:
-        yield _ui_scope.get();return
-    progress=OperationProgress(parent,title)
+    outer = _ui_scope.get()
+    if outer is not None:
+        yield outer if defer else outer.ensure_dialog()
+        return
+    progress = _UiProgress(parent, title)
     token=_ui_scope.set(progress)
     completed=False
     try:
         with output_read_session(progress=progress.checkpoint):
-            yield progress
+            yield progress if defer else progress.ensure_dialog()
         completed=True
     finally:
         _ui_scope.reset(token);progress.finish(completed)
@@ -198,11 +244,11 @@ def ui_checkpoint(label=None,value=0,total=0):
     if progress is not None:progress.checkpoint(label,value,total)
 
 
-def gui_operation(title):
+def gui_operation(title, *, defer=False):
     """Wrap widget construction/redraw while retaining normal signal signatures."""
     def decorate(method):
         @wraps(method)
         def wrapped(self,*args,**kwargs):
-            with ui_operation(self,title):return method(self,*args,**kwargs)
+            with ui_operation(self,title,defer=defer):return method(self,*args,**kwargs)
         return wrapped
     return decorate

@@ -2,7 +2,7 @@
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QVBoxLayout, QHBoxLayout, QLabel, QSlider, QCheckBox, QDoubleSpinBox,
-    QPushButton, QSpinBox, QGroupBox, QFormLayout, QToolButton,
+    QPushButton, QSpinBox, QGroupBox, QFormLayout, QToolButton, QSizePolicy, QMenu,
 )
 from .panel_controls import PanelComboBox
 from .atom_appearance import LABEL_MODES
@@ -246,16 +246,89 @@ def _command_button(action):
     return button
 
 
+def _gradient_icon(mode, first, end):
+    """Draw a small preview once when the Scene tab is created."""
+    from PySide6.QtGui import QColor, QIcon, QLinearGradient, QPainter, QPixmap, QRadialGradient
+    preview = QPixmap(32, 16)
+    if mode in ('Radial', 'Glow'):
+        fill = QRadialGradient(16, 8, 16 if mode == 'Radial' else 18)
+    elif mode == 'Vertical':
+        fill = QLinearGradient(0, 16, 0, 0)
+    else:
+        fill = QLinearGradient(0, 0, 32, 0)
+    fill.setColorAt(0, QColor(first))
+    fill.setColorAt(1, QColor(end))
+    painter = QPainter(preview)
+    painter.fillRect(preview.rect(), fill)
+    painter.setPen(QColor(60, 75, 95, 65))
+    painter.drawRect(0, 0, 31, 15)
+    painter.end()
+    return QIcon(preview)
+
+
+def _background_controls(w, form):
+    from PySide6.QtCore import QSize
+    from .backgrounds import BACKGROUND_MODES, BACKGROUND_PRESETS
+    colors = QHBoxLayout()
+    colors.setSpacing(4)
+    w.bg_mode = PanelComboBox()
+    w.bg_mode.setFixedWidth(106)
+    w.bg_mode.addItems(BACKGROUND_MODES)
+    w.bg_mode.setAccessibleName('Background mode')
+    w.bg_mode.setToolTip('Vertical goes from bottom to top, horizontal from left to right. '
+                         'Radial fades from the center to the edges, Glow to the corners.')
+    w.bg_mode.currentTextChanged.connect(lambda mode: w._set_option('background_mode', mode))
+    w.bg_btn = QPushButton()
+    w.bg_btn.clicked.connect(lambda: w.pick_background())
+    w.bg_swap = QToolButton()
+    w.bg_swap.setText('⇄')
+    w.bg_swap.setFixedSize(26, 26)
+    w.bg_swap.setAccessibleName('Swap background colors')
+    w.bg_swap.setToolTip('Swap background colors')
+    w.bg_swap.clicked.connect(w._swap_background)
+    w.bg_end_btn = QPushButton()
+    w.bg_end_btn.clicked.connect(lambda: w.pick_background('background_end'))
+    for widget in (w.bg_mode, w.bg_btn, w.bg_swap, w.bg_end_btn):
+        colors.addWidget(widget)
+    colors.addStretch()
+    form.addRow('Background color', colors)
+    w.bg_preset = PanelComboBox()
+    w.bg_preset.setFixedWidth(126)
+    w.bg_preset.setIconSize(QSize(32, 16))
+    w.bg_preset.setAccessibleName('Gradient preset')
+    w.bg_preset.addItem('Choose…')
+    for name, values in BACKGROUND_PRESETS.items():
+        w.bg_preset.addItem(_gradient_icon(*values), name)
+    w.bg_preset.model().item(0).setEnabled(False)
+    w.bg_preset.currentTextChanged.connect(w._choose_gradient)
+    w.bg_random = QToolButton()
+    w.bg_random.setText('Random')
+    w.bg_random.setAccessibleName('Random background')
+    w.bg_random.setToolTip('Pick new colors in the current mode. Use the arrow for a random solid or gradient.')
+    w.bg_random.setPopupMode(QToolButton.ToolButtonPopupMode.MenuButtonPopup)
+    w.bg_random.clicked.connect(lambda: w._randomize_background())
+    choices = QMenu(w.bg_random)
+    choices.addAction('Random solid', lambda: w._randomize_background('solid'))
+    choices.addAction('Random gradient', lambda: w._randomize_background('gradient'))
+    w.bg_random.setMenu(choices)
+    presets = QHBoxLayout()
+    presets.setSpacing(4)
+    presets.addWidget(w.bg_preset)
+    presets.addWidget(w.bg_random)
+    presets.addStretch()
+    form.addRow('Gradient preset', presets)
+
+
 def build_scene(w, outer):
+    outer.setContentsMargins(10, 7, 10, 6)
     form = QFormLayout()
+    form.setVerticalSpacing(4)
     outer.addLayout(form)
     w.cell_check = QCheckBox('Show unit cell')
     w.cell_check.setChecked(True)
     w.cell_check.toggled.connect(lambda v: w._set_option('unit_cell', v))
     form.addRow(w.cell_check)
-    w.bg_btn = QPushButton()
-    w.bg_btn.clicked.connect(w.pick_background)
-    form.addRow('Background color', w.bg_btn)
+    _background_controls(w, form)
     charge_row = QHBoxLayout()
     charge_row.addWidget(QLabel('Net charge (electron parity)'))
     w.charge_spin = QSpinBox()
@@ -265,6 +338,7 @@ def build_scene(w, outer):
         'Used for electron parity. Defaults to the file charge; otherwise assumes neutral.')
     w.charge_spin.valueChanged.connect(w._set_net_charge)
     charge_row.addWidget(w.charge_spin)
+    charge_row.addStretch()
     form.addRow(charge_row)
     form.addRow(_command_button(w.atom_legend_action))
     outer.addStretch(1)
@@ -290,4 +364,33 @@ def build_view(w, outer):
     from .view_rotation_controls import ViewRotationControls
     w.rotation_controls = ViewRotationControls(w.rotate_view_step)
     outer.addWidget(w.rotation_controls)
+    outer.addStretch(1)
+
+
+def build_appearance(w, outer):
+    """Expose lighting and annotations through the existing document actions."""
+    outer.setContentsMargins(7, 5, 7, 4)
+    outer.setSpacing(0)
+    columns = QHBoxLayout()
+    columns.setSpacing(6)
+    outer.addLayout(columns)
+    for title, actions in (('Lighting', w.light_actions), ('Canvas text', w.canvas_text_actions)):
+        group = QGroupBox(title)
+        buttons = QVBoxLayout(group)
+        buttons.setContentsMargins(6, 3, 6, 4)
+        buttons.setSpacing(2)
+        for action in actions:
+            button = _command_button(action)
+            button.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+            button.setToolTip(('Toggle light · ' if action.isCheckable() else '') + action.text())
+            button.setStyleSheet("""
+                QToolButton { color: #37405A; padding: 2px 5px; border-radius: 3px;
+                    border: 1px solid #CFD5E2; background: rgba(255,255,255,174); }
+                QToolButton:hover, QToolButton:focus { border-color: #A4A2C1; }
+                QToolButton:checked { background: #E6E5F1; border-color: #B5B3CD; color: #343A59; }
+                QToolButton:pressed { background: #DADBEA; }
+                QToolButton:disabled { color: #818899; border-color: #DFE0E9; }
+            """)
+            buttons.addWidget(button)
+        columns.addWidget(group, 1)
     outer.addStretch(1)

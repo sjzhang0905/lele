@@ -45,13 +45,43 @@ def _line_block(count):
     return re.compile(r'(?:[^\n]*\n){' + str(count) + '}')
 
 
-class _XYZTextBlocks:
-    """Pass contiguous decoded XYZ coordinates to the native reader."""
+class CoordinateBlocks:
+    """Pass contiguous decoded XYZ or XDATCAR coordinates to the native reader."""
     def __init__(self, stream):
         self.stream = stream
         self.text = ''
         self.start = 0
         self.at_eof = False
+        self._last_table = (0, 0)
+
+    def readline(self):
+        return self.read_lines(1)
+
+    def read_table(self, count, *, labeled):
+        """Try the preceding block length, advancing only after a complete parse.
+
+        The native reader consumes exactly count rows and the entire string.
+        Newlines, whitespace, and species widths may all change between frames.
+        On a miss leave the cursor untouched and find the actual row boundaries.
+        """
+        from ._cube_native import coordinate_array
+        previous, size = self._last_table
+        end = self.start + size
+        if (previous == count and 24 <= count <= 1024 and size and end <= len(self.text)
+                and self.text[end - 1] == '\n'):
+            check_load_cancelled()
+            block = self.text[self.start:end]
+            native = coordinate_array(block, labeled=labeled, count=count)
+            if native is not None:
+                self.start = end
+                return block, native
+        block = self.read_lines(count)
+        self._last_table = (count, len(block))
+        # Do not allocate from an untrusted atom count in a truncated file.
+        if self.at_eof and block.count('\n') + int(bool(block) and not block.endswith('\n')) != count:
+            return block, None
+        native = coordinate_array(block, labeled=labeled, count=count) if count >= 24 else None
+        return block, native
 
     def read_lines(self, count):
         pieces = []
@@ -94,7 +124,7 @@ def coordinate_lines(stream, count):
     return rows
 
 
-def _xyz_coordinates(rows, count, source, plain, previous=None):
+def _xyz_coordinates(rows, count, source, plain, previous=None, *, native=None):
     block = isinstance(rows, str)
     if not block and len(rows) != count:
         raise TruncatedXYZ(f'Incomplete XYZ coordinates at line {source}')
@@ -102,7 +132,8 @@ def _xyz_coordinates(rows, count, source, plain, previous=None):
     # path also retains precise legacy errors and Fortran-D support.
     if count >= 24:
         from ._cube_native import coordinate_array
-        native = coordinate_array(rows, labeled=True, count=count) if block else coordinate_array(rows, labeled=True)
+        if not block:
+            native = coordinate_array(rows, labeled=True)
         if native is not None:
             positions, codes = native
             key = codes.tobytes()
@@ -160,8 +191,8 @@ def xyz_blocks(path, *, plain=False):
     previous = []
     with open_output_text(path) as stream:
         from .trajectory_storage import MIN_SOURCE_BYTES
-        blocks = _XYZTextBlocks(stream) if size >= MIN_SOURCE_BYTES else None
-        readline = (lambda: blocks.read_lines(1)) if blocks else stream.readline
+        blocks = CoordinateBlocks(stream) if size >= MIN_SOURCE_BYTES else None
+        readline = blocks.readline if blocks else stream.readline
         line_number = 0
         while True:
             check_load_cancelled()
@@ -186,10 +217,11 @@ def xyz_blocks(path, *, plain=False):
             comment = raw.rstrip('\r\n')
             if plain and '=' in comment:
                 raise NotPlainXYZ('Extended XYZ metadata requires ASE')
-            rows = blocks.read_lines(count) if blocks else coordinate_lines(stream, count)
-            if blocks and blocks.at_eof and rows.count('\n') + int(bool(rows) and not rows.endswith('\n')) != count:
-                raise TruncatedXYZ(f'Incomplete XYZ coordinates at line {source}')
-            symbols, positions = _xyz_coordinates(rows, count, source, plain, previous)
+            if blocks:
+                rows, native = blocks.read_table(count, labeled=True)
+            else:
+                rows, native = coordinate_lines(stream, count), None
+            symbols, positions = _xyz_coordinates(rows, count, source, plain, previous, native=native)
             line_number += count
             progress(min(max(0, size-1), stream.buffer.tell()))
             yield source, comment, symbols, positions

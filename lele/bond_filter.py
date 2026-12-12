@@ -2,10 +2,43 @@
 import numpy as np
 
 
+def default_pair_mask(symbols, limits, first, second, vectors):
+    """Evaluate ordinary pair radii in bulk, retaining scalar rounding at cutoffs."""
+    species = {symbol: i for i, symbol in enumerate(set(symbols))}
+    codes = np.asarray([species[s] for s in symbols], dtype=np.intp)
+    radii = np.empty((len(species), len(species)))
+    for (a, b), radius in limits.items():
+        i, j = species[a], species[b]
+        radii[i, j] = radii[j, i] = radius
+    upper = radii[codes[first], codes[second]]
+    distances = np.linalg.norm(vectors, axis=1)
+    # BLAS dot and a row reduction can disagree by a few ulps. Preserve
+    # both the exclusive 0.2 Å bound and inclusive pair-dependent upper bound.
+    close = (np.abs(distances - .2) < 1.e-12) | (np.abs(distances - upper) < 1.e-12 * np.maximum(1., upper))
+    for index in np.flatnonzero(close):
+        distances[index] = np.linalg.norm(vectors[index])
+    return (distances > .2) & (distances <= upper)
+
+
+def _similar_lengths(positions, edges, lattice):
+    """Prove that no directed first leg can pass the 0.85 length test."""
+    first, second, shifts = zip(*edges)
+    p = positions[np.asarray(first)]
+    q = positions[np.asarray(second)]
+    offsets = np.asarray(shifts) @ lattice
+    forward = np.linalg.norm((q + offsets) - p, axis=1)
+    backward = np.linalg.norm((p - offsets) - q, axis=1)
+    # Allow ample slack for the different reduction order of batched norms.
+    return np.minimum(forward.min(), backward.min()) > .851 * forward.max()
+
+
 def prune_occluded(positions, edges, cell=None):
     positions = np.asarray(positions, dtype=float)
     zero = (0, 0, 0)
     lattice = np.zeros((3, 3)) if cell is None else np.asarray(cell)
+    if (isinstance(edges, (list, set)) and 128 <= len(edges) <= 150000
+            and _similar_lengths(positions, edges, lattice)):
+        return sorted(edges)
     images = {}
 
     def image(site, shift):

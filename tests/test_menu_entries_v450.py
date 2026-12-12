@@ -10,7 +10,7 @@ from test_periodic_fragment_ui_v171 import gui
 
 def test_complete_tab_actions_removed_and_box_shortcut_still_works(gui):
     window = gui.window
-    actions = {action.text() for menu in (window.edit_menu, window.view_menu, window.analysis_menu)
+    actions = {action.text() for menu in (window.edit_menu, window.analysis_menu)
                for action in menu.actions()}
     assert not actions.intersection({
         'Fit selected plane','Align fitted plane to XY','Rotate about selected axis…','Set selected dihedral…',

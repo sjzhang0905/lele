@@ -55,7 +55,8 @@ def test_compact_rows_fit_their_visible_panels(style):
         w.resize(1366, 768)
         w.show()
         w.structure_page.setSizes([420, 280])
-        w.lower_splitter.setSizes([270, 410, 320])
+        w.lower_splitter.setSizes([270, 730])
+        w.inspector_splitter.setSizes([410, 320])
         view = show_page(app, w.bottom_control_tabs, 'View')
         rotation = w.rotation_controls
         check_row(view, [rotation.findChild(QLabel), rotation.axis, *rotation.findChildren(QAbstractButton)])
@@ -81,7 +82,7 @@ def test_compact_rows_fit_their_visible_panels(style):
         w.resize(800, 700)
         view = show_page(app, w.bottom_control_tabs, 'View')
         assert w.width() == 800
-        assert w.bottom_control_tabs.geometry().right() < w.tabs.x()
+        assert w.bottom_control_tabs.geometry().right() < w.tabs.mapTo(w.lower_splitter, QPoint()).x()
         assert w.tabs.geometry().right() < w.selection_tabs.x()
         scrollbar = view.horizontalScrollBar()
         scrollbar.setValue(scrollbar.maximum())

@@ -65,7 +65,7 @@ def test_periodic_popup_reports_image_and_snapshot_context(gui):
     other = frame.clone(); other.positions[1,0] = 5
     gui.attach(frame, second_frame=other); w = gui.window
     gui.addCleanup(lambda: [d.close() for d in list(w._analysis_windows)])
-    assert 'Composition H1O1' in w.summary_label.text()
+    assert '  |  H1O1  |' in w.summary_label.text() and 'Composition' not in w.summary_label.text()
     w.short_contacts_button.click(); dialog, = w._analysis_windows
     assert dialog.table.columnCount() == 4 and dialog.table.item(0,3).text() == '-1 0 0'
     assert 'Frame 1' in dialog.context_label.text()

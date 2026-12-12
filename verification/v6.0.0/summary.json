@@ -1,0 +1,60 @@
+{
+  "version": "6.0.0",
+  "previous": "5.7.0",
+  "baseline_commit": "4ad13dc8ec1f78f1d771db4fb7ec762d46eccfae",
+  "date": "2026-12-12",
+  "suite": {
+    "passed": 3022,
+    "skipped": 17,
+    "subtests_passed": 78,
+    "failures": 0,
+    "errors": 0,
+    "warnings": 31,
+    "junit": "pytest.xml",
+    "skipped_reasons": {
+      "private_or_external_fixtures": 15,
+      "windows_explorer": 1,
+      "pyscf_collection": 1
+    }
+  },
+  "optional_follow_up": {
+    "pyscf": "2.15.1",
+    "module": "tests/test_independent_orbitals_v320.py",
+    "passed": 4,
+    "skipped": 0,
+    "failures": 0
+  },
+  "environment": {
+    "os": "Linux",
+    "arch": "x86_64",
+    "python": "3.12.16",
+    "PySide6-Essentials": "6.12.1",
+    "vtk": "9.7.2",
+    "ase": "3.30.0",
+    "numpy": "2.3.5",
+    "scipy": "1.17.0",
+    "pytest": "9.2.0",
+    "matplotlib": "3.10.8"
+  },
+  "wheel": {
+    "name": "lele_explorer-6.0.0-py3-none-any.whl",
+    "sha256": "5b9155c84fc4e62c0fcdc671dcc8228218bc2293bafeb9fda191b87341d115a8",
+    "entry_point": "lele.app:main",
+    "runtime_files": 318,
+    "open_from_welcome": true,
+    "frame_and_selection": true,
+    "mode": "Qt offscreen, vtkEGLRenderWindow",
+    "nonwhite_pixels": 20833,
+    "caption_controls": [
+      "Minimize",
+      "Maximize",
+      "Restore",
+      "Close"
+    ]
+  },
+  "limits": [
+    "No native Windows or Explorer session",
+    "No bundled executable",
+    "Benchmarks use synthetic trajectories on Linux with software EGL."
+  ]
+}
