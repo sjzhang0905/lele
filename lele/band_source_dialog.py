@@ -1,4 +1,4 @@
-"""Select matching structure, path, projections and an explicit energy reference."""
+"""Use a loaded structure and select the path, projections and an explicit energy reference."""
 import math
 from pathlib import Path
 
@@ -15,20 +15,17 @@ class BandSources(QDialog):
         self.folder = document.path.parent
         self.inputs = None
         layout = QVBoxLayout(self)
-        layout.addWidget(label(f'{document.path.name}   ·   Frame {frame+1}\n'
-            'Choose the structure, line-mode path and projections from the same band calculation.'))
+        layout.addWidget(label(f'Using loaded structure · {document.path.name}   ·   Frame {frame+1}\n'
+            'Choose KPOINTS and PROCAR from this calculation, in the original atom order.'))
         form = QFormLayout()
         layout.addLayout(form)
         self.paths, self.buttons = {}, {}
         self.method = combo([('manual', 'Enter Fermi energy'), ('mesh', 'Read mesh OUTCAR'),
                              ('none', 'No Fermi energy · VBM or file energy')])
-        is_geometry = (document.path.name.upper().startswith(('POSCAR', 'CONTCAR'))
-                       or document.path.suffix.lower() == '.vasp')
-        for name in ('poscar','kpoints','procar','outcar'):
+        for name in ('kpoints','procar','outcar'):
             path = getattr(previous, name, None)
             if path is None and name != 'outcar':
-                candidate = (document.path if name == 'poscar' and is_geometry
-                             else self.folder/name.upper())
+                candidate = self.folder/name.upper()
                 path = candidate if candidate.is_file() else None
             edit = QLineEdit(str(path) if path else '')
             browse = button('Browse…', lambda checked=False, n=name: self.browse(n))
@@ -46,7 +43,7 @@ class BandSources(QDialog):
                     else:
                         self.value.setText(str(previous.fermi))
                 form.addRow('EF (eV)', self.value)
-            form.addRow('POSCAR / CONTCAR' if name == 'poscar' else name.upper(), row(edit, browse))
+            form.addRow(name.upper(), row(edit, browse))
         self.method.currentIndexChanged.connect(self.change_method)
         self.change_method()
         layout.addWidget(label('Use the same structure and settings with a uniform k mesh. '
@@ -71,7 +68,7 @@ class BandSources(QDialog):
             self.paths[name].setText(filename)
             if name != 'outcar':
                 self.folder = Path(filename).parent
-                for key in ('poscar','kpoints','procar'):
+                for key in ('kpoints','procar'):
                     path = self.folder/key.upper()
                     if not self.paths[key].text() and path.is_file():
                         self.paths[key].setText(str(path))

@@ -2,7 +2,7 @@
 import numpy as np
 
 
-def add_length_labels(draw, segments):
+def add_length_labels(draw, segments, *, values=None):
     from vtkmodules.vtkCommonCore import vtkPoints, vtkStringArray
     from vtkmodules.vtkCommonDataModel import vtkPolyData
     from vtkmodules.vtkRenderingLabel import vtkLabeledDataMapper
@@ -18,9 +18,9 @@ def add_length_labels(draw, segments):
         visible = inside_cuts(positions, draw.crystal_cuts)
     points = vtkPoints()
     labels = vtkStringArray()
-    labels.SetName('Bond lengths')
+    labels.SetName('Bond lengths' if values is None else 'Bond orders')
     seen = set()
-    for point, (p, q), show in zip(positions, segments, visible):
+    for index, (point, (p, q), show) in enumerate(zip(positions, segments, visible)):
         if not show:
             continue
         distance = np.linalg.norm(q - p)
@@ -29,7 +29,7 @@ def add_length_labels(draw, segments):
             continue
         seen.add(key)
         points.InsertNextPoint(*point)
-        labels.InsertNextValue(f'{distance:.3f} Å')
+        labels.InsertNextValue(f'{distance:.3f} Å' if values is None else f'{values[index]:.3f}')
     data = vtkPolyData()
     data.SetPoints(points)
     data.GetPointData().AddArray(labels)
@@ -42,7 +42,15 @@ def add_length_labels(draw, segments):
     prop.SetFontSize(draw.options.label_font_size)
     prop.SetBold(draw.options.label_bold)
     prop.SetJustificationToCentered()
-    prop.SetVerticalJustificationToBottom()
+    if values is None:
+        prop.SetVerticalJustificationToBottom()
+    else:
+        prop.SetVerticalJustificationToTop()
+        prop.ItalicOff()
+        prop.ShadowOff()
+        background = (1.,1.,1.) if sum(rgb(draw.options.label_color)) < 1.5 else (.09,.12,.16)
+        prop.SetBackgroundColor(*background)
+        prop.SetBackgroundOpacity(.87)
     actor = vtkActor2D()
     actor.SetMapper(mapper)
     actor.PickableOff()

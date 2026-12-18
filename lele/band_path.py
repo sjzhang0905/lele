@@ -46,7 +46,7 @@ class BandPath:
         return f'k{k+1} ({a}–{b})'
 
 
-def read_path(path, cell, count, poscar):
+def read_path(path, cell, count, poscar, *, loaded_scale=1.):
     """Generate every sample, retaining both ends and repeated k points."""
     with Path(path).open(encoding='utf-8-sig') as f:
         f.readline()
@@ -73,12 +73,15 @@ def read_path(path, cell, count, poscar):
     if not np.isfinite(sites).all():
         raise ValueError('Invalid KPOINTS coordinates.')
     if mode != 'r':
-        with Path(poscar).open(encoding='utf-8-sig') as f:
-            f.readline()
-            scale = f.readline().split('!')[0].split()
-        if len(scale) != 1 or float(scale[0]) <= 0:
+        scale = loaded_scale
+        if poscar is not None:
+            with Path(poscar).open(encoding='utf-8-sig') as f:
+                f.readline()
+                factors = f.readline().split('!')[0].split()
+            scale = float(factors[0]) if len(factors) == 1 else None
+        if scale is None or not np.isfinite(scale) or scale <= 0:
             raise ValueError('Cartesian KPOINTS requires a single positive POSCAR scale factor.')
-        sites = sites @ np.asarray(cell).T / float(scale[0])
+        sites = sites @ np.asarray(cell).T / scale
     reciprocal = (2*np.pi) * np.linalg.inv(cell).T
     x, points = np.empty(count), np.empty((count,3))
     ticks, labels, breaks, pairs = [0.], [], [], []

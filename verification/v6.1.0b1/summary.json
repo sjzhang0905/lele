@@ -1,0 +1,15 @@
+{
+  "version": "6.1.0b1",
+  "previous": "6.0.6",
+  "date": "2026-12-18",
+  "base_commit": "9b16491e626feffafdd43cb0e33e16465b83f8ee",
+  "summary": "3080 passed, 16 skipped, 31 warnings, 78 subtests passed in 291.90s (0:04:51)",
+  "suite": {
+    "tests": 3174,
+    "errors": 0,
+    "failures": 0,
+    "skipped": 16
+  },
+  "windows_executable_built": false,
+  "runtime_files_equal_source_wheel_and_install": 326
+}

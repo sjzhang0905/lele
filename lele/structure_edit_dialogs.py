@@ -81,7 +81,7 @@ class AtomIndexDialog(QDialog):
             swap_row.addWidget(self.swap_button)
             self.swap_positions_button = QPushButton(f'Swap positions {pair}')
             self.swap_positions_button.setEnabled(editable)
-            self.swap_positions_button.setToolTip('Exchange coordinates. Each atom keeps its index, element and fixed axes.')
+            self.swap_positions_button.setToolTip('Exchange coordinates and rebuild bonds. Each atom keeps its index, element and fixed axes.')
             self.swap_positions_button.clicked.connect(self._swap_positions)
             swap_row.addWidget(self.swap_positions_button)
             index_layout.addLayout(swap_row)

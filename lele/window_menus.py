@@ -79,6 +79,9 @@ def _file(w, menu):
         from .overall_settings import save
         save(w, reset=reset)
     overall = menu.addMenu('Overall settings')
+    w.apply_all_action = _add(w, overall, 'Apply to all', w.apply_to_all)
+    w.apply_all_action.setStatusTip('Copy the current view, style, lights, boundaries and axes to all loaded structures')
+    overall.addSeparator()
     _add(w, overall, 'Save current display as defaults', save_defaults)
     _add(w, overall, 'Restore factory defaults', lambda: save_defaults(reset=True))
 
@@ -170,6 +173,7 @@ def _display_actions(w):
 def _analysis(w, menu):
     w.overview_action = _add(w, menu, 'Calculation overview…', w.show_calculation_overview)
     menu.addSection('Structure and paths')
+    w.kpoint_action = _add(w, menu, 'K-point mesh…', w.show_kpoint_mesh)
     w.bond_statistics_action = _add(w, menu, 'Bond-length statistics…', w.show_bond_statistics)
     w.vasp_neb_action = _add(w, menu, 'VASP NEB from loaded outputs…', w.show_vasp_neb)
     w.vasp_neb_action.setStatusTip('Load two or more VASP output structures in Data')
@@ -188,6 +192,7 @@ def _analysis(w, menu):
     w.orbital_action = _add(w, menu, 'HOMO / LUMO and orbital energies…', w.show_orbital_energies)
     w.dipole_action = _add(w, menu, 'Dipole…', lambda: w._show_settings_window(w.dipole_window))
     w.transition_action = _add(w, menu, 'Excited-state transitions…', w.show_transition_results)
+    w.bond_order_action = _add(w, menu, 'Molecular bond orders…', w.show_bond_orders)
     w.soc_action = _add(w, menu, 'Spin–orbit coupling (SOC)…', w.show_soc_results)
     menu.addSection('Spectra and vibrations')
     w.spectrum_action = _add(w, menu, 'IR / Raman / UV-Vis spectra…', w.show_spectrum)
@@ -212,6 +217,9 @@ def update_commands(w):
     commands = document_commands(w.doc, w.frame, w.documents, editable=editable,
                                  batch_running=w._batch_exporting)
     apply_states(w, commands)
+    for dialog in getattr(w, '_analysis_windows', ()):
+        if hasattr(dialog, 'sync_kpoint_frame'):
+            dialog.sync_kpoint_frame()
     from .result_availability import dimer_only
     is_dimer = dimer_only(w.doc)
     curve = 'Dimer curves' if is_dimer else 'Energy / RMS curves'

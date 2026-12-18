@@ -145,6 +145,14 @@ def read_molden(path):
         frame.cell=np.array([[real(x) for x in row] for row in rows])*unit_scale(units)
         note+=' Printed cell retained; periodic flags are not specified and are not assumed.'
     shells,reason=_basis(lines,sections.get('GTO'),positions,flags,atom_ids)
+    # orca_2mkl includes the primitive normalization in its [GTO] weights.
+    # GaussianShell applies it itself and normalizes the whole contraction.
+    # The angular prefactor is constant within a shell and cancels out.
+    orca = 'TITLE' in sections and any('orca_2mkl' in line.lower()
+            for line in lines[sections['TITLE'][1]:sections['TITLE'][2]])
+    if orca:
+        for shell in shells:
+            shell.coefficients /= shell.exponents**(.75+.5*shell.angular_momentum)
     channels,coefficients,orbital_rows=_orbitals(lines,sections.get('MO'),sum(s.size for s in shells))
     if results is None:
         results=CalculationResults('Molden')
@@ -155,6 +163,8 @@ def read_molden(path):
     if channels:results.orbitals=[OrbitalSet(0,1,channels,step_index=0,frame_index=0,numbering='1-based Molden MO order within each spin channel')]
     if not coefficients:reason=reason or 'No MO coefficients were supplied; orbital surfaces are unavailable.'
     wf=GaussianWavefunction(positions.copy(),shells,coefficients,orbital_rows,'Molden',reason,{'spherical_flags':sorted(flags)})
+    if orca:
+        wf.metadata['producer'] = 'orca_2mkl'
     note+=' Molden geometry, printed MO energies and occupations. Orbital amplitudes use Bohr^-3/2.'
     if reason:note+=' '+reason
     document=Document(path,'Molden',[frame],note=note.strip(),vibrations=vibrations,calculation_results=results)

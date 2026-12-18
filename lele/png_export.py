@@ -327,6 +327,16 @@ def scaled_annotations(window, scale):
                         size = text.GetFontSize()
                         saved.append((text, 'FontSize', size))
                         text.SetFontSize(size * scale)
+                if prop.IsA('vtkActor2D') and hasattr(prop, 'GetMapper'):
+                    mapper = prop.GetMapper()
+                    if mapper and mapper.IsA('vtkLabeledDataMapper'):
+                        text = mapper.GetLabelTextProperty()
+                        key = (id(text), 'FontSize')
+                        if key not in seen:
+                            seen.add(key)
+                            size = text.GetFontSize()
+                            saved.append((text, 'FontSize', size))
+                            text.SetFontSize(size * scale)
                 if hasattr(prop, 'GetProperty'):
                     material = prop.GetProperty()
                     for name in ('LineWidth', 'PointSize'):

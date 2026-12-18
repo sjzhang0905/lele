@@ -65,7 +65,7 @@ def choose_bands(window, document, inputs=None):
     from .dialog_policy import QMessageBox
     from .operations import run_data_task, ui_busy
     from .output_text import LoadCancelled
-    from .vasp_bands import read_bands
+    from .vasp_bands import loaded_structure, read_bands
 
     if ui_busy() or window._document_index(document) is None or not document.frames:
         return
@@ -80,6 +80,14 @@ def choose_bands(window, document, inputs=None):
             return
         inputs = form.inputs
     try:
+        if not inputs.get('poscar'):
+            if (window._document_index(document) is None or number >= len(document.frames)
+                    or window._document_views.get(id(document)) is not state):
+                raise ValueError('The selected frame is no longer loaded.')
+            # Capture the geometry on the UI thread. The filename is provenance
+            # only, since the loaded structure can differ from the file on disk.
+            inputs = dict(inputs, poscar=document.path,
+                          structure=loaded_structure(document.frames[number]))
         data = run_data_task(window, 'Reading VASP bands and atomic projections',
                              lambda: read_bands(**inputs), cancellable=True)
         link = BandLink(data, number)

@@ -28,7 +28,21 @@ def main():
     from PySide6.QtWidgets import QApplication
     from lele.app import LELEWindow
 
+    from lele import file_loading
+
+    # Record expensive CPU stages separately, without changing the measured
+    # application's reader or requiring that a user log paths or file contents.
     times = {}
+    read = file_loading.load_for_view
+    def timed_read(*a, **kw):
+        times['read_started_s'] = perf_counter() - start
+        try:
+            return read(*a, **kw)
+        finally:
+            times['read_ended_s'] = perf_counter() - start
+            times['read_and_neighbors_s'] = times['read_ended_s'] - times['read_started_s']
+
+    file_loading.load_for_view = timed_read
     app = QApplication(['LELE first open benchmark'])
     app.setStyle('Fusion')
 
@@ -48,20 +62,15 @@ def main():
 
         def _ensure_3d_view(self):
             creating = self.vtk is None
+            if creating:
+                times['graphics_imported_s'] = perf_counter() - start
             if creating and args.egl:
-                import vtkmodules.qt.QVTKRenderWindowInteractor as adapter
-                from vtkmodules.vtkRenderingOpenGL2 import vtkEGLRenderWindow
-
-                class Pbuffer(vtkEGLRenderWindow):
-                    def __init__(self):
-                        super().__init__()
-                        self.SetOffScreenRendering(1)
-
-                    def SetWindowInfo(self, _widget_id):
-                        pass  # EGL owns the render target in this benchmark.
-
-                adapter.vtkRenderWindow = Pbuffer
-            super()._ensure_3d_view()
+                from unittest.mock import patch
+                from _egl_canvas import EglCanvas
+                with patch('lele.interaction.InteractiveVTKView', EglCanvas):
+                    super()._ensure_3d_view()
+            else:
+                super()._ensure_3d_view()
             if creating:
                 self.vtk.GetRenderWindow().AddObserver('EndEvent', self.rendered)
 
@@ -76,8 +85,10 @@ def main():
             app.exit(1)
 
         def _attach_loaded_document(self, document):
+            times['attach_started_s'] = perf_counter() - start
             super()._attach_loaded_document(document)
             times['updated_s'] = perf_counter() - start
+            times['scene_and_ui_s'] = times['updated_s'] - times['attach_started_s']
             QTimer.singleShot(0, self, self.finish)
 
         def finish(self):
@@ -96,6 +107,8 @@ def main():
             readback.Update()
             pixels = vtk_to_numpy(readback.GetOutput().GetPointData().GetScalars())
             times['open_to_render_s'] = times['render_s'] - times['request_s']
+            times['ase_io_loaded'] = 'ase.io' in sys.modules
+            times['scipy_loaded'] = 'scipy' in sys.modules
             times['open_to_updated_s'] = times['updated_s'] - times['request_s']
             print(json.dumps({**times, 'atoms': len(self.frame.symbols),
                               'rgb_sha256': hashlib.sha256(pixels.tobytes()).hexdigest(),

@@ -80,6 +80,8 @@ def _with_poscar_groups(frame: Frame, path: Path) -> Frame:
     from .output_text import open_output_text
     with open_output_text(path) as stream:
         header = [next(stream, '') for _ in range(6)]
+        factors = header[1].split('!', 1)[0].split()
+        frame.info['poscar_scale'] = float(factors[0]) if len(factors) == 1 else None
         if not header[-1].split('!', 1)[0].split()[0].isdigit():
             next(stream, '')  # VASP 5/6 species counts
         if next(stream, '').lstrip().lower().startswith('s'):
@@ -352,6 +354,10 @@ def _read_detected(path, detection, max_frames):
             return _with_output_vibrations(Document(path, detection.label, frames, volume, note), kind)
 
     if kind=='cif':
+        from .simple_cif import simple_cif_frame
+        frame = simple_cif_frame(path)
+        if frame is not None:
+            return Document(path, detection.label, [frame])
         from .cif_input import read_cif_atoms
         atoms=read_cif_atoms(path)
     else:atoms, detection = legacy.read_structure(path, detection)

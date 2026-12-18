@@ -21,6 +21,7 @@ def help_dialog(w):
         'Alt+S is unassigned. Ctrl+S saves a PNG.\n'
         'Click a Coordinates heading to sort. Atom sorts by site number. X/Y/Z sort by numeric value.\n'
         'Up/Down browses frames or switches between collapsed files in Data and on the canvas.\n'
+        'F11 shows only the full-screen structure canvas. Press F11 again to restore the panels.\n'
         'The View tab controls the camera. Scene holds the unit cell, background, charge and atom legend.\n'
         'Scene > Background color offers solid, vertical, horizontal, radial and glow backgrounds. '
         'Random picks new colors in the current mode. Its arrow offers Random solid and Random gradient. '

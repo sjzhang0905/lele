@@ -5,6 +5,7 @@ values retain source units; skew grids and CASTEP duplicate planes are kept
 consistent with their atom geometry.
 """
 from math import prod
+import re
 import numpy as np
 from ase.units import Bohr
 from .grid_memory import AUTO, scalar_limit
@@ -13,6 +14,9 @@ from .output_text import check_load_cancelled, load_progress, open_output_text
 
 
 _SCALAR_CHUNK_CHARS = 1024 * 1024
+# Adjacent CP2K Fortran E fields can run together when the next mantissa
+# consumes its whole column. Require a complete exponent on either side.
+_PACKED_EXPONENT = re.compile(r'([Ee][+-]?[0-9]+)(?=[+-](?:[0-9]+\.[0-9]*|\.[0-9]+)[Ee][+-]?[0-9]+)')
 
 
 def _cube_array(stream, count):
@@ -57,6 +61,7 @@ def _cube_array(stream, count):
                     continue
             if 'D' in text or 'd' in text:
                 text = text.replace('D', 'E').replace('d', 'e')
+            text = _PACKED_EXPONENT.sub(r'\1 ', text)
             try:
                 # NumPy 1.x warns on an unmatched suffix; NumPy 2.x raises.
                 # Both must reject corrupt input rather than accept its prefix.

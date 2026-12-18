@@ -47,7 +47,8 @@ def test_vasp_only_menu_and_modeless_association(gui):
         assert not form.value.text() and not form.paths['outcar'].isEnabled()
         form.value.setText('5.0')
         form.collect()
-        assert form.inputs==INPUTS | {'fermi':5.}
+        assert set(form.paths) == {'kpoints', 'procar', 'outcar'}
+        assert form.inputs == {k:v for k,v in INPUTS.items() if k != 'poscar'} | {'fermi':5.}
         return 1
     with patch.object(BandSources,'exec',enter):
         actions(menu)[title].trigger()

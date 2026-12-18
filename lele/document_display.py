@@ -19,6 +19,10 @@ class DocumentView:
     cohp: object = None  # Session-local curves, excluded from projects and edit snapshots.
     bands: object = None
     dos: object = None
+    bond_order_tables: dict = field(default_factory=dict)
+    state_source: object = None  # weak reference, saved as a project-local document index
+    saved_state: bool = False
+    update_view_depth: bool = False
 
 
 def chemcraft_cutoff(frame):

@@ -20,6 +20,7 @@ BADER_MODES = {
     'population': 'Electron population N · no POTCAR',
 }
 TOLERANCE = .01  # Angstrom
+DEFAULT_DECIMALS = 2
 ROWS = 'atomic_charge_rows'
 META = 'charge_assignment'
 
@@ -148,7 +149,7 @@ def _check_positions(frame, table, matching):
 
 
 def prepare_charges(frame, filename, method, *, bader_mode='potcar', potentials=(),
-                    manual='', decimals=3, matching='angstrom'):
+                    manual='', decimals=DEFAULT_DECIMALS, matching='angstrom'):
     """Return persistent display metadata after all checks, without mutating a frame."""
     path = Path(filename).expanduser().resolve()
     count = len(frame.symbols)
@@ -208,7 +209,7 @@ def _values(symbols, info):
 
 def charge_labels(symbols, info):
     meta = info.get(META, {})
-    decimals = max(0, min(10, int(meta.get('decimals', 3))))
+    decimals = max(0, min(10, int(meta.get('decimals', DEFAULT_DECIMALS))))
     population = meta.get('quantity') == 'population'
 
     def format_value(value):
@@ -261,12 +262,12 @@ def selected_charges(frame, indices):
     if not meta:
         return None
     population = meta.get('quantity') == 'population'
-    decimals = min(10, max(6, int(meta.get('decimals', 3))))
+    digits = min(10, max(0, int(meta.get('decimals', DEFAULT_DECIMALS))))
     rows = frame.info.get(ROWS, ())
     complete = len(rows) == len(frame.symbols)
     cells, numbers = [], []
 
-    def formatted(value):
+    def formatted(value, decimals=max(6, digits)):
         if round(value, decimals) == 0:
             return f'{0:.{decimals}f}'
         return f'{value:.{decimals}f}' if population else f'{value:+.{decimals}f}'
@@ -276,7 +277,7 @@ def selected_charges(frame, indices):
         if not row or row[0] != frame.symbols[atom] or row[1] is None or not math.isfinite(row[1]):
             cells.append('—')
         else:
-            cells.append(formatted(row[1]))
+            cells.append(formatted(row[1], digits))
             numbers.append(row[1])
     header = 'Population (electrons)' if population else 'Charge (e)'
     if not cells:

@@ -54,7 +54,7 @@ def simple_poscar(path):
     positions = np.array(coords, dtype=float)
     positions = positions @ cell if mode.startswith('d') else positions * factor
     groups = list(zip(names, counts))
-    info = {'poscar_groups': groups}
+    info = {'poscar_groups': groups, 'poscar_scale': factor}
     if selective:
         info['vasp_fixed_axes'] = fixed
     symbols = [s for s, n in groups for _ in range(n)]

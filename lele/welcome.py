@@ -62,6 +62,7 @@ SHORTCUT_GROUPS = (
         ('Middle drag', 'Pan view'),
         ('Wheel', 'Zoom'),
         ('Up / Down', 'Browse frames or collapsed files'),
+        ('F11', 'Toggle full-screen canvas'),
     )),
 )
 

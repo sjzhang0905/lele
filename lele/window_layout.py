@@ -275,6 +275,8 @@ def _build_inspector(w):
     w.lower_splitter.setSizes([355, 675])
     lower_layout.addWidget(w.lower_splitter, 1)
     w.structure_page.addWidget(lower_panel)
+    from .canvas_mode import CanvasMode
+    w.canvas_mode = CanvasMode(w, lower_panel)
     w.structure_page.setSizes([660, 190])
 
 

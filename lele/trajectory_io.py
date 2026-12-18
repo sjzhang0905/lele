@@ -228,12 +228,14 @@ def xyz_blocks(path, *, plain=False):
 
 
 def _plain_xyz_info(comment):
-    # ASE treats ordinary whitespace-separated words as boolean keys. Preserve
-    # its full parser for quoted/escaped text, blank lines and reserved fields.
-    words = comment.split()
-    if words and all(word.isascii() and word.isalnum()
-                     and word.lower() not in ('uid', 'lattice', 'virial', 'stress') for word in words):
-        return dict.fromkeys(words, 'True')
+    # Plain filenames, blank lines, Unicode text and punctuation are frequent
+    # titles. With no assignment or quoting ASE treats each token as a flag,
+    # including an empty key for a blank comment. Keep escaped/reserved
+    # values on the reference path.
+    if not any(c in comment for c in ('=', "'", '"', '\\', '{', '[')):
+        words = comment.split() or ['']
+        if not any(w.lower() in ('uid', 'lattice', 'virial', 'stress') for w in words):
+            return dict.fromkeys(words, 'True')
     from ase.io.extxyz import key_val_str_to_dict
     return {str(k): str(v)[:180] for k, v in key_val_str_to_dict(comment).items()
             if isinstance(v, (str, int, float, bool))}

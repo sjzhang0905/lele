@@ -7,22 +7,28 @@ from .output_text import progress_items
 
 
 class TransitionDialog(QDialog):
-    def __init__(self,document,parent=None):
+    def __init__(self,document,parent=None,*,initial_calculation=None,initial_row=0):
         super().__init__(parent);self.document=document
         self.setWindowTitle('Excited-state transitions — '+document.path.name);self.resize(1100,750)
         layout=QVBoxLayout(self);self.calculation=QComboBox()
         self.calculation.addItems([f'Calculation {i+1}'+(' · '+s.label if s.label else '')+
             f' · line {s.source_line}' for i,s in enumerate(document.electronic_spectra)])
         initial = next((i for i, s in enumerate(document.electronic_spectra) if s.transitions), 0)
+        if initial_calculation is not None:
+            initial = initial_calculation
         self.calculation.setCurrentIndex(initial)
         layout.addWidget(self.calculation)
         self.table=QTableWidget(0,5);self.table.setHorizontalHeaderLabels(['State','Energy (eV)','Wavelength (nm)','Oscillator strength','Major transitions (printed c)'])
         self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+        self.table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
         self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers);layout.addWidget(self.table,1)
+        from .state_field_panel import StateFieldPanel
+        self.spatial = StateFieldPanel(document,self)
+        layout.addWidget(self.spatial)
         self.details=QTableWidget(0,7);self.details.setHorizontalHeaderLabels(['From MO','Spin','Direction','To MO','Spin','Signed coefficient','Printed weight (if available)'])
         self.details.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers);layout.addWidget(self.details,1)
         note=QLabel('Orbital numbers and signed coefficients are preserved as printed. Gaussian forward/backward rows remain separate.\n'
-            'Only printed contributions are available; their squared coefficients are not normalized into claimed percentages.')
+            'The table shows printed terms. Automatic ORCA TDA fields use the complete binary vector.')
         note.setWordWrap(True);layout.addWidget(note)
         controls = QHBoxLayout()
         self.export_scope = QComboBox()
@@ -34,11 +40,15 @@ class TransitionDialog(QDialog):
         self.export_button.clicked.connect(self.export_data)
         controls.addWidget(self.export_button, 1)
         layout.addLayout(controls)
-        self.calculation.currentIndexChanged.connect(self.redraw);self.table.itemSelectionChanged.connect(self.show_details);self.redraw()
+        self.calculation.currentIndexChanged.connect(self.redraw)
+        self.table.itemSelectionChanged.connect(self.show_details)
+        self.redraw(row=initial_row)
 
     @gui_operation('Preparing transition table')
-    def redraw(self,*_):
+    def redraw(self,*_,row=0):
         index=self.calculation.currentIndex();self.details.setRowCount(0)
+        self.table.setRowCount(0)
+        self.spatial.activate(-1,-1)
         self.transitions=[] if index<0 else self.document.electronic_spectra[index].transitions
         self.table.setRowCount(len(self.transitions))
         for i,t in enumerate(progress_items(self.transitions,'Building transition table')):
@@ -46,7 +56,7 @@ class TransitionDialog(QDialog):
                                      t.oscillator_strength,contribution_text(t)]):
                 self.table.setItem(i,j,QTableWidgetItem('Not printed' if value is None else str(value)))
         self.table.resizeColumnsToContents()
-        if self.transitions:self.table.selectRow(0)
+        if self.transitions:self.table.selectRow(min(row,len(self.transitions)-1))
         self._sync_export()
 
     def _sync_export(self, *_):
@@ -57,6 +67,7 @@ class TransitionDialog(QDialog):
     @gui_operation('Preparing transition contributions')
     def show_details(self):
         i=self.table.currentRow()
+        self.spatial.activate(self.calculation.currentIndex(),i)
         if not 0<=i<len(self.transitions):return
         rows=sorted(self.transitions[i].contributions,key=lambda c:abs(c.coefficient or 0),reverse=True)
         self.details.setRowCount(len(rows))

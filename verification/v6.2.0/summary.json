@@ -1,0 +1,43 @@
+{
+  "source": {
+    "passed": 3095,
+    "subtests_passed": 78,
+    "skipped": 16,
+    "failures": 0,
+    "summary": "3095 passed, 16 skipped, 31 warnings, 78 subtests passed in 313.69s (0:05:13)"
+  },
+  "installed_wheel": {
+    "passed": 61,
+    "subtests_passed": 0,
+    "skipped": 0,
+    "failures": 0,
+    "summary": "61 passed, 1 warning in 26.27s"
+  },
+  "extra_checks": {
+    "cells": 1000,
+    "max_abs_duality_error": 9.748203597820774e-15,
+    "packed_cube_values": 240000,
+    "max_abs_scalar_difference": 0.0,
+    "native_reader_available": true,
+    "seed": 620,
+    "packed_input": "40000 repetitions of the supplied 6-number CP2K row",
+    "duality": "Active A @ B.T compared with 2π I for 1D, 2D, 3D lattices"
+  },
+  "wheel": {
+    "name": "lele_explorer-6.2.0-py3-none-any.whl",
+    "sha256": "b94af2b0c7e7d242b52f6be6c01c3cf319e7094a0cf23a51aa00ba5f028725e8",
+    "matching_source_files": 329
+  },
+  "runtime": {
+    "version": "6.2.0",
+    "python": "3.12.16",
+    "system": "linux",
+    "Qt": "6.12.1",
+    "vtk": "9.5.2",
+    "numpy": "2.3.5",
+    "display": "offscreen"
+  },
+  "notes": [
+    "The source test count excludes subtests. Detailed test reports and private calculation files are omitted from the repository."
+  ]
+}

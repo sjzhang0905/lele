@@ -18,6 +18,55 @@ def load_for_view(filename, **kwargs):
     return document
 
 
+class FirstStructureRead(QThread):
+    """Parse one small structure while the renderer imports. Never touch Qt views.
+
+    This is a one-shot handoff, not a path cache. The ordinary queue still
+    controls discovery, cancellation, order and reporting of errors.
+    """
+    def __init__(self, path):
+        super().__init__()
+        self.setObjectName('LELE first structure')
+        self.path = Path(path).expanduser()
+        self.stamp = self.document = None
+
+    @staticmethod
+    def _stamp(path):
+        stat = path.stat()
+        return stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns
+
+    def run(self):
+        try:
+            resolved = self.path.resolve(strict=True)
+            if resolved.suffix.lower() not in ('.xyz', '.cif') or not resolved.is_file():
+                return
+            stamp = self._stamp(resolved)
+            if stamp[2] > 512 * 1024 or self.isInterruptionRequested():
+                return
+            document = load_for_view(resolved, cancelled=self.isInterruptionRequested)
+            if not self.isInterruptionRequested() and self._stamp(resolved) == stamp:
+                self.stamp = stamp
+                self.document = document
+        except Exception:
+            # A missing/changed file or a parser error goes to the ordinary
+            # importer, with its full diagnostics and progress handling.
+            return
+
+    def take(self, path, cancelled):
+        # Invoked only on the normal file worker. Do not wait on the GUI.
+        from .output_text import LoadCancelled
+        while not self.wait(25):
+            if cancelled():
+                self.requestInterruption()
+                raise LoadCancelled()
+        document, self.document = self.document, None
+        if document is not None:
+            resolved = Path(path).expanduser().resolve()
+            if resolved == document.path and self.stamp == self._stamp(resolved):
+                return document
+        return None
+
+
 class FileLoader(QThread):
     completed = Signal(object, str, bool)
     progress = Signal(str, object, object)
@@ -25,6 +74,7 @@ class FileLoader(QThread):
     def __init__(self, filename):
         super().__init__(QCoreApplication.instance())
         self.filename = filename
+        self.early = None
         self._cancelled_flag=False
         self.setObjectName('LELE scientific file import')
 
@@ -42,8 +92,13 @@ class FileLoader(QThread):
         try:
             # Readers check cancellation very often. A Python flag avoids a
             # Qt/GIL transition on every source line in a long optimization.
-            document = load_for_view(self.filename, cancelled=lambda:self._cancelled_flag,
-                                     progress=report)
+            document = None
+            if self.early is not None:
+                document = self.early.take(self.filename, lambda: self._cancelled_flag)
+                self.early = None
+            if document is None and not self._cancelled_flag:
+                document = load_for_view(self.filename, cancelled=lambda:self._cancelled_flag,
+                                         progress=report)
         except LoadCancelled:
             self.completed.emit(None, '', True)
         except Exception as exc:
@@ -100,6 +155,17 @@ def _keep_until_finished(loader):
     loader.finished.connect(finished)
 
 
+def _release_loader(loader):
+    # For very small files the worker can exit before the GUI handles
+    # completed(). Its deferred deletion may then outrun the queued finished
+    # callback. Remove the strong shutdown reference before deleting it.
+    if loader.isRunning():
+        loader.finished.connect(loader.deleteLater)
+    if not loader.isRunning():
+        QCoreApplication.instance()._lele_file_loaders.discard(loader)
+        loader.deleteLater()
+
+
 class FileLoadActions:
     def _show_file_load_error(self, filename, error):
         """Display failures without retaining a native drop or import queue."""
@@ -154,13 +220,20 @@ class FileLoadActions:
         # Keep only small, direct structure readers on the synchronous path.
         # CIF symmetry expansion can be expensive even for a tiny source file.
         simple=path.suffix.lower() in ('.xyz','.mol','.sdf','.pdb','.vasp','.poscar','.xsf') or path.name.upper() in ('POSCAR','CONTCAR')
-        if path.suffix.lower() == '.lele' or (not large and simple):
+        early = getattr(self, '_first_structure_read', None)
+        if early is not None:
+            self._first_structure_read = None
+            if path.suffix.lower() not in ('.xyz', '.cif'):
+                early.requestInterruption()
+                early = None
+        if path.suffix.lower() == '.lele' or (not large and simple and early is None):
             self._file_load_sync_active=True
             try:return self._open_path_now(filename)
             finally:
                 self._file_load_sync_active=False
                 self._start_next_file_import()
         loader = FileLoader(filename)
+        loader.early = early
         self._file_load_active = loader
         progress = LeleProgressDialog(f'Loading {Path(filename).name}…', 'Cancel', 0, 0, self)
         progress.setWindowTitle('Open file')
@@ -213,6 +286,8 @@ class FileLoadActions:
         cancelled = cancelled or progress.wasCanceled() or loader.isInterruptionRequested()
         self._file_batch_active = None
         self._file_batch_progress = None
+        if (error or cancelled or not result.paths) and getattr(self, '_first_structure_read', None) is not None:
+            self._discard_first_structure()
         if not error and not cancelled and not self._closing:
             # Keep this batch ahead of requests received while its folders were
             # being scanned. The existing sequential parser preserves this order
@@ -224,8 +299,7 @@ class FileLoadActions:
         elif cancelled and not self._closing:
             self.statusBar().showMessage('Cancelled folder discovery', 5000)
         progress.close();progress.deleteLater()
-        if loader.isRunning():loader.finished.connect(loader.deleteLater)
-        else:loader.deleteLater()
+        _release_loader(loader)
         self._start_next_file_import()
         if not self._closing and not cancelled:
             if error:
@@ -289,8 +363,7 @@ class FileLoadActions:
             self._file_load_active=None
             self._file_load_progress=None
             progress.close();progress.deleteLater()
-            if loader.isRunning():loader.finished.connect(loader.deleteLater)
-            else:loader.deleteLater()
+            _release_loader(loader)
         self._start_next_file_import()
         if error is not None:self._show_file_load_error(loader.filename,error)
 

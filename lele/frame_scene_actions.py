@@ -150,6 +150,8 @@ class FrameSceneActions:
         return current
 
     def _draw_scene_geometry(self, state):
+        analysis = getattr(self, '_bond_order_dialog', None)
+        self.renderer.bond_order_rows = analysis.canvas_rows(state) if analysis else []
         self.renderer.selected = list(state.selection)
         self.renderer.selected_image_positions = None if state.image_positions is None else list(state.image_positions)
         self.renderer.measured_segment = None
