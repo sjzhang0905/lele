@@ -9,48 +9,13 @@ from unittest.mock import patch
 
 started = time.perf_counter()
 sys.path.insert(0, os.getcwd())
-from PySide6.QtCore import QEvent, QObject, QTimer, Signal
-from PySide6.QtWidgets import QApplication, QWidget
+from PySide6.QtCore import QEvent, QObject, QTimer
+from PySide6.QtWidgets import QApplication
+from _egl_canvas import EglCanvas
 from lele.app import LELEWindow
 
-marks = {'imports_s': time.perf_counter() - started}
-
-
-class EglCanvas(QWidget):
-    """Real EGL renderer without a platform-invalid Qt offscreen native ID.
-
-    Qt offscreen does not provide an X11/Windows native drawable, so attaching
-    its synthetic winId to QVTK would report shader errors and invalidate the
-    render timing. Keep the real renderer/interactor and pipeline work here;
-    this benchmark does not measure native Windows QVTK embedding.
-    """
-    atomClick = Signal(float, float)
-    clearSelectionClick = Signal()
-    fragmentGestureBegin = Signal(str, float, float)
-    fragmentGestureMove = Signal(str, float, float)
-    fragmentGestureEnd = Signal(str)
-
-    def __init__(self, parent=None):
-        super().__init__(parent)
-        from vtkmodules.vtkRenderingCore import vtkRenderWindow, vtkRenderWindowInteractor
-        self.window = vtkRenderWindow()
-        self.window.SetOffScreenRendering(True)
-        self.window.SetSize(640, 480)
-        self.interactor = vtkRenderWindowInteractor()
-        self.interactor.SetRenderWindow(self.window)
-
-    def GetRenderWindow(self):
-        return self.window
-
-    def Initialize(self):
-        self.interactor.Initialize()
-
-    def TerminateApp(self):
-        self.interactor.TerminateApp()
-
-    def resizeEvent(self, event):
-        self.window.SetSize(max(1, self.width()), max(1, self.height()))
-        super().resizeEvent(event)
+queued = '--queued' in sys.argv[2:]
+marks = {'imports_s': time.perf_counter() - started, 'queued': queued}
 
 
 original_ensure = LELEWindow._ensure_3d_view
@@ -65,9 +30,35 @@ marks['constructed_s'] = time.perf_counter() - started
 temporary = tempfile.TemporaryDirectory()
 directory = Path(temporary.name)
 scenario = sys.argv[1] if len(sys.argv) > 1 else 'xyz'
-if scenario == 'xyz':
+if scenario in ('xyz', 'xyz_blank', 'xyz_title'):
     payload = '6\nStartup benchmark\nO 0 0 0\nH .96 0 0\nH -.24 .92 0\nC 3 0 0\nN 4.3 .3 0\nH 4.4 1.2 .2\n'
+    if scenario != 'xyz':
+        payload = payload.replace('Startup benchmark', '' if scenario == 'xyz_blank' else 'molecule_1.xyz - optimized (B3LYP/6-31G*)')
     paths = [directory / 'first.xyz', directory / 'second.xyz']
+elif scenario in ('cif','cif_sym'):
+    group = ('P 1', 1) if scenario == 'cif' else ('F m -3 m', 225)
+    payload = f'''data_rocksalt
+_cell_length_a 5.64
+_cell_length_b 5.64
+_cell_length_c 5.64
+_cell_angle_alpha 90
+_cell_angle_beta 90
+_cell_angle_gamma 90
+_space_group_name_H-M_alt '{group[0]}'
+_space_group_IT_number {group[1]}
+loop_
+_atom_site_label
+_atom_site_type_symbol
+_atom_site_fract_x
+_atom_site_fract_y
+_atom_site_fract_z
+_atom_site_occupancy
+Na1 Na 0 0 0 1
+Cl1 Cl .5 .5 .5 1
+'''
+    if scenario == 'cif':
+        payload += 'Na2 Na 0 .5 .5 1\nNa3 Na .5 0 .5 1\nNa4 Na .5 .5 0 1\nCl2 Cl .5 0 0 1\nCl3 Cl 0 .5 0 1\nCl4 Cl 0 0 .5 1\n'
+    paths = [directory / 'first.cif', directory / 'second.cif']
 elif scenario == 'poscar':
     payload = 'Startup benchmark\n1\n10 0 0\n0 10 0\n0 0 10\nO H C N\n1 3 1 1\nCartesian\n2 2 2\n2.96 2 2\n1.76 2.92 2\n6.4 3.2 2.2\n5 2 2\n6.3 2.3 2\n'
     paths = [directory / 'POSCAR', directory / 'CONTCAR']
@@ -105,8 +96,11 @@ def files():
         before = set(sys.modules)
         for number, path in enumerate(paths):
             begin = time.perf_counter()
-            window._open_path_now(path)
-            duration = time.perf_counter() - begin
+            if queued and number == 0:
+                duration = marks['displayed_s'] - marks['ready_s']
+            else:
+                window._open_path_now(path)
+                duration = time.perf_counter() - begin
             marks['first_file_s' if number == 0 else 'second_file_s'] = duration
             if window.doc is None or window.doc.path.resolve() != path.resolve():
                 raise RuntimeError('The benchmark file did not become the active document.')
@@ -114,6 +108,21 @@ def files():
                 marks['first_file_new_heavy_modules'] = sorted(
                     name for name in set(sys.modules) - before
                     if name.split('.')[0] in ('numpy', 'scipy', 'ase', 'vtkmodules', 'PIL'))
+                import hashlib
+                from vtkmodules.util.numpy_support import vtk_to_numpy
+                from vtkmodules.vtkRenderingCore import vtkWindowToImageFilter
+                capture = vtkWindowToImageFilter()
+                capture.SetInput(window.vtk.GetRenderWindow())
+                capture.ReadFrontBufferOff()
+                capture.ShouldRerenderOff()
+                capture.Update()
+                pixels = vtk_to_numpy(capture.GetOutput().GetPointData().GetScalars())
+                marks['rgb_sha256'] = hashlib.sha256(pixels.tobytes()).hexdigest()
+                marks['atoms'] = len(window.frame.symbols)
+                if pixels.max() == pixels.min():
+                    raise RuntimeError('First frame was blank.')
+        marks['ase_io_loaded'] = 'ase.io' in sys.modules
+        marks['scipy_loaded'] = 'scipy' in sys.modules
         marks['scenario'] = scenario
         marks['render_backend'] = window.vtk.GetRenderWindow().GetClassName()
         marks['opengl_supported'] = bool(window.vtk.GetRenderWindow().SupportsOpenGL())
@@ -133,9 +142,13 @@ def check():
         print(window._backend_loader.error or window._graphics_error, file=sys.stderr)
         app.exit(1)
     elif window._backend_state == 'ready':
+        marks.setdefault('ready_s', time.perf_counter() - started)
+        marks.setdefault('native_initialized_at_ready', window._vtk_initialized)
+        if queued:
+            if window.doc is None or getattr(window, '_file_load_active', None) is not None:
+                return
+            marks['displayed_s'] = time.perf_counter() - started
         timer.stop()
-        marks['ready_s'] = time.perf_counter() - started
-        marks['native_initialized_at_ready'] = window._vtk_initialized
         marks['first_file_dependencies_at_ready'] = {
             name: name in sys.modules for name in
             ('ase.io', 'ase.neighborlist', 'scipy.spatial', 'lele.orca_results',
@@ -147,6 +160,8 @@ timer = QTimer()
 timer.timeout.connect(check)
 timer.start(5)
 QTimer.singleShot(30000, lambda: app.exit(2))
+if queued:
+    window.open_paths([paths[0]])
 window.show()
 result = app.exec()
 temporary.cleanup()

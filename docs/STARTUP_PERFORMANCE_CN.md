@@ -1,6 +1,6 @@
 # 窗口先显示、随后自动预加载
 
-> 当前欢迎页和首个结构的对照计时、Windows 复测命令见 [v4.2.3 首次打开报告](../verification/v4.2.3/README.md)。本文保留 v1.1.0 的历史测量。大文件读取性能见 [v3.5.1 性能报告](PERFORMANCE_v3.5.1_CN.md)。
+> 普通 CIF 与 XYZ 的最新对照计时和 Windows 复测命令见 [v6.2.1 首次打开报告](LELE_v6.2.1_CN.md)。其他文件可参看 [v4.2.3 首次打开报告](../verification/v4.2.3/README.md)。本文保留 v1.1.0 的历史测量。大文件读取性能见 [v3.5.1 性能报告](PERFORMANCE_v3.5.1_CN.md)。
 
 本启动流程随 LELE 1.1.0 提供。
 

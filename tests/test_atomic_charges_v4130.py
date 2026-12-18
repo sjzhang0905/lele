@@ -53,7 +53,7 @@ def test_bader_quantity_requires_explicit_choice(tmp_path,kind):
     nb = header('Nb_sv','1.3D+1')
     oxygen = header('O','6.')
     opts = {'bader_mode': kind}
-    result = ['+0.750','-0.750']
+    result = ['+0.75','-0.75']
     if kind == 'combined':
         opts = {'potentials':[make(tmp_path,nb+oxygen,'POTCAR')]}
     elif kind == 'separate':
@@ -61,9 +61,9 @@ def test_bader_quantity_requires_explicit_choice(tmp_path,kind):
     elif kind == 'manual':
         opts['manual'] = 'Nb = 13, O=6'
     elif kind == 'population':
-        result = ['N=12.250','N=6.750']
+        result = ['N=12.25','N=6.75']
     elif kind == 'all':
-        result = ['+28.750','+1.250']
+        result = ['+28.75','+1.25']
     data = prepare_charges(f,acf,BADER,**opts)
     assert charge_labels(f.symbols,data) == result
     assert 'POMASS' not in repr(data)
@@ -82,7 +82,7 @@ def test_distinct_potentials_of_same_element_need_ordered_blocks(tmp_path):
         prepare_charges(f,acf,BADER,potentials=[pot])
     f.info.update(poscar_groups=[('Nb',1),('Nb',1)])
     data=prepare_charges(f,acf,BADER,potentials=[pot])
-    assert charge_labels(f.symbols,data)==['+0.750','-1.750']
+    assert charge_labels(f.symbols,data)==['+0.75','-1.75']
     with pytest.raises(ValueError,match='Missing ZVAL for O'):
         prepare_charges(frame(),acf,BADER,potentials=[pot])
 
@@ -150,8 +150,8 @@ def test_charge_order_follows_edits_and_new_atoms_are_unlabelled(tmp_path):
     reorder_atoms(f,[1,0])
     paste_atoms(f,Frame(['H'],[[0,0,0]]),[4,0,0])
     delete_selected_atoms(f,[1])
-    assert charge_labels(f.symbols, f.info) == ['-0.750','']
-    assert charge_labels(original.symbols,original.info)==['+0.750','-0.750']
+    assert charge_labels(f.symbols, f.info) == ['-0.75','']
+    assert charge_labels(original.symbols,original.info)==['+0.75','-0.75']
     f.symbols[0] = 'Fe'
     assert charge_labels(f.symbols, f.info) == ['', '']
 
@@ -183,14 +183,14 @@ def test_context_action_controls_preview_history_and_project(gui,tmp_path):
         next(a for a in menu.actions() if a.text()=='Associate atomic charges…').trigger()
     def labels():
         return [a.GetInput() for a in w.renderer._label_actors]
-    assert labels()==['+0.750','-0.750'] and w.label_combo.currentText()=='Charge'
+    assert labels()==['+0.75','-0.75'] and w.label_combo.currentText()=='Charge'
     assert w.frame.atom_appearance[0].color=='#992211'
     assert w.frame.energy_ev==-7. and w.frame.info['converter_charge']==1
     w.undo_edit()
     assert META not in w.frame.info and w.label_combo.currentText()=='Index (1..N)'
     assert w.frame.atom_appearance[0].label_mode=='None'
     w.redo_edit()
-    assert labels()==['+0.750','-0.750']
+    assert labels()==['+0.75','-0.75']
     scene=tmp_path/'saved.lele'
     save_project(scene,dict(documents=[dict(document=doc,options=w.render_options,frame_index=0)],current_document=0))
     acf.unlink()
@@ -204,7 +204,7 @@ def test_context_action_controls_preview_history_and_project(gui,tmp_path):
     gui.select([1])
     combo=w.atom_panel.label_combo
     combo.setCurrentIndex(combo.findData('Charge'))
-    assert labels()==['-0.750']
+    assert labels()==['-0.75']
 
 
 def test_static_opt_in_and_inactive_document(gui,tmp_path):
@@ -249,7 +249,7 @@ def test_boundary_copies_use_source_labels(gui, tmp_path):
     view=w.renderer.boundary_display
     assert len(w.renderer.label_indices)>2
     for i,actor in zip(w.renderer.label_indices,w.renderer._label_actors):
-        assert actor.GetInput()==['+0.750','-0.750'][view.source_indices[i]]
+        assert actor.GetInput()==['+0.75','-0.75'][view.source_indices[i]]
 
 
 @pytest.mark.parametrize('change_source', [True, False])

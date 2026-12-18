@@ -10,6 +10,10 @@ from PySide6.QtWidgets import QAbstractButton
 
 
 class DocumentViewActions:
+    def apply_to_all(self):
+        from .apply_display import apply_to_all
+        return apply_to_all(self)
+
     def _init_document_views(self):
         self._document_views = {}
         self._document_labels = {}
@@ -195,6 +199,10 @@ class DocumentViewActions:
             # until the first mouse gesture modifies the camera. Invalidate
             # its render caches explicitly while keeping the camera identity.
             camera.Modified()
+            state = getattr(self, '_document_views', {}).get(id(self.doc))
+            if state is not None and state.update_view_depth:
+                self.scene.ResetCameraClippingRange()
+                state.update_view_depth = False
             self._pending_view_camera = None
         elif request.fit_new_document:
             if not self._view_fit_pending:

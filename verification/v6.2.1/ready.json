@@ -1,0 +1,1177 @@
+{
+  "queued_at_launch": false,
+  "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "python": "3.12.16",
+  "conditions": "Fresh process per sample; Qt offscreen shell and real standalone VTK/EGL canvas; excludes Windows native QVTK embedding and bootstrap; OS filesystem cache not cleared; not a reboot benchmark.",
+  "repeats": 3,
+  "medians": {
+    "xyz": {
+      "baseline": {
+        "imports_s": 0.161486656004854,
+        "constructed_s": 0.27287591099593556,
+        "first_paint_s": 0.30596881099336315,
+        "welcome_paint_s": 0.3088797429954866,
+        "ready_s": 1.0102336119962274,
+        "first_file_s": 0.154903105001722,
+        "second_file_s": 0.0690458250028314,
+        "ready_plus_first_file_s": 1.1744075479946332
+      },
+      "current": {
+        "imports_s": 0.13936580399604281,
+        "constructed_s": 0.2660425950016361,
+        "first_paint_s": 0.29455866500211414,
+        "welcome_paint_s": 0.2966334180018748,
+        "ready_s": 0.9554512809991138,
+        "first_file_s": 0.09400642200489528,
+        "second_file_s": 0.05594038999697659,
+        "ready_plus_first_file_s": 1.049457703004009
+      }
+    },
+    "xyz_blank": {
+      "baseline": {
+        "imports_s": 0.1343903160013724,
+        "constructed_s": 0.2267835370003013,
+        "first_paint_s": 0.2856398520016228,
+        "welcome_paint_s": 0.28898858400498284,
+        "ready_s": 0.9911577500024578,
+        "first_file_s": 0.5728128170012496,
+        "second_file_s": 0.07312526099849492,
+        "ready_plus_first_file_s": 1.5690246200028923
+      },
+      "current": {
+        "imports_s": 0.12375808899378171,
+        "constructed_s": 0.21434411099471617,
+        "first_paint_s": 0.24216710699693067,
+        "welcome_paint_s": 0.24416548499721102,
+        "ready_s": 1.0450765619971207,
+        "first_file_s": 0.08832738400087692,
+        "second_file_s": 0.06873479800560744,
+        "ready_plus_first_file_s": 1.131651885996689
+      }
+    },
+    "xyz_title": {
+      "baseline": {
+        "imports_s": 0.1398086080007488,
+        "constructed_s": 0.2487485750025371,
+        "first_paint_s": 0.2765489559969865,
+        "welcome_paint_s": 0.27855336400534725,
+        "ready_s": 0.9517023469961714,
+        "first_file_s": 0.6124111370008904,
+        "second_file_s": 0.05658286000107182,
+        "ready_plus_first_file_s": 1.5608652620067005
+      },
+      "current": {
+        "imports_s": 0.15547976800007746,
+        "constructed_s": 0.25849971400020877,
+        "first_paint_s": 0.282521576002182,
+        "welcome_paint_s": 0.2844399739988148,
+        "ready_s": 0.9619037939992268,
+        "first_file_s": 0.0955120930011617,
+        "second_file_s": 0.05890087900479557,
+        "ready_plus_first_file_s": 1.0590406859992072
+      }
+    },
+    "cif": {
+      "baseline": {
+        "imports_s": 0.15855385400209343,
+        "constructed_s": 0.2692764020030154,
+        "first_paint_s": 0.299338989003445,
+        "welcome_paint_s": 0.30148482900403906,
+        "ready_s": 1.138255432000733,
+        "first_file_s": 0.6203258180030389,
+        "second_file_s": 0.10299679800664308,
+        "ready_plus_first_file_s": 1.8385015030071372
+      },
+      "current": {
+        "imports_s": 0.13961058199492982,
+        "constructed_s": 0.3491637620027177,
+        "first_paint_s": 0.3845181249998859,
+        "welcome_paint_s": 0.3868006710035843,
+        "ready_s": 1.0740894289992866,
+        "first_file_s": 0.11427355900377734,
+        "second_file_s": 0.08276192100311164,
+        "ready_plus_first_file_s": 1.188362988003064
+      }
+    },
+    "cif_sym": {
+      "baseline": {
+        "imports_s": 0.14419987099972786,
+        "constructed_s": 0.23994211199897109,
+        "first_paint_s": 0.33431214799929876,
+        "welcome_paint_s": 0.33888778000255115,
+        "ready_s": 0.9933682560003945,
+        "first_file_s": 0.6781214500006172,
+        "second_file_s": 0.09939084800134879,
+        "ready_plus_first_file_s": 1.6714897060010117
+      },
+      "current": {
+        "imports_s": 0.16805648100125836,
+        "constructed_s": 0.2790803300013067,
+        "first_paint_s": 0.3119470290039317,
+        "welcome_paint_s": 0.3140299650040106,
+        "ready_s": 1.020901119998598,
+        "first_file_s": 0.6762779499986209,
+        "second_file_s": 0.10130057400238002,
+        "ready_plus_first_file_s": 1.67311484599486
+      }
+    }
+  },
+  "runs": {
+    "xyz": {
+      "baseline": [
+        {
+          "imports_s": 0.161486656004854,
+          "queued": false,
+          "constructed_s": 0.27583078000316164,
+          "first_paint_s": 0.3200170310010435,
+          "welcome_paint_s": 0.3223048860018025,
+          "ready_s": 1.0999059260066133,
+          "native_initialized_at_ready": true,
+          "first_file_dependencies_at_ready": {
+            "ase.io": false,
+            "ase.neighborlist": false,
+            "scipy.spatial": false,
+            "lele.orca_results": false,
+            "lele.cp2k_results": false,
+            "lele.surface_rendering": false
+          },
+          "first_file_s": 0.154903105001722,
+          "rgb_sha256": "95c78449ef5cdfcfb0048c7d89d83a00f74d6e4aea710a1db24290f2b9a2f597",
+          "atoms": 6,
+          "second_file_s": 0.08297424799820874,
+          "ase_io_loaded": false,
+          "scipy_loaded": false,
+          "scenario": "xyz",
+          "render_backend": "vtkEGLRenderWindow",
+          "opengl_supported": true,
+          "ready_plus_first_file_s": 1.2548090310083353,
+          "selected_new_import_counts": {
+            "numpy": 0,
+            "scipy": 0,
+            "ase": 0,
+            "vtkmodules": 0,
+            "PIL": 0
+          }
+        },
+        {
+          "imports_s": 0.1706979069931549,
+          "queued": false,
+          "constructed_s": 0.27287591099593556,
+          "first_paint_s": 0.30596881099336315,
+          "welcome_paint_s": 0.3088797429954866,
+          "ready_s": 1.0102336119962274,
+          "native_initialized_at_ready": true,
+          "first_file_dependencies_at_ready": {
+            "ase.io": false,
+            "ase.neighborlist": false,
+            "scipy.spatial": false,
+            "lele.orca_results": false,
+            "lele.cp2k_results": false,
+            "lele.surface_rendering": false
+          },
+          "first_file_s": 0.1641739359984058,
+          "rgb_sha256": "95c78449ef5cdfcfb0048c7d89d83a00f74d6e4aea710a1db24290f2b9a2f597",
+          "atoms": 6,
+          "second_file_s": 0.0690458250028314,
+          "ase_io_loaded": false,
+          "scipy_loaded": false,
+          "scenario": "xyz",
+          "render_backend": "vtkEGLRenderWindow",
+          "opengl_supported": true,
+          "ready_plus_first_file_s": 1.1744075479946332,
+          "selected_new_import_counts": {
+            "numpy": 0,
+            "scipy": 0,
+            "ase": 0,
+            "vtkmodules": 0,
+            "PIL": 0
+          }
+        },
+        {
+          "imports_s": 0.13181711400102358,
+          "queued": false,
+          "constructed_s": 0.23285952400328824,
+          "first_paint_s": 0.25507044100231724,
+          "welcome_paint_s": 0.2568658840027638,
+          "ready_s": 0.8735636680066818,
+          "native_initialized_at_ready": true,
+          "first_file_dependencies_at_ready": {
+            "ase.io": false,
+            "ase.neighborlist": false,
+            "scipy.spatial": false,
+            "lele.orca_results": false,
+            "lele.cp2k_results": false,
+            "lele.surface_rendering": false
+          },
+          "first_file_s": 0.12082679900049698,
+          "rgb_sha256": "95c78449ef5cdfcfb0048c7d89d83a00f74d6e4aea710a1db24290f2b9a2f597",
+          "atoms": 6,
+          "second_file_s": 0.0574664939995273,
+          "ase_io_loaded": false,
+          "scipy_loaded": false,
+          "scenario": "xyz",
+          "render_backend": "vtkEGLRenderWindow",
+          "opengl_supported": true,
+          "ready_plus_first_file_s": 0.9943904670071788,
+          "selected_new_import_counts": {
+            "numpy": 0,
+            "scipy": 0,
+            "ase": 0,
+            "vtkmodules": 0,
+            "PIL": 0
+          }
+        }
+      ],
+      "current": [
+        {
+          "imports_s": 0.13936580399604281,
+          "queued": false,
+          "constructed_s": 0.23394813599588815,
+          "first_paint_s": 0.2650516020003124,
+          "welcome_paint_s": 0.26682880699809175,
+          "ready_s": 0.8783381639950676,
+          "native_initialized_at_ready": true,
+          "first_file_dependencies_at_ready": {
+            "ase.io": false,
+            "ase.neighborlist": false,
+            "scipy.spatial": false,
+            "lele.orca_results": false,
+            "lele.cp2k_results": false,
+            "lele.surface_rendering": false
+          },
+          "first_file_s": 0.09357707000162918,
+          "rgb_sha256": "95c78449ef5cdfcfb0048c7d89d83a00f74d6e4aea710a1db24290f2b9a2f597",
+          "atoms": 6,
+          "second_file_s": 0.06149396800174145,
+          "ase_io_loaded": false,
+          "scipy_loaded": false,
+          "scenario": "xyz",
+          "render_backend": "vtkEGLRenderWindow",
+          "opengl_supported": true,
+          "ready_plus_first_file_s": 0.9719152339966968,
+          "selected_new_import_counts": {
+            "numpy": 0,
+            "scipy": 0,
+            "ase": 0,
+            "vtkmodules": 0,
+            "PIL": 0
+          }
+        },
+        {
+          "imports_s": 0.14611212100135162,
+          "queued": false,
+          "constructed_s": 0.2660425950016361,
+          "first_paint_s": 0.29455866500211414,
+          "welcome_paint_s": 0.2966334180018748,
+          "ready_s": 1.0642839209976955,
+          "native_initialized_at_ready": true,
+          "first_file_dependencies_at_ready": {
+            "ase.io": false,
+            "ase.neighborlist": false,
+            "scipy.spatial": false,
+            "lele.orca_results": false,
+            "lele.cp2k_results": false,
+            "lele.surface_rendering": false
+          },
+          "first_file_s": 0.10361451599601423,
+          "rgb_sha256": "95c78449ef5cdfcfb0048c7d89d83a00f74d6e4aea710a1db24290f2b9a2f597",
+          "atoms": 6,
+          "second_file_s": 0.05594038999697659,
+          "ase_io_loaded": false,
+          "scipy_loaded": false,
+          "scenario": "xyz",
+          "render_backend": "vtkEGLRenderWindow",
+          "opengl_supported": true,
+          "ready_plus_first_file_s": 1.1678984369937098,
+          "selected_new_import_counts": {
+            "numpy": 0,
+            "scipy": 0,
+            "ase": 0,
+            "vtkmodules": 0,
+            "PIL": 0
+          }
+        },
+        {
+          "imports_s": 0.12079816599725746,
+          "queued": false,
+          "constructed_s": 0.2981140569972922,
+          "first_paint_s": 0.3217937149966019,
+          "welcome_paint_s": 0.3241973539988976,
+          "ready_s": 0.9554512809991138,
+          "native_initialized_at_ready": true,
+          "first_file_dependencies_at_ready": {
+            "ase.io": false,
+            "ase.neighborlist": false,
+            "scipy.spatial": false,
+            "lele.orca_results": false,
+            "lele.cp2k_results": false,
+            "lele.surface_rendering": false
+          },
+          "first_file_s": 0.09400642200489528,
+          "rgb_sha256": "95c78449ef5cdfcfb0048c7d89d83a00f74d6e4aea710a1db24290f2b9a2f597",
+          "atoms": 6,
+          "second_file_s": 0.05345923000277253,
+          "ase_io_loaded": false,
+          "scipy_loaded": false,
+          "scenario": "xyz",
+          "render_backend": "vtkEGLRenderWindow",
+          "opengl_supported": true,
+          "ready_plus_first_file_s": 1.049457703004009,
+          "selected_new_import_counts": {
+            "numpy": 0,
+            "scipy": 0,
+            "ase": 0,
+            "vtkmodules": 0,
+            "PIL": 0
+          }
+        }
+      ]
+    },
+    "xyz_blank": {
+      "baseline": [
+        {
+          "imports_s": 0.13810446500428952,
+          "queued": false,
+          "constructed_s": 0.2267835370003013,
+          "first_paint_s": 0.2856398520016228,
+          "welcome_paint_s": 0.28898858400498284,
+          "ready_s": 1.1408935350045795,
+          "native_initialized_at_ready": true,
+          "first_file_dependencies_at_ready": {
+            "ase.io": false,
+            "ase.neighborlist": false,
+            "scipy.spatial": false,
+            "lele.orca_results": false,
+            "lele.cp2k_results": false,
+            "lele.surface_rendering": false
+          },
+          "first_file_s": 0.5728128170012496,
+          "rgb_sha256": "95c78449ef5cdfcfb0048c7d89d83a00f74d6e4aea710a1db24290f2b9a2f597",
+          "atoms": 6,
+          "second_file_s": 0.056307156999537256,
+          "ase_io_loaded": true,
+          "scipy_loaded": true,
+          "scenario": "xyz_blank",
+          "render_backend": "vtkEGLRenderWindow",
+          "opengl_supported": true,
+          "ready_plus_first_file_s": 1.713706352005829,
+          "selected_new_import_counts": {
+            "numpy": 61,
+            "scipy": 355,
+            "ase": 55,
+            "vtkmodules": 0,
+            "PIL": 0
+          }
+        },
+        {
+          "imports_s": 0.1343903160013724,
+          "queued": false,
+          "constructed_s": 0.21270617499976652,
+          "first_paint_s": 0.2348785849972046,
+          "welcome_paint_s": 0.23693864599772496,
+          "ready_s": 0.9192955399994389,
+          "native_initialized_at_ready": true,
+          "first_file_dependencies_at_ready": {
+            "ase.io": false,
+            "ase.neighborlist": false,
+            "scipy.spatial": false,
+            "lele.orca_results": false,
+            "lele.cp2k_results": false,
+            "lele.surface_rendering": false
+          },
+          "first_file_s": 0.6497290800034534,
+          "rgb_sha256": "95c78449ef5cdfcfb0048c7d89d83a00f74d6e4aea710a1db24290f2b9a2f597",
+          "atoms": 6,
+          "second_file_s": 0.07312526099849492,
+          "ase_io_loaded": true,
+          "scipy_loaded": true,
+          "scenario": "xyz_blank",
+          "render_backend": "vtkEGLRenderWindow",
+          "opengl_supported": true,
+          "ready_plus_first_file_s": 1.5690246200028923,
+          "selected_new_import_counts": {
+            "numpy": 61,
+            "scipy": 355,
+            "ase": 55,
+            "vtkmodules": 0,
+            "PIL": 0
+          }
+        },
+        {
+          "imports_s": 0.13219126599869924,
+          "queued": false,
+          "constructed_s": 0.2792186500009848,
+          "first_paint_s": 0.31571431000338634,
+          "welcome_paint_s": 0.3177887030033162,
+          "ready_s": 0.9911577500024578,
+          "native_initialized_at_ready": true,
+          "first_file_dependencies_at_ready": {
+            "ase.io": false,
+            "ase.neighborlist": false,
+            "scipy.spatial": false,
+            "lele.orca_results": false,
+            "lele.cp2k_results": false,
+            "lele.surface_rendering": false
+          },
+          "first_file_s": 0.5687332960005733,
+          "rgb_sha256": "95c78449ef5cdfcfb0048c7d89d83a00f74d6e4aea710a1db24290f2b9a2f597",
+          "atoms": 6,
+          "second_file_s": 0.10146894000354223,
+          "ase_io_loaded": true,
+          "scipy_loaded": true,
+          "scenario": "xyz_blank",
+          "render_backend": "vtkEGLRenderWindow",
+          "opengl_supported": true,
+          "ready_plus_first_file_s": 1.559891046003031,
+          "selected_new_import_counts": {
+            "numpy": 61,
+            "scipy": 355,
+            "ase": 55,
+            "vtkmodules": 0,
+            "PIL": 0
+          }
+        }
+      ],
+      "current": [
+        {
+          "imports_s": 0.12220317099854583,
+          "queued": false,
+          "constructed_s": 0.20581771800061688,
+          "first_paint_s": 0.23388664500089362,
+          "welcome_paint_s": 0.2364185059996089,
+          "ready_s": 1.0450765619971207,
+          "native_initialized_at_ready": true,
+          "first_file_dependencies_at_ready": {
+            "ase.io": false,
+            "ase.neighborlist": false,
+            "scipy.spatial": false,
+            "lele.orca_results": false,
+            "lele.cp2k_results": false,
+            "lele.surface_rendering": false
+          },
+          "first_file_s": 0.08657532399956835,
+          "rgb_sha256": "95c78449ef5cdfcfb0048c7d89d83a00f74d6e4aea710a1db24290f2b9a2f597",
+          "atoms": 6,
+          "second_file_s": 0.07176833300036378,
+          "ase_io_loaded": false,
+          "scipy_loaded": false,
+          "scenario": "xyz_blank",
+          "render_backend": "vtkEGLRenderWindow",
+          "opengl_supported": true,
+          "ready_plus_first_file_s": 1.131651885996689,
+          "selected_new_import_counts": {
+            "numpy": 0,
+            "scipy": 0,
+            "ase": 0,
+            "vtkmodules": 0,
+            "PIL": 0
+          }
+        },
+        {
+          "imports_s": 0.12375808899378171,
+          "queued": false,
+          "constructed_s": 0.21434411099471617,
+          "first_paint_s": 0.24216710699693067,
+          "welcome_paint_s": 0.24416548499721102,
+          "ready_s": 0.8987438859985559,
+          "native_initialized_at_ready": true,
+          "first_file_dependencies_at_ready": {
+            "ase.io": false,
+            "ase.neighborlist": false,
+            "scipy.spatial": false,
+            "lele.orca_results": false,
+            "lele.cp2k_results": false,
+            "lele.surface_rendering": false
+          },
+          "first_file_s": 0.10090820000186795,
+          "rgb_sha256": "95c78449ef5cdfcfb0048c7d89d83a00f74d6e4aea710a1db24290f2b9a2f597",
+          "atoms": 6,
+          "second_file_s": 0.051957538998976815,
+          "ase_io_loaded": false,
+          "scipy_loaded": false,
+          "scenario": "xyz_blank",
+          "render_backend": "vtkEGLRenderWindow",
+          "opengl_supported": true,
+          "ready_plus_first_file_s": 0.9996520860004239,
+          "selected_new_import_counts": {
+            "numpy": 0,
+            "scipy": 0,
+            "ase": 0,
+            "vtkmodules": 0,
+            "PIL": 0
+          }
+        },
+        {
+          "imports_s": 0.15752333200362045,
+          "queued": false,
+          "constructed_s": 0.29652775899739936,
+          "first_paint_s": 0.3279921170033049,
+          "welcome_paint_s": 0.3308104000025196,
+          "ready_s": 1.1030439520036452,
+          "native_initialized_at_ready": true,
+          "first_file_dependencies_at_ready": {
+            "ase.io": false,
+            "ase.neighborlist": false,
+            "scipy.spatial": false,
+            "lele.orca_results": false,
+            "lele.cp2k_results": false,
+            "lele.surface_rendering": false
+          },
+          "first_file_s": 0.08832738400087692,
+          "rgb_sha256": "95c78449ef5cdfcfb0048c7d89d83a00f74d6e4aea710a1db24290f2b9a2f597",
+          "atoms": 6,
+          "second_file_s": 0.06873479800560744,
+          "ase_io_loaded": false,
+          "scipy_loaded": false,
+          "scenario": "xyz_blank",
+          "render_backend": "vtkEGLRenderWindow",
+          "opengl_supported": true,
+          "ready_plus_first_file_s": 1.1913713360045222,
+          "selected_new_import_counts": {
+            "numpy": 0,
+            "scipy": 0,
+            "ase": 0,
+            "vtkmodules": 0,
+            "PIL": 0
+          }
+        }
+      ]
+    },
+    "xyz_title": {
+      "baseline": [
+        {
+          "imports_s": 0.1398086080007488,
+          "queued": false,
+          "constructed_s": 0.2349032569982228,
+          "first_paint_s": 0.39941755600011675,
+          "welcome_paint_s": 0.4033200609992491,
+          "ready_s": 1.0818462649986031,
+          "native_initialized_at_ready": true,
+          "first_file_dependencies_at_ready": {
+            "ase.io": false,
+            "ase.neighborlist": false,
+            "scipy.spatial": false,
+            "lele.orca_results": false,
+            "lele.cp2k_results": false,
+            "lele.surface_rendering": false
+          },
+          "first_file_s": 0.6286435459987842,
+          "rgb_sha256": "95c78449ef5cdfcfb0048c7d89d83a00f74d6e4aea710a1db24290f2b9a2f597",
+          "atoms": 6,
+          "second_file_s": 0.08252210800128523,
+          "ase_io_loaded": true,
+          "scipy_loaded": true,
+          "scenario": "xyz_title",
+          "render_backend": "vtkEGLRenderWindow",
+          "opengl_supported": true,
+          "ready_plus_first_file_s": 1.7104898109973874,
+          "selected_new_import_counts": {
+            "numpy": 61,
+            "scipy": 355,
+            "ase": 55,
+            "vtkmodules": 0,
+            "PIL": 0
+          }
+        },
+        {
+          "imports_s": 0.14269639399572043,
+          "queued": false,
+          "constructed_s": 0.255099074995087,
+          "first_paint_s": 0.2765489559969865,
+          "welcome_paint_s": 0.2782266909998725,
+          "ready_s": 0.9517023469961714,
+          "native_initialized_at_ready": true,
+          "first_file_dependencies_at_ready": {
+            "ase.io": false,
+            "ase.neighborlist": false,
+            "scipy.spatial": false,
+            "lele.orca_results": false,
+            "lele.cp2k_results": false,
+            "lele.surface_rendering": false
+          },
+          "first_file_s": 0.48824752400105353,
+          "rgb_sha256": "95c78449ef5cdfcfb0048c7d89d83a00f74d6e4aea710a1db24290f2b9a2f597",
+          "atoms": 6,
+          "second_file_s": 0.05658286000107182,
+          "ase_io_loaded": true,
+          "scipy_loaded": true,
+          "scenario": "xyz_title",
+          "render_backend": "vtkEGLRenderWindow",
+          "opengl_supported": true,
+          "ready_plus_first_file_s": 1.439949870997225,
+          "selected_new_import_counts": {
+            "numpy": 61,
+            "scipy": 355,
+            "ase": 55,
+            "vtkmodules": 0,
+            "PIL": 0
+          }
+        },
+        {
+          "imports_s": 0.1375499670029967,
+          "queued": false,
+          "constructed_s": 0.2487485750025371,
+          "first_paint_s": 0.27623073699942324,
+          "welcome_paint_s": 0.27855336400534725,
+          "ready_s": 0.9484541250058101,
+          "native_initialized_at_ready": true,
+          "first_file_dependencies_at_ready": {
+            "ase.io": false,
+            "ase.neighborlist": false,
+            "scipy.spatial": false,
+            "lele.orca_results": false,
+            "lele.cp2k_results": false,
+            "lele.surface_rendering": false
+          },
+          "first_file_s": 0.6124111370008904,
+          "rgb_sha256": "95c78449ef5cdfcfb0048c7d89d83a00f74d6e4aea710a1db24290f2b9a2f597",
+          "atoms": 6,
+          "second_file_s": 0.053954048999003135,
+          "ase_io_loaded": true,
+          "scipy_loaded": true,
+          "scenario": "xyz_title",
+          "render_backend": "vtkEGLRenderWindow",
+          "opengl_supported": true,
+          "ready_plus_first_file_s": 1.5608652620067005,
+          "selected_new_import_counts": {
+            "numpy": 61,
+            "scipy": 355,
+            "ase": 55,
+            "vtkmodules": 0,
+            "PIL": 0
+          }
+        }
+      ],
+      "current": [
+        {
+          "imports_s": 0.1802333270024974,
+          "queued": false,
+          "constructed_s": 0.2809828399986145,
+          "first_paint_s": 0.3103763079998316,
+          "welcome_paint_s": 0.3122788219989161,
+          "ready_s": 0.9675578809983563,
+          "native_initialized_at_ready": true,
+          "first_file_dependencies_at_ready": {
+            "ase.io": false,
+            "ase.neighborlist": false,
+            "scipy.spatial": false,
+            "lele.orca_results": false,
+            "lele.cp2k_results": false,
+            "lele.surface_rendering": false
+          },
+          "first_file_s": 0.0955120930011617,
+          "rgb_sha256": "95c78449ef5cdfcfb0048c7d89d83a00f74d6e4aea710a1db24290f2b9a2f597",
+          "atoms": 6,
+          "second_file_s": 0.05105348999495618,
+          "ase_io_loaded": false,
+          "scipy_loaded": false,
+          "scenario": "xyz_title",
+          "render_backend": "vtkEGLRenderWindow",
+          "opengl_supported": true,
+          "ready_plus_first_file_s": 1.063069973999518,
+          "selected_new_import_counts": {
+            "numpy": 0,
+            "scipy": 0,
+            "ase": 0,
+            "vtkmodules": 0,
+            "PIL": 0
+          }
+        },
+        {
+          "imports_s": 0.15547976800007746,
+          "queued": false,
+          "constructed_s": 0.25849971400020877,
+          "first_paint_s": 0.282521576002182,
+          "welcome_paint_s": 0.2844399739988148,
+          "ready_s": 0.9461799040000187,
+          "native_initialized_at_ready": true,
+          "first_file_dependencies_at_ready": {
+            "ase.io": false,
+            "ase.neighborlist": false,
+            "scipy.spatial": false,
+            "lele.orca_results": false,
+            "lele.cp2k_results": false,
+            "lele.surface_rendering": false
+          },
+          "first_file_s": 0.08205684799759183,
+          "rgb_sha256": "95c78449ef5cdfcfb0048c7d89d83a00f74d6e4aea710a1db24290f2b9a2f597",
+          "atoms": 6,
+          "second_file_s": 0.05890087900479557,
+          "ase_io_loaded": false,
+          "scipy_loaded": false,
+          "scenario": "xyz_title",
+          "render_backend": "vtkEGLRenderWindow",
+          "opengl_supported": true,
+          "ready_plus_first_file_s": 1.0282367519976106,
+          "selected_new_import_counts": {
+            "numpy": 0,
+            "scipy": 0,
+            "ase": 0,
+            "vtkmodules": 0,
+            "PIL": 0
+          }
+        },
+        {
+          "imports_s": 0.12431764099892462,
+          "queued": false,
+          "constructed_s": 0.2208318299963139,
+          "first_paint_s": 0.24598027899628505,
+          "welcome_paint_s": 0.24788748999708332,
+          "ready_s": 0.9619037939992268,
+          "native_initialized_at_ready": true,
+          "first_file_dependencies_at_ready": {
+            "ase.io": false,
+            "ase.neighborlist": false,
+            "scipy.spatial": false,
+            "lele.orca_results": false,
+            "lele.cp2k_results": false,
+            "lele.surface_rendering": false
+          },
+          "first_file_s": 0.09713689199998043,
+          "rgb_sha256": "95c78449ef5cdfcfb0048c7d89d83a00f74d6e4aea710a1db24290f2b9a2f597",
+          "atoms": 6,
+          "second_file_s": 0.07257093500084011,
+          "ase_io_loaded": false,
+          "scipy_loaded": false,
+          "scenario": "xyz_title",
+          "render_backend": "vtkEGLRenderWindow",
+          "opengl_supported": true,
+          "ready_plus_first_file_s": 1.0590406859992072,
+          "selected_new_import_counts": {
+            "numpy": 0,
+            "scipy": 0,
+            "ase": 0,
+            "vtkmodules": 0,
+            "PIL": 0
+          }
+        }
+      ]
+    },
+    "cif": {
+      "baseline": [
+        {
+          "imports_s": 0.26086188599583693,
+          "queued": false,
+          "constructed_s": 0.35045139599969843,
+          "first_paint_s": 0.3781531989952782,
+          "welcome_paint_s": 0.3798983759988914,
+          "ready_s": 1.138255432000733,
+          "native_initialized_at_ready": true,
+          "first_file_dependencies_at_ready": {
+            "ase.io": false,
+            "ase.neighborlist": false,
+            "scipy.spatial": false,
+            "lele.orca_results": false,
+            "lele.cp2k_results": false,
+            "lele.surface_rendering": false
+          },
+          "first_file_s": 0.8173146109984373,
+          "rgb_sha256": "92548d070c71642ddad7f13c6297eaabf4d9a7a0ac363e79581668b21c6e1889",
+          "atoms": 8,
+          "second_file_s": 0.11792096700082766,
+          "ase_io_loaded": true,
+          "scipy_loaded": true,
+          "scenario": "cif",
+          "render_backend": "vtkEGLRenderWindow",
+          "opengl_supported": true,
+          "ready_plus_first_file_s": 1.9555700429991703,
+          "selected_new_import_counts": {
+            "numpy": 61,
+            "scipy": 355,
+            "ase": 54,
+            "vtkmodules": 0,
+            "PIL": 0
+          }
+        },
+        {
+          "imports_s": 0.13423556400084635,
+          "queued": false,
+          "constructed_s": 0.23935050599538954,
+          "first_paint_s": 0.2658167589979712,
+          "welcome_paint_s": 0.26780844700260786,
+          "ready_s": 1.1002173590022721,
+          "native_initialized_at_ready": true,
+          "first_file_dependencies_at_ready": {
+            "ase.io": false,
+            "ase.neighborlist": false,
+            "scipy.spatial": false,
+            "lele.orca_results": false,
+            "lele.cp2k_results": false,
+            "lele.surface_rendering": false
+          },
+          "first_file_s": 0.5970208340004319,
+          "rgb_sha256": "92548d070c71642ddad7f13c6297eaabf4d9a7a0ac363e79581668b21c6e1889",
+          "atoms": 8,
+          "second_file_s": 0.10299679800664308,
+          "ase_io_loaded": true,
+          "scipy_loaded": true,
+          "scenario": "cif",
+          "render_backend": "vtkEGLRenderWindow",
+          "opengl_supported": true,
+          "ready_plus_first_file_s": 1.697238193002704,
+          "selected_new_import_counts": {
+            "numpy": 61,
+            "scipy": 355,
+            "ase": 54,
+            "vtkmodules": 0,
+            "PIL": 0
+          }
+        },
+        {
+          "imports_s": 0.15855385400209343,
+          "queued": false,
+          "constructed_s": 0.2692764020030154,
+          "first_paint_s": 0.299338989003445,
+          "welcome_paint_s": 0.30148482900403906,
+          "ready_s": 1.2181756850040983,
+          "native_initialized_at_ready": true,
+          "first_file_dependencies_at_ready": {
+            "ase.io": false,
+            "ase.neighborlist": false,
+            "scipy.spatial": false,
+            "lele.orca_results": false,
+            "lele.cp2k_results": false,
+            "lele.surface_rendering": false
+          },
+          "first_file_s": 0.6203258180030389,
+          "rgb_sha256": "92548d070c71642ddad7f13c6297eaabf4d9a7a0ac363e79581668b21c6e1889",
+          "atoms": 8,
+          "second_file_s": 0.09757587700005388,
+          "ase_io_loaded": true,
+          "scipy_loaded": true,
+          "scenario": "cif",
+          "render_backend": "vtkEGLRenderWindow",
+          "opengl_supported": true,
+          "ready_plus_first_file_s": 1.8385015030071372,
+          "selected_new_import_counts": {
+            "numpy": 61,
+            "scipy": 355,
+            "ase": 54,
+            "vtkmodules": 0,
+            "PIL": 0
+          }
+        }
+      ],
+      "current": [
+        {
+          "imports_s": 0.13529850100167096,
+          "queued": false,
+          "constructed_s": 0.23460201499983668,
+          "first_paint_s": 0.2669612590034376,
+          "welcome_paint_s": 0.2692234640053357,
+          "ready_s": 0.9208066900027916,
+          "native_initialized_at_ready": true,
+          "first_file_dependencies_at_ready": {
+            "ase.io": false,
+            "ase.neighborlist": false,
+            "scipy.spatial": false,
+            "lele.orca_results": false,
+            "lele.cp2k_results": false,
+            "lele.surface_rendering": false
+          },
+          "first_file_s": 0.11095350699906703,
+          "rgb_sha256": "92548d070c71642ddad7f13c6297eaabf4d9a7a0ac363e79581668b21c6e1889",
+          "atoms": 8,
+          "second_file_s": 0.07710227499774192,
+          "ase_io_loaded": false,
+          "scipy_loaded": false,
+          "scenario": "cif",
+          "render_backend": "vtkEGLRenderWindow",
+          "opengl_supported": true,
+          "ready_plus_first_file_s": 1.0317601970018586,
+          "selected_new_import_counts": {
+            "numpy": 0,
+            "scipy": 0,
+            "ase": 0,
+            "vtkmodules": 0,
+            "PIL": 0
+          }
+        },
+        {
+          "imports_s": 0.14232613000058336,
+          "queued": false,
+          "constructed_s": 0.3491637620027177,
+          "first_paint_s": 0.3845181249998859,
+          "welcome_paint_s": 0.3868006710035843,
+          "ready_s": 1.0740894289992866,
+          "native_initialized_at_ready": true,
+          "first_file_dependencies_at_ready": {
+            "ase.io": false,
+            "ase.neighborlist": false,
+            "scipy.spatial": false,
+            "lele.orca_results": false,
+            "lele.cp2k_results": false,
+            "lele.surface_rendering": false
+          },
+          "first_file_s": 0.11427355900377734,
+          "rgb_sha256": "92548d070c71642ddad7f13c6297eaabf4d9a7a0ac363e79581668b21c6e1889",
+          "atoms": 8,
+          "second_file_s": 0.08276192100311164,
+          "ase_io_loaded": false,
+          "scipy_loaded": false,
+          "scenario": "cif",
+          "render_backend": "vtkEGLRenderWindow",
+          "opengl_supported": true,
+          "ready_plus_first_file_s": 1.188362988003064,
+          "selected_new_import_counts": {
+            "numpy": 0,
+            "scipy": 0,
+            "ase": 0,
+            "vtkmodules": 0,
+            "PIL": 0
+          }
+        },
+        {
+          "imports_s": 0.13961058199492982,
+          "queued": false,
+          "constructed_s": 0.3790428419961245,
+          "first_paint_s": 0.4112364669999806,
+          "welcome_paint_s": 0.41425109499687096,
+          "ready_s": 1.2985440039992682,
+          "native_initialized_at_ready": true,
+          "first_file_dependencies_at_ready": {
+            "ase.io": false,
+            "ase.neighborlist": false,
+            "scipy.spatial": false,
+            "lele.orca_results": false,
+            "lele.cp2k_results": false,
+            "lele.surface_rendering": false
+          },
+          "first_file_s": 0.21766704000037862,
+          "rgb_sha256": "92548d070c71642ddad7f13c6297eaabf4d9a7a0ac363e79581668b21c6e1889",
+          "atoms": 8,
+          "second_file_s": 0.14426017100049648,
+          "ase_io_loaded": false,
+          "scipy_loaded": false,
+          "scenario": "cif",
+          "render_backend": "vtkEGLRenderWindow",
+          "opengl_supported": true,
+          "ready_plus_first_file_s": 1.5162110439996468,
+          "selected_new_import_counts": {
+            "numpy": 0,
+            "scipy": 0,
+            "ase": 0,
+            "vtkmodules": 0,
+            "PIL": 0
+          }
+        }
+      ]
+    },
+    "cif_sym": {
+      "baseline": [
+        {
+          "imports_s": 0.14419987099972786,
+          "queued": false,
+          "constructed_s": 0.23994211199897109,
+          "first_paint_s": 0.33431214799929876,
+          "welcome_paint_s": 0.3389044110008399,
+          "ready_s": 1.2045428100027493,
+          "native_initialized_at_ready": true,
+          "first_file_dependencies_at_ready": {
+            "ase.io": false,
+            "ase.neighborlist": false,
+            "scipy.spatial": false,
+            "lele.orca_results": false,
+            "lele.cp2k_results": false,
+            "lele.surface_rendering": false
+          },
+          "first_file_s": 0.7490848150046077,
+          "rgb_sha256": "92548d070c71642ddad7f13c6297eaabf4d9a7a0ac363e79581668b21c6e1889",
+          "atoms": 8,
+          "second_file_s": 0.14124923900089925,
+          "ase_io_loaded": true,
+          "scipy_loaded": true,
+          "scenario": "cif_sym",
+          "render_backend": "vtkEGLRenderWindow",
+          "opengl_supported": true,
+          "ready_plus_first_file_s": 1.953627625007357,
+          "selected_new_import_counts": {
+            "numpy": 61,
+            "scipy": 355,
+            "ase": 54,
+            "vtkmodules": 0,
+            "PIL": 0
+          }
+        },
+        {
+          "imports_s": 0.13451179500407306,
+          "queued": false,
+          "constructed_s": 0.2296882650043699,
+          "first_paint_s": 0.256202871001733,
+          "welcome_paint_s": 0.2586377160041593,
+          "ready_s": 0.9112351080038934,
+          "native_initialized_at_ready": true,
+          "first_file_dependencies_at_ready": {
+            "ase.io": false,
+            "ase.neighborlist": false,
+            "scipy.spatial": false,
+            "lele.orca_results": false,
+            "lele.cp2k_results": false,
+            "lele.surface_rendering": false
+          },
+          "first_file_s": 0.6473115080007119,
+          "rgb_sha256": "92548d070c71642ddad7f13c6297eaabf4d9a7a0ac363e79581668b21c6e1889",
+          "atoms": 8,
+          "second_file_s": 0.09939084800134879,
+          "ase_io_loaded": true,
+          "scipy_loaded": true,
+          "scenario": "cif_sym",
+          "render_backend": "vtkEGLRenderWindow",
+          "opengl_supported": true,
+          "ready_plus_first_file_s": 1.5585466160046053,
+          "selected_new_import_counts": {
+            "numpy": 61,
+            "scipy": 355,
+            "ase": 54,
+            "vtkmodules": 0,
+            "PIL": 0
+          }
+        },
+        {
+          "imports_s": 0.1622589339967817,
+          "queued": false,
+          "constructed_s": 0.31003151000186335,
+          "first_paint_s": 0.33672911999747157,
+          "welcome_paint_s": 0.33888778000255115,
+          "ready_s": 0.9933682560003945,
+          "native_initialized_at_ready": true,
+          "first_file_dependencies_at_ready": {
+            "ase.io": false,
+            "ase.neighborlist": false,
+            "scipy.spatial": false,
+            "lele.orca_results": false,
+            "lele.cp2k_results": false,
+            "lele.surface_rendering": false
+          },
+          "first_file_s": 0.6781214500006172,
+          "rgb_sha256": "92548d070c71642ddad7f13c6297eaabf4d9a7a0ac363e79581668b21c6e1889",
+          "atoms": 8,
+          "second_file_s": 0.09681149300013203,
+          "ase_io_loaded": true,
+          "scipy_loaded": true,
+          "scenario": "cif_sym",
+          "render_backend": "vtkEGLRenderWindow",
+          "opengl_supported": true,
+          "ready_plus_first_file_s": 1.6714897060010117,
+          "selected_new_import_counts": {
+            "numpy": 61,
+            "scipy": 355,
+            "ase": 54,
+            "vtkmodules": 0,
+            "PIL": 0
+          }
+        }
+      ],
+      "current": [
+        {
+          "imports_s": 0.1817451160022756,
+          "queued": false,
+          "constructed_s": 0.3039711660021567,
+          "first_paint_s": 0.3435674799984554,
+          "welcome_paint_s": 0.34645588800049154,
+          "ready_s": 1.1058091469967621,
+          "native_initialized_at_ready": true,
+          "first_file_dependencies_at_ready": {
+            "ase.io": false,
+            "ase.neighborlist": false,
+            "scipy.spatial": false,
+            "lele.orca_results": false,
+            "lele.cp2k_results": false,
+            "lele.surface_rendering": false
+          },
+          "first_file_s": 0.5673056989980978,
+          "rgb_sha256": "92548d070c71642ddad7f13c6297eaabf4d9a7a0ac363e79581668b21c6e1889",
+          "atoms": 8,
+          "second_file_s": 0.10130057400238002,
+          "ase_io_loaded": true,
+          "scipy_loaded": true,
+          "scenario": "cif_sym",
+          "render_backend": "vtkEGLRenderWindow",
+          "opengl_supported": true,
+          "ready_plus_first_file_s": 1.67311484599486,
+          "selected_new_import_counts": {
+            "numpy": 61,
+            "scipy": 355,
+            "ase": 49,
+            "vtkmodules": 0,
+            "PIL": 0
+          }
+        },
+        {
+          "imports_s": 0.13473070500185713,
+          "queued": false,
+          "constructed_s": 0.24658670100325253,
+          "first_paint_s": 0.26996759800385917,
+          "welcome_paint_s": 0.2718538280023495,
+          "ready_s": 1.020901119998598,
+          "native_initialized_at_ready": true,
+          "first_file_dependencies_at_ready": {
+            "ase.io": false,
+            "ase.neighborlist": false,
+            "scipy.spatial": false,
+            "lele.orca_results": false,
+            "lele.cp2k_results": false,
+            "lele.surface_rendering": false
+          },
+          "first_file_s": 0.700899761999608,
+          "rgb_sha256": "92548d070c71642ddad7f13c6297eaabf4d9a7a0ac363e79581668b21c6e1889",
+          "atoms": 8,
+          "second_file_s": 0.1021722720033722,
+          "ase_io_loaded": true,
+          "scipy_loaded": true,
+          "scenario": "cif_sym",
+          "render_backend": "vtkEGLRenderWindow",
+          "opengl_supported": true,
+          "ready_plus_first_file_s": 1.721800881998206,
+          "selected_new_import_counts": {
+            "numpy": 61,
+            "scipy": 355,
+            "ase": 49,
+            "vtkmodules": 0,
+            "PIL": 0
+          }
+        },
+        {
+          "imports_s": 0.16805648100125836,
+          "queued": false,
+          "constructed_s": 0.2790803300013067,
+          "first_paint_s": 0.3119470290039317,
+          "welcome_paint_s": 0.3140299650040106,
+          "ready_s": 0.9908708520015352,
+          "native_initialized_at_ready": true,
+          "first_file_dependencies_at_ready": {
+            "ase.io": false,
+            "ase.neighborlist": false,
+            "scipy.spatial": false,
+            "lele.orca_results": false,
+            "lele.cp2k_results": false,
+            "lele.surface_rendering": false
+          },
+          "first_file_s": 0.6762779499986209,
+          "rgb_sha256": "92548d070c71642ddad7f13c6297eaabf4d9a7a0ac363e79581668b21c6e1889",
+          "atoms": 8,
+          "second_file_s": 0.09808182700362522,
+          "ase_io_loaded": true,
+          "scipy_loaded": true,
+          "scenario": "cif_sym",
+          "render_backend": "vtkEGLRenderWindow",
+          "opengl_supported": true,
+          "ready_plus_first_file_s": 1.6671488020001561,
+          "selected_new_import_counts": {
+            "numpy": 61,
+            "scipy": 355,
+            "ase": 49,
+            "vtkmodules": 0,
+            "PIL": 0
+          }
+        }
+      ]
+    }
+  },
+  "versions": {
+    "baseline": "6.2.0",
+    "current": "6.2.1"
+  },
+  "method": "median in seconds, fresh process for every sample",
+  "metric": "first_file_s"
+}

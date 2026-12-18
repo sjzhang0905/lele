@@ -63,12 +63,22 @@ class GaussianShell:
                     for a,w in zip(self.exponents,weights) for b,v in zip(self.exponents,weights))
         if not np.isfinite(overlap) or overlap<=0: raise ValueError('Invalid Gaussian contraction normalization.')
         radial=sum(w*np.exp(-a*r2) for a,w in zip(self.exponents,weights))/sqrt(overlap)
+        if self.angular_momentum == 0:
+            return radial[:,None]
+        if self.angular_momentum == 1:
+            return radial[:,None]*delta
         reference_norm=polynomial_overlap(reference,2.)
         values=[]
         # Homogeneous same-l polynomials share the radial factor; their
         # relative normalization is independent of the primitive exponent.
         for poly in polynomials:
-            angular=sum(c*np.prod(delta**np.asarray(p),axis=1) for p,c in poly.items())
+            angular = 0.
+            for powers, coefficient in poly.items():
+                term = coefficient
+                for axis, power in enumerate(powers):
+                    for _ in range(power):
+                        term = term * delta[:,axis]
+                angular = angular + term
             factor=sqrt(reference_norm/polynomial_overlap(poly,2.))
             values.append(radial*angular*factor)
         return np.asarray(values).T

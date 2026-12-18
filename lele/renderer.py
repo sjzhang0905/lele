@@ -295,6 +295,12 @@ class MoleculeRenderer(CrystalRendering):
         if self._length_segments:
             from .bond_length_labels import add_length_labels
             add_length_labels(self, self._length_segments)
+        orders = getattr(self, 'bond_order_rows', ())
+        if orders and not boundary and all(0 <= i < j < len(frame.symbols) or
+                                            0 <= j < i < len(frame.symbols) for i,j,_ in orders):
+            from .bond_length_labels import add_length_labels
+            add_length_labels(self, [(frame.positions[i],frame.positions[j]) for i,j,_ in orders],
+                              values=[v for _,_,v in orders])
         if self.options.hydrogen_bonds or frame.hbond_added:
             self._hydrogen_bonds(frame, automatic=self.options.hydrogen_bonds)
         if frame.info.get('neb_path_guides') or frame.info.get('neb_cell_lines'):

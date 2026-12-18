@@ -178,7 +178,25 @@ def _read_spins(reader, dims, path, budget):
     return names, np.stack(energy), np.stack(occupations), tuple(tables), spinor
 
 
-def read_bands(poscar, kpoints, procar, *, fermi=None, outcar=None, max_values=None):
+def loaded_structure(frame):
+    """Keep a detached reference in PROCAR order, without volumes or UI state."""
+    from .atom_indices import source_order
+    from .core import Frame
+    order = source_order(frame)
+    n = len(frame.symbols)
+    if (len(order) != n or any(not isinstance(i, (int, np.integer)) for i in order)
+            or sorted(order) != list(range(n))):
+        raise ValueError('The original PROCAR atom order is no longer available.')
+    if (not all(frame.pbc) or not np.isfinite(frame.cell).all()
+            or not np.isfinite(frame.positions).all() or abs(np.linalg.det(frame.cell)) < 1.e-10):
+        raise ValueError('A finite three-dimensional VASP structure is required.')
+    indices = np.argsort(order)
+    return Frame([frame.symbols[i] for i in indices], frame.positions[indices],
+                 frame.cell.copy(), tuple(frame.pbc),
+                 info={'poscar_scale': frame.info.get('poscar_scale', 1.)})
+
+
+def read_bands(poscar, kpoints, procar, *, fermi=None, outcar=None, max_values=None, structure=None):
     """Require the actual line-mode run rather than a grid with guessed connections."""
     poscar, kpoints, procar = map(Path, (poscar, kpoints, procar))
     budget = scalar_limit() if max_values is None else max_values
@@ -198,8 +216,11 @@ def read_bands(poscar, kpoints, procar, *, fermi=None, outcar=None, max_values=N
             raise ValueError('Invalid dimensions or truncated PROCAR.')
         if nk*nb*(24+ni) + 20*nk + 16*ni > budget:
             raise MemoryError('PROCAR dimensions exceed the memory budget.')
-        frame = paired_poscar(poscar, ni, 'PROCAR')
-        path = read_path(kpoints, frame.cell, nk, poscar)
+        frame = paired_poscar(poscar, ni, 'PROCAR') if structure is None else structure
+        if len(frame.symbols) != ni:
+            raise ValueError(f'PROCAR has {ni} ions, loaded structure has {len(frame.symbols)}.')
+        path = read_path(kpoints, frame.cell, nk, poscar if structure is None else None,
+                         loaded_scale=frame.info.get('poscar_scale', 1.))
         ef = get_fermi(frame, fermi, outcar)
         blocks = _read_spins(reader, dims, path, budget)
     return Bands(poscar, kpoints, procar, frame, path, *blocks, ef, outcar)

@@ -63,6 +63,14 @@ def apply(window, *, swap=None, distance=DISPLACEMENT):
     window._pause_selection_playback()
     window._record_undo()
     frame.positions[:] = positions
+    if swap is not None:
+        # Ordinary edits can freeze the topology. A site exchange changes
+        # neighbours and image offsets, including any incident manual bonds.
+        frame.bond_snapshot = frame.periodic_bond_snapshot = None
+        for overrides in (frame.bond_added, frame.bond_removed, frame.hbond_removed):
+            overrides.difference_update([p for p in overrides if a in p or b in p])
+        frame.hbond_added = {p: shift for p, shift in frame.hbond_added.items()
+                             if a not in p and b not in p}
     window.doc.modified = True
     window._refresh_after_geometry_edit()
     window.statusBar().showMessage(message + ' Ctrl+Z to undo.', 6000)

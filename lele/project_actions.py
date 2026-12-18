@@ -59,6 +59,13 @@ class ProjectActions:
                 alignment_enabled=id(document) in self._aligned_documents,
                 geometry_parameters=self._geometry_parameters.get(id(document), []),
                 vibration_references={ai:frame for (di, ai), frame in self._vibration_references.items() if di == index}))
+            if view.bond_order_tables:
+                entries[-1]['bond_order_tables'] = view.bond_order_tables
+            if view.state_source is not None:
+                owner = view.state_source()
+                source_index = next((j for j,d in enumerate(self.documents) if d is owner),None)
+                if source_index is not None:
+                    entries[-1]['state_source_index'] = source_index
         controls = self.vibration_controls
         sequence = getattr(self, '_result_sequence', None)
         if sequence is not None:
@@ -118,6 +125,14 @@ class ProjectActions:
             view = DocumentView(document, entry['options'], custom, preset,
                 camera_from_data(entry.get('camera')), entry.get('frame_index', 0),
                 controls=entry.get('view_controls', state.get('vibration_controls', {})))
+            tables = entry.get('bond_order_tables')
+            if isinstance(tables,dict):
+                view.bond_order_tables = tables
+            source_index = entry.get('state_source_index')
+            if isinstance(source_index,int) and 0 <= source_index < len(state['documents']):
+                from weakref import ref
+                view.state_source = ref(state['documents'][source_index]['document'])
+                view.saved_state = True
             if entry.get('view_location') is not None:
                 view.location = ViewLocation.from_record(entry['view_location'], document)
             self._document_views[id(document)] = view

@@ -51,7 +51,7 @@ def test_associated_selection_is_unique_and_follows_history(gui, tmp_path, kind,
     w.redo_edit()
     gui.select([1, 0])
     assert panel.model.indices == [0, 1]
-    assert ['2', 'O', '-0.750000'] == selection_plain_text(panel.model).splitlines()[-1].split()
+    assert ['2', 'O', '-0.75'] == selection_plain_text(panel.model).splitlines()[-1].split()
     assert 'Sum 0.000000 e · Mean 0.000000 e' == panel.note_label.text()
     w.change_frame(1)
     assert 'Cartesian X' in panel.model.headers
@@ -60,7 +60,7 @@ def test_associated_selection_is_unique_and_follows_history(gui, tmp_path, kind,
     gui.select([0])
     w.delete_selected_atoms()
     gui.select([0])
-    assert selection_plain_text(panel.model).splitlines()[-1].split() == ['1', 'O', '-0.750000']
+    assert selection_plain_text(panel.model).splitlines()[-1].split() == ['1', 'O', '-0.75']
     w.clear_selection()
     assert not panel.model.rows and not panel.note_label.text()
 

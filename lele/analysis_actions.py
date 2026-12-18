@@ -5,6 +5,49 @@ from .dialog_policy import show_dialog
 
 
 class AnalysisActions:
+    def show_kpoint_mesh(self):
+        if not self.kpoint_action.isEnabled():
+            return
+        from .kpoint_dialog import KPointDialog
+        for dialog in self._analysis_windows:
+            if isinstance(dialog, KPointDialog):
+                dialog.sync_kpoint_frame()
+                show_dialog(dialog)
+                return dialog
+        return self._show_analysis_window(KPointDialog(self), standalone=True)
+
+    def show_bond_orders(self):
+        from .bond_order_dialog import BondOrderDialog, _collect
+        from .dialog_policy import QMessageBox
+        from .operations import run_data_task
+        from .output_text import LoadCancelled
+        import numpy as np
+        document, index = self.doc, self.frame_index
+        if self.frame is None:
+            return
+        for dialog in self._analysis_windows:
+            if isinstance(dialog, BondOrderDialog) and dialog.document is document and dialog.index == index:
+                dialog.showNormal()
+                dialog.raise_()
+                return dialog
+        view = self._document_views.get(id(document))
+        try:
+            collection = view.bond_order_tables.get(index) if view else None
+            if collection is None:
+                collection = run_data_task(self, 'Reading molecular bond orders',
+                    lambda: _collect(document,index), cancellable=True)
+                if view is not None and collection[1]:
+                    view.bond_order_tables[index] = collection
+            else:
+                from .bond_order_dialog import validate_saved
+                validate_saved(collection,document.frames[index])
+        except LoadCancelled:
+            return
+        except (OSError,ValueError,np.linalg.LinAlgError,MemoryError,OverflowError) as exc:
+            QMessageBox.warning(self,'Bond orders unavailable',str(exc))
+            return
+        return self._show_analysis_window(BondOrderDialog(document,index,collection,self))
+
     def show_density_of_states(self):
         from .dos_dialog import DensityOfStatesDialog
         # Inputs belong to this dialog. Unloading another document leaves it open.

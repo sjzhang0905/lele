@@ -30,7 +30,8 @@ def legend_samples(owner):
 class AtomLegend:
     """A complete standalone VTK scene: spheres and element labels only."""
     def __init__(self,renderer):
-        self.font_scale=1.;self.text_x=0.;self.text_y=.20
+        self.vertical=False
+        self.font_scale=2.;self.text_x=0.;self.text_y=.20
         self.center_x=.5;self.center_y=.5
         self.renderer=renderer;self.samples=[];self.actors=[];self.labels=[];self.spheres=[]
         from .lighting import create_lights
@@ -65,15 +66,35 @@ class AtomLegend:
         window=self.renderer.GetRenderWindow()
         width,height=window.GetSize() if window is not None else (800,300)
         width=max(1,width);height=max(1,height);aspect=width/height
-        span=4*aspect;spacing=min(2.4,max(.05,(span-.4)/len(self.samples)))
-        maximum=max(sample['radius'] for sample in self.samples)
-        scale=min(.62,spacing*.32)/maximum
+        span = 4 * aspect
+        count = len(self.samples)
+        if self.vertical:
+            spacing = min(2.4, 3.76 / count)
+            radius = min(.62, spacing * .34, span * .19)
+            font = min(24, height * spacing / 12, width * .095)
+        else:
+            spacing = min(2.4, .96 * span / count)
+            radius = min(.62, spacing * .32)
+            font = min(24, height * .075, width / count * .26)
+        scale = radius / max(sample['radius'] for sample in self.samples)
         for k,(sample,actor,label,sphere) in enumerate(zip(self.samples,self.actors,self.labels,self.spheres)):
-            x=(k-(len(self.samples)-1)/2)*spacing
-            actor.SetPosition(x + (self.center_x - .5)*span, .35 + 4*(self.center_y - .5), 0)
+            offset = (k - (count - 1) / 2) * spacing
+            prop = label.GetTextProperty()
+            if self.vertical:
+                x, y = -1.22 * radius, -offset
+                prop.SetJustificationToLeft()
+                prop.SetVerticalJustificationToCentered()
+                label.SetPosition(self.center_x + .22 * radius / span + self.text_x,
+                                  self.center_y + y / 4 + (self.text_y - .20))
+            else:
+                x, y = offset, .35
+                prop.SetJustificationToCentered()
+                prop.SetVerticalJustificationToBottom()
+                label.SetPosition(self.center_x + x / span + self.text_x,
+                                  self.text_y + self.center_y - .5)
+            actor.SetPosition(x + (self.center_x - .5)*span, y + 4*(self.center_y - .5), 0)
             sphere.SetRadius(sample['radius']*scale)
-            label.SetPosition(self.center_x + x/span + self.text_x, self.text_y + self.center_y - .5)
             light = background_lightness(background, *label.GetPosition()) > .48
             label.GetTextProperty().SetColor(*((.10,.13,.18) if light else (.93,.95,.98)))
-            label.GetTextProperty().SetFontSize(max(1,round(self.font_scale*max(6,min(24,height*.075,width/len(self.samples)/3)))))
+            prop.SetFontSize(max(1, round(self.font_scale * font)))
         self.renderer.ResetCameraClippingRange()

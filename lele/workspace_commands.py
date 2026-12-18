@@ -26,6 +26,8 @@ def document_commands(document, frame, documents, *, editable, batch_running=Fal
     return {
         'save_project_action': bool(documents),
         'save_project_as_action': bool(documents),
+        'apply_all_action': atoms and not batch_running and any(
+            doc is not document and doc.frames for doc in documents),
         'convert_all_action': any_frames,
         'export_png_all_action': any_frames,
         'export_action': atoms,
@@ -49,7 +51,11 @@ def document_commands(document, frame, documents, *, editable, batch_running=Fal
         'atom_legend_action': atoms,
         'dipole_action': geometry or transitions or (loaded and bool(document.dipoles)),
         'overview_action': loaded,
+        'kpoint_action': periodic,
         'bond_statistics_action': atoms,
+        'bond_order_action': atoms and not periodic and (
+            frame.info.get('source_kind') in ('orca_out', 'gaussian_out')
+            or getattr(document, 'wavefunction', None) is not None),
         'vasp_neb_action': multiple_vasp_outputs,
         'ssneb_action': multiple_vasp_outputs,
         'cp2k_neb_action': True,  # These commands can select external files.

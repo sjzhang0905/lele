@@ -8,6 +8,9 @@ from PySide6.QtCore import QCoreApplication, QThread, Signal
 
 def load_backend_modules():
     """Import libraries only; widgets and VTK objects belong to the GUI thread."""
+    # Native graphics can start loading while an early structure reader is
+    # importing NumPy. Both imports finish before the first VTK object exists.
+    import vtkmodules.vtkRenderingOpenGL2  # noqa: F401
     from . import renderer, interaction  # noqa: F401
     from vtkmodules.vtkInteractionWidgets import vtkOrientationMarkerWidget  # noqa: F401
     import vtkmodules.vtkRenderingFreeType  # noqa: F401 - register text before first draw
@@ -26,6 +29,13 @@ def load_idle_modules(file_requested):
         chemical_analysis, energy_units, frame_information, structure_summary,
         workflow_ui, site_occupancy, element_rules,
     )
+    # These readers are shared by the first small files. No ASE I/O registry,
+    # native grid library, or SciPy imports are needed to prepare them.
+    if not file_requested():
+        from . import (  # noqa: F401
+            formats, trajectory_io, trajectory_storage, calculation_results,
+            atom_constraints, overall_settings, vasp_volume_detection, simple_cif,
+        )
 
 
 class BackendLoader(QThread):

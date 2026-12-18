@@ -1,0 +1,64 @@
+{
+  "source": {
+    "passed": 3126,
+    "subtests_passed": 78,
+    "skipped": 16,
+    "failures": 0,
+    "summary": "3126 passed, 16 skipped, 31 warnings, 78 subtests passed in 314.25s (0:05:14)"
+  },
+  "installed_wheel": {
+    "passed": 46,
+    "subtests_passed": 0,
+    "skipped": 0,
+    "failures": 0,
+    "summary": "46 passed, 1 warning in 6.50s"
+  },
+  "extra_checks": {
+    "seed": 621,
+    "simple_P1_compared": 200,
+    "full_reader_fallback": 0,
+    "maximum_cartesian_difference_angstrom": 0,
+    "xyz_title_comparisons": 14,
+    "rendering": {
+      "canvas_test": "VTK/EGL and Qt offscreen",
+      "round_trips": 5,
+      "restored_rgb_match": true,
+      "initial_size": [
+        501,
+        593
+      ],
+      "fullscreen_size": [
+        800,
+        800
+      ],
+      "NaCl_mesh": [
+        5,
+        5,
+        5
+      ],
+      "spacing_angstrom_inverse": 0.251327412287
+    },
+    "method": "Compared 200 generated P1 cells to the original CIF reader, including skew cells, fractional wrapping, unit occupancies, and cell faces",
+    "benchmark_processes": 60,
+    "per_scenario_frame_hashes_match": true,
+    "operating_system_reboot_measured": false,
+    "desktop_windows_measured": false
+  },
+  "wheel": {
+    "name": "lele_explorer-6.2.1-py3-none-any.whl",
+    "sha256": "90e6148590c373d11e0ce8c04e2a43365aae539a0d287ddcc4a5975b38600694",
+    "matching_source_files": 331
+  },
+  "runtime": {
+    "version": "6.2.1",
+    "python": "3.12.16",
+    "system": "linux",
+    "Qt": "6.12.1",
+    "vtk": "9.5.2",
+    "numpy": "2.3.5",
+    "display": "offscreen"
+  },
+  "notes": [
+    "The source test count excludes subtests. Detailed test reports and private calculation files are omitted from the repository."
+  ]
+}

@@ -5,7 +5,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialogButtonBox, QFormLayout,
                                QHBoxLayout, QLabel, QLineEdit, QPushButton, QSpinBox, QVBoxLayout, QWidget)
 
-from .atomic_charges import (BADER, BADER_MODES, FORMATS, META, charge_labels, describe_charges,
+from .atomic_charges import (BADER, BADER_MODES, DEFAULT_DECIMALS, FORMATS, META, charge_labels, describe_charges,
                              guess_format, matching_frames, prepare_charges)
 from .dialog_policy import QDialog, QFileDialog, ensure_source_current
 from .operations import run_data_task
@@ -67,7 +67,7 @@ class ChargeDialog(QDialog):
         form.addRow('Match atoms', self.matching)
         self.decimals = QSpinBox()
         self.decimals.setRange(0, 10)
-        self.decimals.setValue(3)
+        self.decimals.setValue(DEFAULT_DECIMALS)
         form.addRow('Decimal places', self.decimals)
         self.all_frames = QCheckBox('Reuse these static values on all frames with the same atom order')
         self.all_frames.setVisible(len(document.frames) > 1)
@@ -100,7 +100,7 @@ class ChargeDialog(QDialog):
             self.filename.setText(saved['path'])
             self.method.setCurrentIndex(self.method.findData(saved['method']))
             self.convention.setCurrentIndex(self.convention.findData(saved.get('bader_mode', 'potcar')))
-            self.decimals.setValue(saved['decimals'])
+            self.decimals.setValue(saved.get('decimals', DEFAULT_DECIMALS))
             if saved.get('bader_mode') == 'manual':
                 self.valences.setText(' '.join(f'{s}={v:g}' for s, v in saved['valences']))
         self._options()

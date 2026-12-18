@@ -4,7 +4,10 @@
 Uses a Qt shell and real standalone VTK/EGL canvas on Linux. This is NOT an OS reboot
 or filesystem-cache-cleared benchmark. Samples alternate baseline and current,
 using the same interpreter and dependencies. Startup background work must reach
-Ready before opening the first and second equal-sized files.
+Ready before opening files unless --queued is supplied. In queued mode
+ready_plus_first_file_s is the elapsed time from launch to display, including
+the normal open-path queue. The first_file_s segment then measures only the
+remaining interval after the graphics backend is ready.
 """
 import argparse
 import json
@@ -24,8 +27,10 @@ def main():
     parser.add_argument('--baseline', required=True, type=Path)
     parser.add_argument('--current', required=True, type=Path)
     parser.add_argument('--repeats', type=int, default=3)
-    parser.add_argument('--scenarios', nargs='+', choices=('xyz', 'poscar', 'orca', 'pdb'),
+    parser.add_argument('--scenarios', nargs='+', choices=('xyz', 'xyz_blank', 'xyz_title', 'cif', 'cif_sym', 'poscar', 'orca', 'pdb'),
                         default=['xyz', 'poscar', 'orca', 'pdb'])
+    parser.add_argument('--queued', action='store_true',
+                        help='Queue the first file at launch and measure through display')
     parser.add_argument('--output', required=True, type=Path)
     args = parser.parse_args()
     if args.repeats < 1:
@@ -41,8 +46,8 @@ def main():
     records = {scenario: {'baseline': [], 'current': []} for scenario in args.scenarios}
     for scenario in args.scenarios:
         for repeat in range(args.repeats):
-            for label, root in roots.items():
-                process = subprocess.run([sys.executable, str(probe), scenario], cwd=root,
+            for label, root in (reversed(roots.items()) if repeat % 2 else roots.items()):
+                process = subprocess.run([sys.executable, str(probe), scenario] + (['--queued'] if args.queued else []), cwd=root,
                                          env=environment, capture_output=True, text=True, timeout=40)
                 if process.returncode:
                     raise RuntimeError(f'{label}/{scenario} failed:\n{process.stdout}\n{process.stderr}')
@@ -55,7 +60,7 @@ def main():
                                  for metric in METRICS}
                          for label, rows in versions.items()}
                for scenario, versions in records.items()}
-    result = {'platform': platform.platform(), 'python': platform.python_version(),
+    result = {'queued_at_launch': args.queued, 'platform': platform.platform(), 'python': platform.python_version(),
               'conditions': 'Fresh process per sample; Qt offscreen shell and real standalone VTK/EGL canvas; '
                             'excludes Windows native QVTK embedding and bootstrap; '
                             'OS filesystem cache not cleared; not a reboot benchmark.',

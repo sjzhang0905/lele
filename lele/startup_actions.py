@@ -18,6 +18,7 @@ class StartupActions:
         self._backend_loader = None
         from .import_paths import ImportBatch
         self._pending_open_paths = [ImportBatch(tuple(initial_files))] if initial_files else []
+        self._first_structure_read = None
         self._startup_painted = False
         self._backend_start_timer = QTimer(self)
         self._backend_start_timer.setSingleShot(True)
@@ -42,11 +43,33 @@ class StartupActions:
                 self._start_backend_loading()
             elif self._startup_painted and self._backend_state == 'waiting':
                 self._backend_start_timer.start(0)
+            self._read_first_structure()
             self.statusBar().showMessage('Loading components… The selected file will open when ready.')
             return True
         return False
 
+    def _read_first_structure(self):
+        if (self._closing or not self._startup_painted or self._backend_state != 'loading'
+                or not self._pending_open_paths or self._first_structure_read is not None
+                or self._backend_loader is None or self._backend_loader.graphics_loaded):
+            return
+        from pathlib import Path
+        from .file_loading import FirstStructureRead, _keep_until_finished
+        from .import_paths import ImportBatch
+        request = self._pending_open_paths[0]
+        paths = request.paths if isinstance(request, ImportBatch) else (request,)
+        if len(paths) == 1 and Path(paths[0]).suffix.lower() in ('.xyz', '.cif'):
+            reader = self._first_structure_read = FirstStructureRead(paths[0])
+            _keep_until_finished(reader)
+            reader.start()
+
+    def _discard_first_structure(self):
+        if getattr(self, '_first_structure_read', None) is not None:
+            self._first_structure_read.requestInterruption()
+            self._first_structure_read = None
+
     def _stop_startup(self):
+        self._discard_first_structure()
         self._backend_start_timer.stop()
         self._pending_open_paths.clear()
 
@@ -69,6 +92,7 @@ class StartupActions:
             self._graphics_ready()
         else:
             loader.ensure_started()
+            self._read_first_structure()
         QTimer.singleShot(0, self, self._prepare_welcome_panels)
 
     def _prepare_welcome_panels(self):
@@ -129,6 +153,7 @@ class StartupActions:
             except Exception:
                 error = traceback.format_exc()
         if error:
+            self._discard_first_structure()
             self._backend_state = 'failed'
             self.statusBar().showMessage('Loading failed. Open a file to retry.')
             if self._pending_open_paths:
