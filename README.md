@@ -1,5 +1,7 @@
 # LELE
 
+[![LELE Concept DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25386997.svg)](https://doi.org/10.5281/zenodo.25386997)
+
 **Local Environment and Lattice Explorer** is a desktop application for viewing molecular and crystal structures and exploring computational chemistry results.
 
 [Online manual](https://sjzhang0905.dpdns.org/lele/manual/) · [Release notes](CHANGELOG.md) · [中文说明](README_CN.md)

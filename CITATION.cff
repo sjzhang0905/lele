@@ -1,0 +1,12 @@
+cff-version: 1.2.0
+message: "Please cite LELE using the project DOI below. For reproducibility, also report the version you used."
+type: software
+title: "LELE (Local Environment and Lattice Explorer)"
+authors:
+  - family-names: "Zhang"
+    given-names: "Shengjie"
+    orcid: "https://orcid.org/0009-0006-1655-3752"
+doi: "10.5281/zenodo.25386997"
+date-released: "2026-12-18"
+repository-code: "https://github.com/sjzhang0905/lele"
+url: "https://doi.org/10.5281/zenodo.25386997"
