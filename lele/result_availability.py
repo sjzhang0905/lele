@@ -86,7 +86,7 @@ def results_text(document):
         lines.append('Data → ORCA multireference analysis')
     if document.note:lines+=['',document.note]
     if document.nmr_results:
-        lines.append(f'NMR: {len(document.nmr_results)} dataset(s) · Analysis → NMR spectrum / shielding table')
+        lines.append(f'NMR: {len(document.nmr_results)} dataset(s) · Analysis → Spectra → NMR spectrum / shielding table')
         lines.extend(f'  {r.program}: {r.label} · {len(r.nuclei)} printed nuclei' for r in document.nmr_results)
     return '\n'.join(lines)
 

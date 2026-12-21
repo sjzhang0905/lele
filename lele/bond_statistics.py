@@ -66,12 +66,30 @@ def _chemical_bonds(frame, cutoff):
             yield i, j, np.asarray(shift) + floors[i] - floors[j], np.linalg.norm(vector)
 
 
-def bond_sample(frame, first, second, low, high, *, bonded=False, cutoff=1., first_atom=None, second_atom=None):
+def bond_sample(frame, first, second, low, high, *, bonded=False, cutoff=1.,
+                first_atom=None, second_atom=None, selected_images=None):
+    """Measure element pairs, optionally within a snapshot of picked atom images.
+
+    A selection restricts both endpoints. A relative lattice shift is allowed
+    only if those two copies were actually selected, including in bonded mode.
+    An empty selection must never expand to all atoms.
+    """
     if not 0 <= low <= high or not np.isfinite([low, high]).all():
         raise ValueError('Choose a nonnegative range with minimum ≤ maximum.')
-    species = [site_species(frame, i) for i in range(len(frame.symbols))]
-    left = np.array([i for i, site in enumerate(species) if first in site and (first_atom is None or i == first_atom)], dtype=int)
-    right = np.array([i for i, site in enumerate(species) if second in site and (second_atom is None or i == second_atom)], dtype=int)
+    images = None
+    if selected_images is not None:
+        images = {}
+        for atom in selected_images:
+            images.setdefault(atom.index, set()).add(atom.shift)
+    indices = range(len(frame.symbols)) if images is None else images
+    left, right = [], []
+    for i in indices:
+        site = site_species(frame, i)
+        if first in site and (first_atom is None or i == first_atom):
+            left.append(i)
+        if second in site and (second_atom is None or i == second_atom):
+            right.append(i)
+    left, right = np.asarray(left, dtype=int), np.asarray(right, dtype=int)
     if not len(left) or not len(right):
         return []
     left_sites, right_sites = set(left), set(right)
@@ -90,18 +108,20 @@ def bond_sample(frame, first, second, low, high, *, bonded=False, cutoff=1., fir
         reverse = (j, i, tuple(-v for v in shift))
         matches = i in left_sites and j in right_sites
         reversed_matches = j in left_sites and i in right_sites
+        if not matches and not reversed_matches:
+            continue
+        if images is not None and not any(
+                (x + shift[0], y + shift[1], z + shift[2]) in images[j]
+                for x, y, z in images[i]):
+            continue
         if matches and reversed_matches:
-            if i == j and (first_atom is not None or second_atom is not None):
+            if images is None and i == j and (first_atom is not None or second_atom is not None):
                 # Both neighbours touch this particular atom in the reference cell.
                 rows[forward] = rows[reverse] = float(distance)
                 continue
             pair = min(forward, reverse)
-        elif matches:
-            pair = forward
-        elif reversed_matches:
-            pair = reverse
         else:
-            continue
+            pair = forward if matches else reverse
         rows[pair] = float(distance)
     return [(*pair, distance) for pair, distance in sorted(rows.items(), key=lambda item: (item[1], item[0]))]
 

@@ -1,0 +1,114 @@
+{
+  "source": {
+    "passed": 3131,
+    "skipped": 19,
+    "failures": 0,
+    "errors": 0,
+    "subtests_passed": 78,
+    "test_processes": 9
+  },
+  "installed_wheel": {
+    "passed": 97,
+    "skipped": 0,
+    "failures": 0,
+    "errors": 0,
+    "subtests_passed": 0,
+    "test_processes": 1
+  },
+  "wheel": {
+    "name": "lele_explorer-6.2.2-py3-none-any.whl",
+    "sha256": "6420c56e5530e0b8d7207e0cb300468482f4d485ad828c12ba2869969599e4a1",
+    "matching_source_files": 331
+  },
+  "runtime": {
+    "version": "6.2.2",
+    "python": "3.12.16",
+    "system": "linux",
+    "Qt": "6.12.1",
+    "vtk": "9.5.2",
+    "numpy": "2.3.5",
+    "display": "Qt offscreen with VTK/EGL"
+  },
+  "extra_checks": {
+    "window_and_shortcut_dispatch": {
+      "viewport_before": [
+        901,
+        574
+      ],
+      "viewport_hidden": [
+        1200,
+        743
+      ],
+      "viewport_restored": [
+        901,
+        574
+      ],
+      "all_pairs": 8,
+      "selected_pairs": 6,
+      "selected_summary": "6 bonds · Min 1.80000 · Max 2.30000 · Mean 2.05000 · Median 2.05000 · Population SD 0.17078 Å",
+      "menus": [
+        "Alt+F",
+        "Alt+E",
+        "Alt+A",
+        "Alt+H"
+      ],
+      "tabs": [
+        "Alt+D",
+        "Alt+O",
+        "Alt+Y",
+        "Alt+I",
+        "Alt+G",
+        "Alt+X",
+        "Alt+L",
+        "Alt+B",
+        "Alt+N",
+        "Alt+V",
+        "Alt+P",
+        "Alt+C",
+        "Alt+R",
+        "Alt+T",
+        "Alt+M",
+        "Alt+Q"
+      ],
+      "actions": [
+        "Ctrl+O",
+        "Ctrl+Alt+O",
+        "Ctrl+Alt+S",
+        "Ctrl+Shift+S",
+        "Ctrl+S",
+        "Ctrl+Z",
+        "Ctrl+Shift+Z",
+        "Ctrl+A",
+        "Ctrl+I",
+        "Ctrl+G",
+        "Ctrl+Alt+F",
+        "Ctrl+Shift+B",
+        "Esc",
+        "Ctrl+Shift+A",
+        "Ctrl+C",
+        "Ctrl+V",
+        "Del",
+        "Ctrl+F",
+        "Ctrl+Shift+F",
+        "Ctrl+B",
+        "Ctrl+H"
+      ]
+    },
+    "selected_pairs_vs_direct_coordinates": {
+      "seed": 622,
+      "frames": 80,
+      "selected_checks": 320,
+      "max_abs_error_A": 1.3322676295501878e-15,
+      "unchanged_unfiltered_or_single_site": 960
+    }
+  },
+  "notes": [
+    "The source suite was divided into batches after a single process was terminated. Only completed runs are counted.",
+    "For offscreen Qt sessions the EGL renderer was initialized before running isolated GUI test modules.",
+    "The installed wheel was tested from a separate directory. The 97 installed-package cases overlap the source tests.",
+    "Command dispatch was checked with signal spies. Commands that would open dialogs or change the document were disconnected in this additional keyboard check.",
+    "The geometry comparison used 80 synthetic structures with 3D, 2D, 1D and no periodicity.",
+    "This archive includes source and a Python wheel. The native Windows desktop was not tested.",
+    "The source test count excludes subtests. The repository omits individual test reports and private calculation files. Of the 19 skipped tests, 18 require external samples and one requires Windows Explorer."
+  ]
+}

@@ -1,5 +1,12 @@
 # 更新记录 / Changelog
 
+## 6.2.2
+
+- F11 隐藏或恢复菜单、侧栏和底部面板，保留标题栏、窗口大小和最大化状态。隐藏时仍可使用菜单命令快捷键，按 Alt 对应字母可直接打开菜单或标签页。
+- Analysis 新增 NEB 与 Spectra 子菜单。前者收纳 VASP NEB、VASP SSNEB、CP2K NEB，后者收纳 IR / Raman / UV-Vis、NMR 和粉末 XRD。
+- Bond-length statistics 多选时点击任一端点的 Use selected atoms 即可同时限定两端，并显示各端点的选中数量。统计摘要与 CSV 使用同一组距离。单选仍只指定当前端点。
+- [操作说明与 Ni–O 选区示例](docs/LELE_v6.2.2_CN.md)
+
 ## 6.2.1
 
 - 加快首次打开普通 XYZ 和单数据块、满占位的 P1 CIF。启动时选中单个小型 XYZ 或 CIF，可在加载三维组件的同时读取结构。复杂对称性、混合占位和扩展 XYZ 继续由完整解析器处理。

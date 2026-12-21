@@ -31,10 +31,13 @@ def test_keyboard_round_trip(gui, maximized):
     for _ in range(2):
         QTest.keyClick(w.atom_table, Qt.Key.Key_F11)
         app.processEvents()
-        assert w.isFullScreen() and not w.menuBar().isVisible() and not w._caption.isVisible()
+        assert not w.isFullScreen() and w.isMaximized() == maximized
+        assert w.geometry() == geometry
+        assert not w.menuBar().isVisible() and w._caption.isVisible()
         assert not any(panel.isVisible() for panel in w.canvas_mode.panels)
         assert canvas is w.vtk and canvas.isVisible()
-        assert canvas.size() == w.size()
+        assert canvas.size() == w.contentsRect().size()
+        assert canvas.mapTo(w, canvas.rect().topLeft()).y() > w._caption.geometry().bottom()
         cam.Azimuth(8)
         expected = camera_data(cam)
         QTest.keyClick(canvas, Qt.Key.Key_F11)
@@ -61,13 +64,12 @@ def test_canvas_mode_exits_when_canvas_is_replaced(gui):
     assert not mode.action.autoRepeat()
     mode.action.trigger()
     app.processEvents()
-    assert w.isFullScreen()
-    w.showNormal()
+    assert not w.isFullScreen() and not w.sidebar_column.isVisible()
+    w.showMaximized()
     app.processEvents()
-    assert mode.saved is None and w.sidebar_column.isVisible()
-    mode.action.trigger()
+    assert mode.saved is not None and not w.sidebar_column.isVisible()
     w.canvas_stack.setCurrentWidget(w.welcome_page)
     app.processEvents()
     assert not mode.action.isEnabled() and not w.isFullScreen() and w.menuBar().isVisible()
-    assert mode.saved is None
+    assert mode.saved is None and w.isMaximized()
     w.hide()

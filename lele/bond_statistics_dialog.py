@@ -52,6 +52,8 @@ class BondRows(QAbstractTableModel):
         return None
 
 class BondStatistics(QDialog):
+    index_hint = 'Enter the original 1-based atom index, or choose zero to include all atoms of the element.'
+
     def __init__(self,frame,cutoff,context,parent):
         super().__init__(parent)
         self.frame=frame.clone();self.cutoff=cutoff
@@ -60,7 +62,7 @@ class BondStatistics(QDialog):
         self.frame_index = parent.frame_index
         vibration = parent._active_vibration
         self.vibration = None if vibration is None else vibration[1:]
-        self.setWindowTitle('Bond-length statistics — '+context);self.resize(620,480)
+        self.setWindowTitle('Bond-length statistics — '+context);self.resize(640,540)
         layout=QVBoxLayout(self);form=QFormLayout();layout.addLayout(form)
         elements=list(dict.fromkeys(s for i in range(len(frame.symbols)) for s in site_species(frame,i)))
         self.first=QComboBox();self.second=QComboBox()
@@ -72,26 +74,37 @@ class BondStatistics(QDialog):
         self.high.setValue(3)
         self.bonded=QCheckBox('Only bonds from current bonding rules and edits')
         self.atom_filters = []
+        self.selection_buttons = []
+        self.picked_images = None
+        self.selection_error = ''
         for n, element in enumerate((self.first, self.second), 1):
             spin = QSpinBox()
             spin.setRange(0, len(frame.symbols))
             spin.setSpecialValueText('All of element')
             spin.setPrefix('#')
             spin.setKeyboardTracking(False)
-            spin.setToolTip('Enter the original 1-based atom index, or choose zero to include all atoms of the element.')
+            spin.setToolTip(self.index_hint)
             def pick(value, box=element):
                 if value:
-                    box.setCurrentText(frame.symbols[value-1])
+                    box.setCurrentText(self.frame.symbols[value-1])
                 box.setEnabled(not value)
                 self._schedule_refresh()
             spin.valueChanged.connect(pick)
-            use = QPushButton('Use selected atom')
+            use = QPushButton('Use selected atoms')
+            use.setToolTip('One atom sets this endpoint. Multiple atoms limit both endpoints to the selection.')
+            use.setAutoDefault(False)
+            self.selection_buttons.append(use)
             use.clicked.connect(lambda checked=False, target=spin: self.use_selected_atom(target))
             self.atom_filters.append(spin)
             row = QHBoxLayout()
             for widget in (element, spin, use):
                 row.addWidget(widget)
             form.addRow(f'Endpoint {n}', row)
+        self.clear_filter = QPushButton('Clear selection filter')
+        self.clear_filter.setAutoDefault(False)
+        self.clear_filter.clicked.connect(self.clear_selection_filter)
+        self.clear_filter.hide()
+        form.addRow(self.clear_filter)
         for label,w in [('Minimum',self.low),('Maximum',self.high)]:
             form.addRow(label,w)
         form.addRow(self.bonded)
@@ -102,6 +115,7 @@ class BondStatistics(QDialog):
         self.summary.copyRequested.connect(self.copy_summary)
         layout.addWidget(self.summary)
         self.table=QTableView();self.model=BondRows(self);self.table.setModel(self.model);layout.addWidget(self.table,1)
+        self.table.horizontalHeader().setStretchLastSection(True)
         self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         self.table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
         self.table.clicked.connect(self.select_pair)
@@ -116,15 +130,46 @@ class BondStatistics(QDialog):
             sig.connect(self._schedule_refresh)
         self.refresh()
 
+    def _set_selection_filter(self, images, error=''):
+        self.picked_images = images
+        self.selection_error = error
+        self.clear_filter.setVisible(images is not None)
+        for spin in self.atom_filters:
+            if images is not None:
+                spin.setValue(0)
+            else:
+                spin.setSpecialValueText('All of element')
+            spin.setReadOnly(images is not None)
+            spin.setButtonSymbols(QSpinBox.ButtonSymbols.NoButtons if images is not None
+                                  else QSpinBox.ButtonSymbols.UpDownArrows)
+            spin.setToolTip(self.index_hint if images is None else
+                            'Number of selected atoms of this element. Clear the filter to enter an index.')
+
+    def clear_selection_filter(self):
+        self._set_selection_filter(None)
+        self.refresh()
+
     def use_selected_atom(self, spin):
         from .atom_indices import atom_mapping
+        from .boundary_selection import AtomImage, selected_images
         window = self.window
-        if window.doc is self.document and len(window.selection) == 1:
+        if window.doc is not self.document or window.frame is None or not window.selection:
+            self._set_selection_filter((), 'Select atoms on the source canvas first.')
+        else:
             mapping = atom_mapping(window.frame, self.frame, allow_partial=True)
-            if mapping is not None and (index := mapping[window.selection[0]]) is not None:
-                spin.setValue(index + 1)
-                return
-        self.note.setText('Select one atom on the source canvas first.')
+            picks = selected_images(window)
+            if mapping is None or any(not 0 <= p.index < len(mapping) or mapping[p.index] is None
+                                      for p in picks):
+                self._set_selection_filter((), 'Some selected atoms are missing from this snapshot. '
+                                               'Reopen the statistics window for the current structure.')
+            elif len(picks) == 1:
+                self._set_selection_filter(None)
+                spin.setValue(mapping[picks[0].index] + 1)
+            else:
+                # A row click highlights just two atoms. Keep the original set
+                # until the user explicitly takes another snapshot or clears it.
+                self._set_selection_filter(tuple(AtomImage(mapping[p.index], p.shift) for p in picks))
+        self.refresh()
 
     def toggle_canvas_lengths(self, enabled):
         window = self.window
@@ -154,8 +199,17 @@ class BondStatistics(QDialog):
         args=(self.first.currentText(),self.second.currentText(),self.low.value(),self.high.value())
         bonded=self.bonded.isChecked()
         indices = [spin.value() - 1 if spin.value() else None for spin in self.atom_filters]
+        picks = self.picked_images
+        if picks is not None:
+            for element, spin in zip(args[:2], self.atom_filters):
+                count = sum(element in site_species(self.frame, p.index) for p in picks)
+                spin.setSpecialValueText(f'{count} selected')
         try:
-            rows=run_data_task(self,'Measuring element pairs',lambda: bond_sample(self.frame,*args,bonded=bonded,cutoff=self.cutoff, first_atom=indices[0], second_atom=indices[1]),cancellable=True)
+            if self.selection_error:
+                raise ValueError(self.selection_error)
+            rows = run_data_task(self, 'Measuring element pairs', lambda: bond_sample(
+                self.frame, *args, bonded=bonded, cutoff=self.cutoff, first_atom=indices[0],
+                second_atom=indices[1], selected_images=picks), cancellable=True)
             ds=np.array([r[-1] for r in rows])
             label = 'bond' if len(rows) == 1 else 'bonds'
             message=(f'{len(rows)} {label} · Min {ds.min():.5f} · Max {ds.max():.5f} · Mean {ds.mean():.5f} · '
@@ -168,6 +222,8 @@ class BondStatistics(QDialog):
         self.export_button.setEnabled(bool(rows))
         counting = ('Each pair and lattice shift is counted once per cell.' if all(i is None for i in indices)
                     else 'Opposite periodic neighbours of a fixed atom are listed separately.')
+        if picks is not None:
+            counting = 'Only selected atom pairs and images are included. Click Use selected atoms to update the selection.'
         self.note.setText(f'Click the summary to copy it. Click a row to select its atoms. {counting} Site occupancies are unweighted.')
 
     def select_pair(self, index):

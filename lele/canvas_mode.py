@@ -1,6 +1,6 @@
-"""A reversible canvas-only view. The native VTK widget never changes parent."""
+"""Hide the workspace panels without changing the window or VTK widget."""
 from PySide6.QtCore import QEvent, QObject, Qt
-from PySide6.QtGui import QAction
+from PySide6.QtGui import QAction, QKeySequence
 
 
 class CanvasMode(QObject):
@@ -11,11 +11,10 @@ class CanvasMode(QObject):
         self.splitters = (window.centralWidget(), window.structure_page,
                           window.lower_splitter, window.inspector_splitter)
         self.saved = None
-        self.action = QAction('Full-screen canvas', window)
+        self.action = QAction('Toggle canvas panels', window)
         self.action.setShortcut('F11')
         self.action.setAutoRepeat(False)
         self.action.triggered.connect(self.toggle)
-        # Keep the shortcut active while the menu bar and all tabs are hidden.
         window.addAction(self.action)
         window.canvas_stack.currentChanged.connect(self._page_changed)
         window.installEventFilter(self)
@@ -35,30 +34,31 @@ class CanvasMode(QObject):
         w = self.window
         if w.vtk is None or w.canvas_stack.currentWidget() is not w.structure_page:
             return
-        self.saved = (w.windowState(), w.geometry(),
-                      [not panel.isHidden() for panel in self.panels],
+        self.saved = ([not panel.isHidden() for panel in self.panels],
                       [splitter.sizes() for splitter in self.splitters])
         for panel in self.panels:
             panel.hide()
-        w.showFullScreen()
         w.vtk.setFocus(Qt.FocusReason.ShortcutFocusReason)
 
-    def restore(self, *, native_exit=False):
-        w = self.window
-        state, rect, visible, sizes = self.saved
+    def restore(self):
+        visible, sizes = self.saved
         self.saved = None
-        if not native_exit:
-            w.setWindowState(state)
-            if not (state & (Qt.WindowState.WindowMaximized | Qt.WindowState.WindowFullScreen)):
-                w.setGeometry(rect)
         for panel, shown in zip(self.panels, visible):
             panel.setVisible(shown)
         for splitter, values in zip(self.splitters, sizes):
             splitter.setSizes(values)
 
     def eventFilter(self, watched, event):
-        if (event.type() == QEvent.Type.WindowStateChange and self.saved is not None
-                and not watched.isFullScreen() and not watched.isMinimized()):
-            # Also restore the controls if the window manager exits fullscreen.
-            self.restore(native_exit=True)
+        # Restore the target before Qt resolves a native menu/tab mnemonic.
+        # Unassigned chords (including Alt+S) leave the panels hidden.
+        if (self.saved is not None and event.type() == QEvent.Type.ShortcutOverride
+                and event.modifiers() == Qt.KeyboardModifier.AltModifier):
+            w = self.window
+            key = QKeySequence(event.keyCombination())
+            labels = [action.text() for action in w.menuBar().actions()]
+            for tabs in (w.sidebar_tabs, w.bottom_control_tabs, w.tabs, w.selection_tabs):
+                labels.extend(tabs.tabBar().tabText(i) for i in range(tabs.count())
+                              if tabs.isTabEnabled(i) and tabs.isTabVisible(i))
+            if any(QKeySequence.mnemonic(label) == key for label in labels):
+                self.restore()
         return False

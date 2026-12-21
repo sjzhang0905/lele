@@ -57,7 +57,7 @@ def frame_information(doc, frame, frame_index=0, *, energy_index=None, vibration
         lines.append(f'Printed energy {info["cp2k_neb_energy_text"]} Ha · '
                      f'{Path(info["cp2k_neb_energy_source"]).name}, line {info["cp2k_neb_energy_line"]}')
     if doc.nmr_results:
-        lines.append(f'NMR: {len(doc.nmr_results)} dataset(s) · Analysis → NMR spectrum / shielding table')
+        lines.append(f'NMR: {len(doc.nmr_results)} dataset(s) · Analysis → Spectra → NMR spectrum / shielding table')
     if is_disordered(frame):
         lines.append('Occupancy-weighted composition: '+composition(frame))
         lines.append('Fractional occupancies describe average sites; bonding uses the representative species, not a uniquely ordered microscopic configuration.')
