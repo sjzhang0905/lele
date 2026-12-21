@@ -11,6 +11,7 @@ from PySide6.QtWidgets import (QGridLayout, QHBoxLayout, QLabel,
 
 from . import (APP_CONTACT_EMAIL, APP_CONTACT_EMAIL_SECONDARY, APP_FULL_NAME, APP_MANUAL_URL,
                APP_NAME, APP_REPOSITORY_URL, __version__)
+from .citation import CitationLabel
 from .welcome_music import WelcomeMusic
 from .workspace_keys import ADD_ATOM_KEY
 
@@ -162,6 +163,21 @@ class ParrotWalk(QWidget):
         painter.drawPixmap(self.bird_rect(), pose, QRectF(pose.rect()))
 
 
+def _anchor(address, text):
+    return f'<a style="color: #536D81;" href="{address}">{text}</a>'
+
+
+def _link(parent, name, address, text):
+    label = QLabel(_anchor(address, text), parent)
+    label.setObjectName(name)
+    label.setToolTip(address)
+    label.setAccessibleName(text)
+    label.setTextInteractionFlags(
+        Qt.TextInteractionFlag.TextBrowserInteraction | Qt.TextInteractionFlag.TextSelectableByKeyboard)
+    label.setOpenExternalLinks(True)
+    return label
+
+
 class WelcomePage(QScrollArea):
     """Startup-only document-free page; scroll and reflow on smaller windows."""
 
@@ -184,7 +200,7 @@ class WelcomePage(QScrollArea):
             QLabel#appFullName { color: #8986AB; font-size: 17px; }
             QLabel#version { color: #5A5C76; font-size: 12px; font-weight: 600;
                              border-radius: 10px; padding: 3px 12px; background: #F0F1F7; }
-            QLabel#contactEmail, QLabel#repositoryUrl, QLabel#manualUrl { font-size: 12px; }
+            QLabel#citation { color: #4C576D; font-size: 13px; padding-top: 4px; }
             QLabel#parrotCaption { color: #637582; font-size: 12px; }
             QWidget#shortcutGroup {
                 background: qlineargradient(x1:0,y1:0,x2:.83,y2:1, stop:0 rgba(232,235,250,176),
@@ -206,7 +222,15 @@ class WelcomePage(QScrollArea):
         self.title_label = QLabel(APP_NAME)
         self.title_label.setObjectName('appName')
         self.title_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        outer.addWidget(self.title_label)
+        self.version_label = QLabel(f'Version {__version__}')
+        self.version_label.setObjectName('version')
+        title_row = QHBoxLayout()
+        title_row.setSpacing(14)
+        title_row.addStretch()
+        title_row.addWidget(self.title_label)
+        title_row.addWidget(self.version_label, 0, Qt.AlignmentFlag.AlignVCenter)
+        title_row.addStretch()
+        outer.addLayout(title_row)
         self.full_name_label = QLabel('<b>L</b>ocal <b>E</b>nvironment and <b>L</b>attice <b>E</b>xplorer')
         self.full_name_label.setTextFormat(Qt.TextFormat.RichText)
         self.full_name_label.setAccessibleName(APP_FULL_NAME)
@@ -214,41 +238,9 @@ class WelcomePage(QScrollArea):
         self.full_name_label.setWordWrap(True)
         self.full_name_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         outer.addWidget(self.full_name_label)
-        self.version_label = QLabel(f'Version {__version__}')
-        self.version_label.setObjectName('version')
-        self.version_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        outer.addWidget(self.version_label, 0, Qt.AlignmentFlag.AlignHCenter)
-        self.contact_label = QLabel(
-            f'<a style="color: #536D81;" href="mailto:{APP_CONTACT_EMAIL}">{APP_CONTACT_EMAIL}</a>'
-            f' &nbsp; | &nbsp; <a style="color: #536D81;" href="mailto:{APP_CONTACT_EMAIL_SECONDARY}">{APP_CONTACT_EMAIL_SECONDARY}</a>')
-        self.contact_label.setObjectName('contactEmail')
-        self.contact_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.contact_label.setTextInteractionFlags(
-            Qt.TextInteractionFlag.TextBrowserInteraction | Qt.TextInteractionFlag.TextSelectableByKeyboard)
-        self.contact_label.setOpenExternalLinks(True)
-        self.contact_label.setAccessibleName('Contact emails: ' + APP_CONTACT_EMAIL+'; '+APP_CONTACT_EMAIL_SECONDARY)
-        outer.addWidget(self.contact_label)
-        self.repository_label = QLabel(
-            f'<a style="color: #536D81;" href="{APP_REPOSITORY_URL}">{APP_REPOSITORY_URL}</a>')
-        self.repository_label.setObjectName('repositoryUrl')
-        self.repository_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.repository_label.setTextInteractionFlags(
-            Qt.TextInteractionFlag.TextBrowserInteraction | Qt.TextInteractionFlag.TextSelectableByKeyboard)
-        self.repository_label.setOpenExternalLinks(True)
-        self.repository_label.setAccessibleName('Source repository: ' + APP_REPOSITORY_URL)
-        self.manual_label = QLabel(f'<a style="color: #536D81;" href="{APP_MANUAL_URL}">LELE Manual</a>')
-        self.manual_label.setObjectName('manualUrl')
-        self.manual_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.manual_label.setTextInteractionFlags(self.repository_label.textInteractionFlags())
-        self.manual_label.setOpenExternalLinks(True)
-        self.manual_label.setAccessibleName('LELE Manual')
-        self.manual_label.setToolTip(APP_MANUAL_URL)
-        links = QHBoxLayout()
-        links.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        links.setSpacing(18)
-        links.addWidget(self.repository_label)
-        links.addWidget(self.manual_label)
-        outer.addLayout(links)
+        self.citation_label = CitationLabel()
+        self.citation_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        outer.addWidget(self.citation_label)
 
         self.parrot_walk = ParrotWalk()
         outer.addWidget(self.parrot_walk)
@@ -289,21 +281,40 @@ class WelcomePage(QScrollArea):
         outer.addSpacing(2)
         outer.addStretch(1)
         self._columns = 0
-        # Keep playback within reach even when the shortcut groups scroll.
+        self._compact = False
+        # Only the page body scrolls. Keep the links and playback control visible.
         self.music = WelcomeMusic(self)
-        self.setViewportMargins(0, 0, 0, self.music.height())
+        self.link_bar = QWidget(self)
+        self.link_bar.setStyleSheet('QLabel { font-size: 12px; background: transparent; }')
+        self.link_grid = QGridLayout(self.link_bar)
+        self.link_grid.setContentsMargins(0, 0, 0, 0)
+        self.link_grid.setHorizontalSpacing(24)
+        self.link_grid.setVerticalSpacing(6)
+        self.contact_label = _link(self.link_bar, 'contactEmail', 'mailto:' + APP_CONTACT_EMAIL, APP_CONTACT_EMAIL)
+        self.secondary_email_label = _link(self.link_bar, 'secondaryEmail', 'mailto:' + APP_CONTACT_EMAIL_SECONDARY,
+                                           APP_CONTACT_EMAIL_SECONDARY)
+        self.repository_label = _link(self.link_bar, 'repositoryUrl', APP_REPOSITORY_URL, APP_REPOSITORY_URL)
+        self.manual_label = _link(self.link_bar, 'manualUrl', APP_MANUAL_URL, 'LELE Manual')
+        self.footer_links = (self.contact_label, self.secondary_email_label,
+                             self.repository_label, self.manual_label)
+        self._link_columns = 0
+        self.music.installEventFilter(self)
+        self._layout_footer()
         self.setWidget(self.body)
         self._reflow_shortcuts()
         self._paint_seen = set()
         self._paint_targets = [
-            self.title_label, self.full_name_label, self.version_label, self.contact_label,
-            self.repository_label, self.manual_label, self.parrot_walk, self.music.button,
+            self.title_label, self.full_name_label, self.version_label, self.citation_label,
+            *self.footer_links, self.parrot_walk, self.music.button,
             *self.shortcut_groups,
         ]
         for widget in self._paint_targets:
             widget.installEventFilter(self)
 
     def eventFilter(self, watched, event):
+        if event.type() == QEvent.Type.LayoutRequest and watched is getattr(self, 'music', None):
+            # Playback errors add a message next to the button.
+            self._layout_footer()
         # A scrolled-off section must not delay first paint or opening a file.
         targets = getattr(self, '_paint_targets', ())
         if event.type() == QEvent.Type.Paint and watched in targets:
@@ -317,8 +328,52 @@ class WelcomePage(QScrollArea):
                 self.firstPainted.emit()
         return super().eventFilter(watched, event)
 
+    def _layout_footer(self):
+        # Balance the space used on the left so the links centre on the canvas.
+        music_width = self.music.sizeHint().width()
+        available = self.width() - 2 * music_width
+        widths = [label.sizeHint().width() for label in self.footer_links]
+        # On smaller screens shorten the caption only. The destination stays the same.
+        repo_width = self.repository_label.fontMetrics().horizontalAdvance(APP_REPOSITORY_URL)
+        room = available - widths[0] - widths[1] - widths[3]
+        caption = APP_REPOSITORY_URL if room >= repo_width + 3 * 12 else 'GitHub'
+        link = _anchor(APP_REPOSITORY_URL, caption)
+        if link != self.repository_label.text():
+            self.repository_label.setText(link)
+            widths[2] = self.repository_label.sizeHint().width()
+        if sum(widths) + 3 * 12 <= available:
+            columns = 4
+            gap = min(24, (available - sum(widths)) // 3)
+        elif max(widths[::2]) + max(widths[1::2]) + 24 <= available:
+            columns, gap = 2, 24
+        else:
+            columns, gap = 1, 24
+        self.link_grid.setHorizontalSpacing(gap)
+        if columns != self._link_columns:
+            while self.link_grid.count():
+                self.link_grid.takeAt(0)
+            for i, label in enumerate(self.footer_links):
+                self.link_grid.addWidget(label, i // columns, i % columns, Qt.AlignmentFlag.AlignCenter)
+            self._link_columns = columns
+        size = self.link_grid.sizeHint()
+        height = max(self.music.height(), size.height() + 16)
+        # At very small widths, place the music button on a separate line.
+        separate = size.width() > available
+        if separate:
+            height += self.music.height()
+        if self.viewportMargins().bottom() != height:
+            self.setViewportMargins(0, 0, 0, height)
+        self.music.setGeometry(0, self.height() - self.music.height(), music_width, self.music.height())
+        y = self.height() - height + 4 if separate else self.height() - (height + size.height()) // 2 - 4
+        self.link_bar.setGeometry((self.width() - size.width()) // 2, y, size.width(), size.height())
+
     def _reflow_shortcuts(self):
         width = self.viewport().width()
+        if self._compact != (width < 350):
+            self._compact = width < 350
+            margin = 8 if self._compact else 28
+            self.body.layout().setContentsMargins(margin, 23, margin, 12)
+            self.title_label.setStyleSheet('font-size: 36px; letter-spacing: 2px;' if self._compact else '')
         columns = 4 if width >= 900 else 2 if width >= 640 else 1
         if columns == self._columns:
             return
@@ -335,7 +390,6 @@ class WelcomePage(QScrollArea):
         # shrinking from four columns does not retain the wider minimum size.
         if hasattr(self, '_columns'):
             self._reflow_shortcuts()
+        if hasattr(self, '_link_columns'):
+            self._layout_footer()
         super().resizeEvent(event)
-        if hasattr(self, 'music'):
-            self.music.setGeometry(0, self.height() - self.music.height(),
-                                   self.viewport().width(), self.music.height())

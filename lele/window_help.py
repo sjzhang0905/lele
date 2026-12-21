@@ -11,6 +11,7 @@ def help_dialog(w):
         return existing
     text = (
         APP_FULL_NAME + '\n\n'
+        'Help > Citation shows the LELE reference and lets you copy it or open the project DOI.\n'
         'Help > Link opens the periodic table, unit converter, GitHub repository, manual or scientific computing services in your browser.\n'
         'File > Open accepts structures, calculations and .lele projects. Ctrl+Alt+O filters projects.\n'
         'Analysis > Excited-state transitions exports raw tables for the selected calculation or all calculations.\n'

@@ -62,3 +62,5 @@ recursive-include verification/v6.2.0 *.json *.xml
 recursive-include verification/v6.2.1 *.json *.xml *.xyz *.cif
 include docs/LELE_v6.2.2_NiO.png
 recursive-include verification/v6.2.2 *.json *.xml *.xyz
+include docs/LELE_v6.2.3_*.png
+recursive-include verification/v6.2.3 *.json *.xml
