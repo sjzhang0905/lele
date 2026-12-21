@@ -27,7 +27,7 @@ Run the tests with `python -m pytest tests -q`.
 
 ## Project
 
-[Repository](https://github.com/sjzhang0905/lele) · [Development and releases](docs/GITHUB_PREPARATION_CN.md) · [Contact](mailto:sjzhang0905@hotmail.com)
+[Repository](https://github.com/sjzhang0905/lele) · [Development and releases](docs/GITHUB_PREPARATION.md) · [Contact](mailto:sjzhang0905@hotmail.com)
 
 [MIT License](LICENSE) · [Third-party notices](SOURCE_NOTICE.md)
 

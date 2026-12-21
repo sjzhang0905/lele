@@ -6,7 +6,7 @@
 - Use **Help → Citation** to view or copy the reference. Select the DOI to open the project on Zenodo.
 - Both READMEs now carry a Concept DOI badge. The repository includes `CITATION.cff` and instructions for archiving future releases under the existing Zenodo record.
 
-[Zenodo release procedure (Chinese)](docs/GITHUB_PREPARATION_CN.md) · [Citation guide and screenshots (Chinese)](docs/LELE_v6.2.3_CN.md)
+[Zenodo release procedure](docs/GITHUB_PREPARATION.md#archive-a-release-on-zenodo) · [Citation guide and screenshots (Chinese)](docs/LELE_v6.2.3_CN.md)
 
 ## 6.2.2
 
