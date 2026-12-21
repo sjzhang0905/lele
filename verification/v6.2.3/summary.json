@@ -1,0 +1,160 @@
+{
+  "source": {
+    "passed": 3136,
+    "skipped": 19,
+    "failures": 0,
+    "errors": 0,
+    "subtests_passed": 78,
+    "test_processes": 15,
+    "skipped_items": [
+      {
+        "test": "tests.test_acceptance_extended_v2121.test_supplied_chemcraft_cif_without_spacegroup_metadata",
+        "reason": "Set LELE_CHEMCRAFT_CIF_EXAMPLE to the private 22.cif; it is not redistributed."
+      },
+      {
+        "test": "tests.test_acceptance_extended_v2121.test_supplied_poscar1_preserves_all_selective_flags_and_rows[unchanged]",
+        "reason": "Set LELE_ROTATION_EXAMPLE_DIR to the private POSCAR1/POSCAR2 directory."
+      },
+      {
+        "test": "tests.test_acceptance_extended_v2121.test_supplied_poscar1_preserves_all_selective_flags_and_rows[vacuum]",
+        "reason": "Set LELE_ROTATION_EXAMPLE_DIR to the private POSCAR1/POSCAR2 directory."
+      },
+      {
+        "test": "tests.test_acceptance_extended_v2121.test_supplied_poscar1_preserves_all_selective_flags_and_rows[reindex]",
+        "reason": "Set LELE_ROTATION_EXAMPLE_DIR to the private POSCAR1/POSCAR2 directory."
+      },
+      {
+        "test": "tests.test_boundary_surface_v354.test_actual_chgcar_periodic_meshes_keep_boundary_repetition",
+        "reason": "Set LELE_CHGCAR_EXAMPLE to test the supplied CHGCAR"
+      },
+      {
+        "test": "tests.test_chgcar_gui_v352.test_supplied_chgcar_renamed_exact_original_grid",
+        "reason": "Set LELE_CHGCAR_EXAMPLE to the supplied CHGCAR; not redistributed."
+      },
+      {
+        "test": "tests.test_cif_spacegroup_v357.test_supplied_dpa_cif_matches_explicit_operations",
+        "reason": "Set LELE_DPA_CIF_EXAMPLE to the supplied private DPA CIF."
+      },
+      {
+        "test": "tests.test_coordinate_reorientation_v2110.test_actual_poscar_pair_is_a_rigid_reorientation",
+        "reason": "Set LELE_ROTATION_EXAMPLE_DIR to the supplied private POSCAR1/POSCAR2."
+      },
+      {
+        "test": "tests.test_coordinate_reorientation_v2110.test_local_axes_match_supplied_rotation_script_without_pymatgen",
+        "reason": "Set LELE_ROTATION_SCRIPT to the supplied v13 rotation script."
+      },
+      {
+        "test": "tests.test_delta_acceptance_v2131.test_user_poscar_vacuum_append_and_export[poscar-direct]",
+        "reason": "Set LELE_ROTATION_EXAMPLE_DIR to the original POSCAR1 folder"
+      },
+      {
+        "test": "tests.test_delta_acceptance_v2131.test_user_poscar_vacuum_append_and_export[poscar-cartesian]",
+        "reason": "Set LELE_ROTATION_EXAMPLE_DIR to the original POSCAR1 folder"
+      },
+      {
+        "test": "tests.test_molden_and_legend_v280.test_actual_124_atom_example_all_frequencies_and_frozen_rows",
+        "reason": "Set LELE_CP2K_MOLDEN_EXAMPLE to the supplied private example; it is not redistributed."
+      },
+      {
+        "test": "tests.test_molecular_examples_v610.test_molecular_reference_files",
+        "reason": "Optional Gaussian/ORCA integration data. See docs/LELE_v6.1.0b1_CN.md"
+      },
+      {
+        "test": "tests.test_molecular_examples_v610.test_molecular_tda_all_roots",
+        "reason": "Optional Gaussian/ORCA integration data. See docs/LELE_v6.1.0b1_CN.md"
+      },
+      {
+        "test": "tests.test_molecular_examples_v610.test_molecular_canvas_dialogs",
+        "reason": "Optional Gaussian/ORCA integration data. See docs/LELE_v6.1.0b1_CN.md"
+      },
+      {
+        "test": "tests.test_qe_v2100.test_real_supplied_qe_files",
+        "reason": "Set LELE_QE_EXAMPLE_DIR; private QE examples are not redistributed"
+      },
+      {
+        "test": "tests.test_real_wavecar_reference_v321.test_real_wavecar_independent_direct_sum",
+        "reason": "No external standard WAVECAR fixture supplied"
+      },
+      {
+        "test": "tests.test_selection_results_v510.test_delete_retains_periodic_chgcar_surfaces",
+        "reason": "Set LELE_CHGCAR_EXAMPLE to the private CHGCAR."
+      },
+      {
+        "test": "tests.test_windows_places_v430.test_read_live_explorer_namespace_on_windows",
+        "reason": "Requires a Windows desktop with Explorer"
+      }
+    ]
+  },
+  "installed_wheel": {
+    "passed": 76,
+    "skipped": 0,
+    "failures": 0,
+    "errors": 0,
+    "subtests_passed": 0,
+    "test_processes": 6,
+    "skipped_items": []
+  },
+  "wheel": {
+    "name": "lele_explorer-6.2.3-py3-none-any.whl",
+    "sha256": "634604e0520d33639ff938aa2a0e7da94a93ba4e601667c3fc15f5fdbad2e545",
+    "matching_source_files": 332
+  },
+  "runtime": {
+    "version": "6.2.3",
+    "python": "3.12.16",
+    "system": "linux",
+    "Qt": "6.12.1",
+    "vtk": "9.5.2",
+    "numpy": "2.3.5",
+    "display": "Qt offscreen with EGL"
+  },
+  "citation": {
+    "concept_doi": "10.5281/zenodo.25386997",
+    "cff_schema": "1.2.0",
+    "schema_validated": true,
+    "github_citation_commit": "e9b1a26623dd920c5ccdaa4a97136e339d178892"
+  },
+  "layout_checks": {
+    "installed_wheel": true,
+    "audio_states": [
+      "normal",
+      "audio error"
+    ],
+    "display_checks": [
+      {
+        "pixel_ratio": 1.0,
+        "sizes": 17,
+        "passes": 34,
+        "minimum_width": 320,
+        "maximum_width": 1920
+      },
+      {
+        "pixel_ratio": 1.25,
+        "sizes": 17,
+        "passes": 34,
+        "minimum_width": 320,
+        "maximum_width": 1920
+      },
+      {
+        "pixel_ratio": 1.5,
+        "sizes": 17,
+        "passes": 34,
+        "minimum_width": 320,
+        "maximum_width": 1920
+      },
+      {
+        "pixel_ratio": 2.0,
+        "sizes": 17,
+        "passes": 34,
+        "minimum_width": 320,
+        "maximum_width": 1920
+      }
+    ]
+  },
+  "notes": [
+    "The source tests ran in batches. Counts include only completed runs, with the independent orbital tests run separately using PySCF.",
+    "Each XML entry is counted once per suite. Additional subtests are shown separately. The installed package checks overlap the source suite.",
+    "The DOI, email and web links were tested using Qt URL handlers without launching an external browser or email client.",
+    "The distribution contains source and a Python wheel. Windows was not tested natively."
+  ]
+}

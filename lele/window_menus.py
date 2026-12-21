@@ -7,6 +7,7 @@ from PySide6.QtCore import QUrl
 from PySide6.QtGui import QAction, QActionGroup, QDesktopServices, QKeySequence
 
 from . import APP_MANUAL_URL, APP_REPOSITORY_URL
+from .citation import show_citation
 from .workspace_keys import ADD_ATOM_KEY, MENU_LABELS, underline_shortcuts
 
 
@@ -56,6 +57,7 @@ def install_menus(w):
     _add(w, w.help_menu, 'Help and shortcuts…', w.help_dialog)
     _add(w, w.help_menu, 'Atom selection syntax…', w.show_selection_expression_help)
     _help_links(w)
+    _add(w, w.help_menu, 'Citation…', lambda: show_citation(w))
     _add(w, w.help_menu, 'Licenses and acknowledgements…', w.show_licenses)
 
 

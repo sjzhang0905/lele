@@ -239,4 +239,4 @@ def test_second_email_and_legacy_legend_project_remain_loadable(gui,tmp_path):
     path=tmp_path/'legend.lele';assert w.save_project_to(path)
     from lele.project_file import load_project
     state=load_project(path);assert state['documents'][0]['options'].atom_legend
-    assert APP_CONTACT_EMAIL_SECONDARY in w.welcome_page.contact_label.text()
+    assert 'mailto:' + APP_CONTACT_EMAIL_SECONDARY in w.welcome_page.secondary_email_label.text()

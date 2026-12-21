@@ -1,5 +1,12 @@
 # 更新记录 / Changelog
 
+## 6.2.3
+
+- 欢迎页将版本号移到 LELE 标题右侧，英文全称下方显示项目引用与 DOI。两个邮箱、GitHub 仓库和手册链接在底部等距居中，窄窗口自动换行。
+- Help → Citation 可查看和复制完整引用，点击 DOI 可打开 Zenodo 项目记录。
+- 中英文 README 增加 Concept DOI 徽章，仓库根目录加入 `CITATION.cff`。[发布说明](docs/GITHUB_PREPARATION_CN.md)记录了如何在现有 Zenodo 记录下发布后续重要版本。
+- [引用说明和界面预览](docs/LELE_v6.2.3_CN.md)
+
 ## 6.2.2
 
 - F11 隐藏或恢复菜单、侧栏和底部面板，保留标题栏、窗口大小和最大化状态。隐藏时仍可使用菜单命令快捷键，按 Alt 对应字母可直接打开菜单或标签页。

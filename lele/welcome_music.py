@@ -33,6 +33,7 @@ class WelcomeMusic(QWidget):
         ''')
         self.button.clicked.connect(self.toggle)
         self.issue = QLabel(self)
+        self.issue.hide()
         self.issue.setTextFormat(Qt.TextFormat.PlainText)
         self.issue.setStyleSheet('color: #995436; font-size: 12px;')
         row.addWidget(self.button)
@@ -75,6 +76,7 @@ class WelcomeMusic(QWidget):
             if not path or not self.isVisible():
                 return
             self._path = Path(path)
+        self.issue.hide()
         self.issue.clear()
         self.issue.setToolTip('')
         self._set_active(True)
@@ -95,6 +97,7 @@ class WelcomeMusic(QWidget):
         self._set_active(False)
         self.issue.setText('Audio unavailable')
         self.issue.setToolTip(message)
+        self.issue.show()
 
     def stop(self):
         if self._player is not None:
