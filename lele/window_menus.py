@@ -17,6 +17,10 @@ def _add(owner, menu, title, callback, shortcut=None):
     action.triggered.connect(lambda _checked=False: callback())
     if shortcut:
         action.setShortcut(QKeySequence(shortcut))
+        # Use the same QAction for the menu and the main window. Hidden menus
+        # cannot dispatch shortcuts on their own while F11 is active.
+        if menu is not owner:
+            owner.addAction(action)
     menu.addAction(action)
     return action
 
@@ -175,11 +179,12 @@ def _analysis(w, menu):
     menu.addSection('Structure and paths')
     w.kpoint_action = _add(w, menu, 'K-point mesh…', w.show_kpoint_mesh)
     w.bond_statistics_action = _add(w, menu, 'Bond-length statistics…', w.show_bond_statistics)
-    w.vasp_neb_action = _add(w, menu, 'VASP NEB from loaded outputs…', w.show_vasp_neb)
+    w.neb_menu = menu.addMenu('NEB')
+    w.vasp_neb_action = _add(w, w.neb_menu, 'VASP NEB from loaded outputs…', w.show_vasp_neb)
     w.vasp_neb_action.setStatusTip('Load two or more VASP output structures in Data')
-    w.ssneb_action = _add(w, menu, 'VASP SSNEB from loaded outputs…', w.show_ssneb)
+    w.ssneb_action = _add(w, w.neb_menu, 'VASP SSNEB from loaded outputs…', w.show_ssneb)
     w.ssneb_action.setStatusTip('Choose the loaded OUTCAR files for one variable-cell band')
-    w.cp2k_neb_action = _add(w, menu, 'CP2K NEB path…', w.show_cp2k_neb)
+    w.cp2k_neb_action = _add(w, w.neb_menu, 'CP2K NEB path…', w.show_cp2k_neb)
     w.goat_action = _add(w, menu, 'GOAT conformer ensemble…', w.show_goat_results)
     w.hessian_action = _add(w, menu, 'Hessian history…', w.show_hessian_results)
     menu.addSection('Fields and surfaces')
@@ -195,13 +200,14 @@ def _analysis(w, menu):
     w.bond_order_action = _add(w, menu, 'Molecular bond orders…', w.show_bond_orders)
     w.soc_action = _add(w, menu, 'Spin–orbit coupling (SOC)…', w.show_soc_results)
     menu.addSection('Spectra and vibrations')
-    w.spectrum_action = _add(w, menu, 'IR / Raman / UV-Vis spectra…', w.show_spectrum)
-    w.nmr_action = _add(w, menu, 'NMR spectrum / shielding table…', w.show_nmr_results)
-    w.xrd_action = _add(w, menu, 'Simulate powder XRD…', w.show_xrd)
+    w.spectra_menu = menu.addMenu('Spectra')
+    w.spectrum_action = _add(w, w.spectra_menu, 'IR / Raman / UV-Vis spectra…', w.show_spectrum)
+    w.nmr_action = _add(w, w.spectra_menu, 'NMR spectrum / shielding table…', w.show_nmr_results)
+    w.xrd_action = _add(w, w.spectra_menu, 'Simulate powder XRD…', w.show_xrd)
     w.vibration_analysis_action = _add(w, menu, 'Find vibrations by selected atoms…', w.show_vibration_analysis)
     w.qe_reference_action = _add(w, menu, 'Assign QE phonon reference…', w.assign_qe_phonon_reference)
-    for action in menu.actions():
-        if not action.isSeparator():
+    for action in (*menu.actions(), *w.neb_menu.actions(), *w.spectra_menu.actions()):
+        if not action.isSeparator() and not action.menu():
             action.setEnabled(False)
 
 

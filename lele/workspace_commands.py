@@ -128,13 +128,17 @@ def result_hints(commands, curve="Energy / RMS curves"):
     if commands['energy_curve_button']:
         hints.append('Data → ' + curve)
     names = [('overview_action', 'Calculation overview'), ('orbital_action', 'HOMO / LUMO'),
-             ('spectrum_action', 'IR / Raman / UV-Vis'), ('transition_action', 'Excited-state transitions (CSV)'),
-             ('nmr_action', 'NMR'), ('qe_reference_action', 'QE phonon reference'),
+             ('transition_action', 'Excited-state transitions (CSV)'),
+             ('qe_reference_action', 'QE phonon reference'),
              ('soc_action', 'SOC'), ('hessian_action', 'Hessian history'),
              ('goat_action', 'GOAT ensemble')]
     available = [label for key, label in names if commands[key]]
     if available:
         hints.append('Analysis → ' + '  ·  '.join(available))
+    spectra = [label for key, label in (('spectrum_action', 'IR / Raman / UV-Vis'),
+                                        ('nmr_action', 'NMR')) if commands[key]]
+    if spectra:
+        hints.append('Analysis → Spectra → ' + '  ·  '.join(spectra))
     if commands['dipole_action']:
         hints.append('Analysis → Dipole → Export dipole data')
     return '\n'.join(hints)

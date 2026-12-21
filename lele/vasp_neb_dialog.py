@@ -480,7 +480,7 @@ class VaspNebDialog(NebPathDialog):
 
 
 def show_vasp_neb(window):
-    """Lazy entry point for Analysis → VASP NEB from loaded outputs."""
+    """Lazy entry point for Analysis → NEB → VASP NEB from loaded outputs."""
     chooser = VaspNebInputDialog(window.documents, window)
     if len(chooser.documents) < 2:
         QMessageBox.information(window, 'VASP NEB', 'Load at least two VASP output files with final structures first. '

@@ -11,7 +11,8 @@ def test_single_crystal_menu_entry_under_edit_and_neb_entry(gui):
     assert edit.count('Crystal tools…') == 1
     assert not {'Crystal tools…', 'Lattice planes / cuts…', 'Coordination polyhedra…'} & set(view)
     assert w.crystal_action.isEnabled()
-    assert w.vasp_neb_action in w.analysis_menu.actions()
+    assert w.neb_menu.menuAction() in w.analysis_menu.actions()
+    assert w.vasp_neb_action in w.neb_menu.actions()
 
 
 def test_none_to_visible_enables_hide_and_delete_does_not_remove_atoms(gui):

@@ -76,7 +76,7 @@ def band_sources(anchor):
                     members.append((item, path))
                 if not projects and has_outcar:
                     raise ValueError('For VASP SSNEB, extract and load the individual OUTCAR files, '
-                                     'then choose Analysis → VASP SSNEB from loaded outputs.')
+                                     'then choose Analysis → NEB → VASP SSNEB from loaded outputs.')
                 if len(projects) != 1:
                     raise ValueError('Select a ZIP with one CP2K -pos-Replica_nr_… XYZ series. '
                                      'For multiple calculations, unpack and select one project.')
