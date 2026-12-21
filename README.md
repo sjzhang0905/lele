@@ -6,7 +6,7 @@
 
 [Online manual](https://sjzhang0905.dpdns.org/lele/manual/) · [Release notes](CHANGELOG.md) · [中文说明](README_CN.md)
 
-<!-- Keep release highlights and links to individual versions in CHANGELOG.md. -->
+<!-- Keep the English release notes and version-specific links in CHANGELOG.md. -->
 
 ## Run on Windows
 
