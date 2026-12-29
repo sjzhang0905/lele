@@ -181,14 +181,19 @@ def _route(job, parts):
             job.method = token
 
 
-def _orbitals(lines, start, job, step_index):
+def _orbitals(lines, start, job, step_index, *, index_only=False):
     snapshot = OrbitalSet(job.index, start+1, step_index=step_index,
                           numbering='0-based ORCA orbital numbers, as printed')
     channel = 'Restricted'
     row = re.compile(rf'^\s*(\d+)\s+({NUMBER})\s+({NUMBER})\s+({NUMBER})(?:\s+\S+)?\s*$')
     seen, j = False, start+1
     while j < len(lines):
+        if (j-start) % 2048 == 0:
+            check_load_cancelled()
         text = lines[j].strip()
+        if index_only and seen and text and text[0].isdigit() and len(text.split()) in (4, 5):
+            j += 1
+            continue
         upper = text.upper()
         if 'SPIN UP' in upper or 'SPIN ALPHA' in upper:
             channel = 'Alpha'
@@ -197,8 +202,9 @@ def _orbitals(lines, start, job, step_index):
         else:
             match = row.match(text)
             if match:
-                snapshot.channels.setdefault(channel, []).append(
-                    Orbital(int(match[1]), _number(match[2]), _number(match[4])))
+                if not index_only:
+                    snapshot.channels.setdefault(channel, []).append(
+                        Orbital(int(match[1]), _number(match[2]), _number(match[4])))
                 seen = True
             elif text and set(text) != {'-'} and not ('NO' in upper and 'OCC' in upper):
                 if seen or j-start > 10:
@@ -207,7 +213,7 @@ def _orbitals(lines, start, job, step_index):
     return snapshot if seen else None, j
 
 
-def read_orca_results(path):
+def read_orca_results(path, *, index_only=False):
     lines = read_output_lines(path)
     from .orca_scan import SCAN_STEP, ScanRun, ScanPoint, coordinate_from_line, finish_scan_records
     ranges=job_ranges(lines)
@@ -434,7 +440,7 @@ def read_orca_results(path):
             if 'error termination' in lower or 'aborting the run' in lower:
                 job.termination = 'Error termination'
             if line.strip() == 'ORBITAL ENERGIES':
-                snapshot, j = _orbitals(lines, i, job, len(result.steps)-1 if step is not None else None)
+                snapshot, j = _orbitals(lines, i, job, len(result.steps)-1 if step is not None else None, index_only=index_only)
                 if snapshot is not None and not hessian_active:
                     result.orbitals.append(snapshot)
                 i = max(i+1, j)

@@ -43,7 +43,7 @@ class DimerTable(QAbstractTableModel):
 class DimerDialog(QDialog):
     def __init__(self, document, jump, parent=None):
         super().__init__(parent)
-        from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
+        from .plot_canvas import PlotCanvas
         from matplotlib.figure import Figure
         from .figure_export import FigureExportToolbar
 
@@ -71,8 +71,8 @@ class DimerDialog(QDialog):
         note = QLabel('Select a record to view its centre when coordinates are available. Each rotation retains its translation step.')
         note.setWordWrap(True)
         layout.addWidget(note)
-        self.figure = Figure(tight_layout=True)
-        self.canvas = FigureCanvasQTAgg(self.figure)
+        self.figure = Figure()
+        self.canvas = PlotCanvas(self.figure)
         from .curve_style import CurveControls
         self.curve_style = CurveControls(layout, self.redraw, 1.5)
         self.axes = self.figure.subplots(2, 1, sharex=True)

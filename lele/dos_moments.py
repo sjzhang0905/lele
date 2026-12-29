@@ -72,18 +72,22 @@ def center(x, density, bounds):
     return moment / weight
 
 
-def describe_centers(densities, relative, bounds):
+def describe_centers(densities, relative=True, bounds=None):
+    """First moments of unshifted E - Ef. Never use limits from the plot."""
+    if not densities:
+        return 'Band centers (eV)    Add visible projected DOS'
     lines = []
     for source, shells in densities.items():
-        x = source.data.energy + source.offset(relative)
-        values = []
-        for shell in 'spdf':
-            if shell in shells:
-                value = center(x, shells[shell], bounds)
-                values.append(f'{shell}  {value:+.3f}' if value is not None else f'{shell}  —')
-        if not values:
-            values.append('signed spin / magnetization view')
-        prefix = source.name+'    ' if len(densities)>1 else ''
-        lines.append(prefix+'    '.join(values))
-    return 'Band centers (eV)    ' + ('    |    '.join(lines) if lines else 'Add visible projected DOS')
-
+        x = source.data.energy - source.data.fermi
+        prefix = source.name + '    ' if len(densities) > 1 else ''
+        if not shells:
+            lines.append(prefix + 'Band centers unavailable for signed spin / magnetization.')
+            continue
+        for label, hi in [('Full range', x[-1]), ('Below Ef', 0.)]:
+            values = []
+            for shell in 'spdf':
+                if shell in shells:
+                    value = center(x, shells[shell], (x[0], hi)) if hi > x[0] else None
+                    values.append(f'{shell}  {value:+.3f}' if value is not None else f'{shell}  —')
+            lines.append(prefix + label + ' (eV)    ' + '    '.join(values))
+    return 'Band centers · E − Ef\n' + '\n'.join(lines)

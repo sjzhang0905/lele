@@ -153,7 +153,8 @@ class SolidBandDialog(QDialog):
         from ase.data import atomic_numbers
         from ase.data.colors import jmol_colors
         from .core import unit_cell_edges
-        ax = self.fig.add_subplot(projection='3d')
+        from .plot_layout import Panel3D
+        ax = self.fig.add_subplot(axes_class=Panel3D)
         first = self.band.numbers[0]
         selected = self.band.at(number,step)
         corners = []

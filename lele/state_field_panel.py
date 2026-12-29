@@ -308,6 +308,9 @@ class StateFieldPanel(QWidget):
                                       tuple(meta.get("nto_weights",())))
                     host.change_frame(0,switch_doc=host._document_index(derived))
                 else:
+                    from .deferred_analysis import prepare
+                    if not options.get('external') and not prepare(host, 'orbitals', document=self.doc):
+                        return
                     result = run_data_task(self,"Preparing state-specific fields",
                             lambda:build_map(self.doc,*key,**options),cancellable=True)
                     if key != self.key or signature != self.signature(options):

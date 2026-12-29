@@ -54,11 +54,11 @@ class StartupActions:
                 or self._backend_loader is None or self._backend_loader.graphics_loaded):
             return
         from pathlib import Path
-        from .file_loading import FirstStructureRead, _keep_until_finished
+        from .file_loading import FirstStructureRead, _keep_until_finished, early_structure
         from .import_paths import ImportBatch
         request = self._pending_open_paths[0]
         paths = request.paths if isinstance(request, ImportBatch) else (request,)
-        if len(paths) == 1 and Path(paths[0]).suffix.lower() in ('.xyz', '.cif'):
+        if len(paths) == 1 and early_structure(paths[0]):
             reader = self._first_structure_read = FirstStructureRead(paths[0])
             _keep_until_finished(reader)
             reader.start()

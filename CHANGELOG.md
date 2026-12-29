@@ -1,5 +1,35 @@
 # Release notes
 
+## 6.3.1
+
+- Plain Cartesian Gaussian and ORCA inputs, CP2K inputs, POSCAR and fully occupied P1 CIF structures open faster. Extended syntax, symmetry and mixed occupancies retain the full readers.
+- The desktop indexes orbital energies, normal-mode vectors, NMR shielding, ORCA multireference records and CP2K MD force tables. Opening the corresponding tool reads the data once. Frequency and intensity summaries remain available. The Python reader and result-only imports still load complete results.
+- Keep the source file unchanged until saving a self-contained .lele project. The reader checks for changes before and after resolving deferred data.
+- Results, Atoms, frequency rows, dipole settings and boundary controls populate on demand. Large structures compute short contacts in the background. The footer and details dialog share a geometry-specific cache.
+
+## 6.3.0
+
+- DOS plots start at line width 0.8 with no fill or spin arrows in the legend. CSV starts with E − Ef in eV and lists the raw samples of each visible curve in order. Each collinear spin pair has adjacent up and negated down columns. Different energy grids share a common energy column with blanks for missing values.
+- The projected DOS panel reports two band centers relative to Ef, one over the entire grid and one up to Ef. Zoom, plot offsets and Gaussian smoothing leave these results and the CSV unchanged.
+- A CP2K CELL_OPT single-point reevaluation at the minimum can reuse the last optimized cell. Missing intermediate cells still raise a warning.
+- The desktop reads dipoles and excited states from ORCA, Gaussian and CP2K structure outputs on first use. ORCA spin–orbit coupling loads separately on demand. Keep the original output available until saving a self-contained .lele project.
+
+## 6.2.5
+
+- In **DOS → Plot**, enter the width and height **inside the axes** in millimetres. Each panel has the same dimensions. Tick labels, titles, outside legends and color bars get their own margins.
+- Resizing a window scales the whole preview uniformly. The exported figure keeps its size and current data limits. Use the same settings in the band and COHP inspectors, the work-function panel, or **Plot…** on other plot toolbars.
+- SVG and PDF preserve the physical dimensions. Raster plots default to 300 dpi. Use the same dpi across plots to match their inner rectangles in pixels.
+
+[Plot size controls](docs/LELE_v6.2.5_DOS.png)
+
+## 6.2.4
+
+- The DOS orbital picker, curve list, plot legends and CSV labels use the [VASP real spherical harmonic names](https://vasp.at/wiki/Angular_functions) for all seven f components. Hover over a component or legend entry to see its previous number. Multiple f components share a legend above the plot.
+- The initial total DOS view follows the bands around the Fermi energy and fits the vertical scale to the visible curves. Select **Plot → Full range** to see the complete grid. **Auto limits** restores the automatic view. CSV exports keep every energy point.
+- The version number on the welcome page shares the LELE text baseline and has a transparent background.
+
+[DOS window](docs/LELE_v6.2.4_DOS.png) · [Welcome page](docs/LELE_v6.2.4_welcome.png)
+
 ## 6.2.3
 
 - The welcome page now shows the version beside LELE and the full citation and DOI below the expanded name. Both email addresses, the GitHub repository and the manual are centered at the bottom with equal spacing. The links wrap on narrow screens.

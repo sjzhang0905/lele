@@ -52,7 +52,10 @@ def test_welcome_reflows_and_footer_stays_pinned():
             title, version = page.title_label.geometry(), page.version_label.geometry()
             assert page.version_label.text() == f'Version {__version__}'
             assert title.right() < version.left()
-            assert abs(title.center().y() - version.center().y()) <= 1
+            assert abs(title.bottom() - version.bottom()) <= 1
+            title_base = title.bottom() - page.title_label.fontMetrics().descent()
+            version_base = version.bottom() - page.version_label.contentsMargins().bottom() - page.version_label.fontMetrics().descent()
+            assert abs(title_base - version_base) <= 1
             assert abs(title.left() + version.right() + 1 - page.body.width()) <= 1
             assert page.horizontalScrollBar().maximum() == 0
             label = page.citation_label

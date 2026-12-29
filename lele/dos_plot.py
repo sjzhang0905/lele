@@ -1,5 +1,6 @@
 """Figure construction from DOS curves. No desktop or source-file side effects."""
 from dataclasses import dataclass
+from .dos_curves import F_NAMES
 from .dos_moments import broaden
 
 import numpy as np
@@ -16,15 +17,16 @@ class PlotOptions:
     layout: str = 'panels'
     relative: bool = True
     share_y: bool = False
-    fill: bool = True
+    fill: bool = False
     legend: bool = True
     fermi: bool = True
     font: int = 10
-    width: float = 1.3
+    width: float = .8
     xlim: tuple | None = None
     ylim: tuple | None = None
     sigma: float = 1.
     sigma_unit: str = 'grid'
+    full_range: bool = False
 
 
 def panel_groups(curves, layout):
@@ -39,6 +41,127 @@ def panel_groups(curves, layout):
     return [groups[k] for k in sorted(groups)]
 
 
+def _band_extent(distance, height, reach, pad):
+    """Scan outwards from EF on one side. All distances are in eV."""
+    peak = height.max(initial=0.)
+    if not peak:
+        return pad
+    # A large, isolated semicore peak should not set the threshold at EF.
+    local = height[distance <= reach].max(initial=0.)
+    threshold = .001 * (local if local > 1.e-5 * peak else peak)
+    indices = np.flatnonzero(height > threshold)
+    active = distance[indices]
+    if not active.size:
+        return pad
+    # Include the nearest band even for gaps wider than the initial window.
+    reach = max(reach, active[0] + 1.)
+    # Adjacent samples on a coarse grid cannot establish an empty interval.
+    gaps = np.flatnonzero((np.diff(indices) > 1) & (np.diff(active) > 1.) & (active[1:] > reach))
+    end = active[gaps[0]] if gaps.size else active[-1]
+    if end <= reach + 4.:
+        # Leave breathing room without exposing the next isolated peak.
+        if gaps.size:
+            pad = min(pad, .5 * (active[gaps[0]+1] - end))
+        return end + pad
+    # A continuous spectrum has no natural break. End in a nearby valley.
+    candidates = np.flatnonzero((distance >= reach) & (distance <= reach + 4.))
+    if candidates.size:
+        return distance[candidates[height[candidates].argmin()]]
+    return end + pad
+
+
+def _tdos_window(curve, x, options):
+    ef = curve.source.data.fermi + curve.source.offset(options.relative)
+    full = (x[0], x[-1])
+    if not x[0] <= ef <= x[-1] or len(x) < 5:
+        return full
+    step = (x[-1] - x[0]) / (len(x)-1)
+    if step > 1.:
+        return full
+    height = np.maximum.reduce([np.abs(y) for _, y in curve.tracks()])
+    if not height.any():
+        return full
+    sigma = options.sigma * step if options.sigma_unit == 'grid' else options.sigma
+    pad = max(.5, 2 * step, 3 * sigma)
+    left = x.searchsorted(ef, side='right')
+    right = x.searchsorted(ef)
+    low = _band_extent(ef - x[:left][::-1], height[:left][::-1], 6., pad)
+    high = _band_extent(x[right:] - ef, height[right:], 4., pad)
+    return max(x[0], ef - low), min(x[-1], ef + high)
+
+
+def energy_limits(panels, energy, options):
+    """Fit each visible total on its own shifted grid, then share the union."""
+    if options.xlim is not None:
+        return options.xlim
+    full = min(x[0] for x in energy.values()), max(x[-1] for x in energy.values())
+    if options.full_range:
+        return full
+    totals = {c.source: c for panel in panels for c in panel if not c.atoms}
+    if not totals:
+        return full
+    windows = [_tdos_window(totals[s], x, options) if s in totals else (x[0], x[-1])
+               for s, x in energy.items()]
+    low, high = min(w[0] for w in windows), max(w[1] for w in windows)
+    # Keep the view stable when adding projections, unless a selected orbital
+    # would look empty solely because its weight lies outside the TDOS view.
+    for panel in panels:
+        for c in panel:
+            if not c.atoms:
+                continue
+            x = energy[c.source]
+            if low <= x[0] and high >= x[-1]:
+                continue
+            a, b = x.searchsorted(low), x.searchsorted(high, side='right')
+            for _, y in c.tracks():
+                if np.max(np.abs(y[a:b]), initial=0.) < .001 * np.max(np.abs(y)):
+                    return full
+    return low, high
+
+
+def _legend(ax, lines, names, curves, font, targets):
+    """Keep long, multi-component f legends out of the data rectangle."""
+    from .plot_layout import MM
+    size = getattr(ax.figure, '_lele_axes_mm', None)
+    width = size[0] / MM if size else ax.figure.get_figwidth()
+    if len(lines) > 1 and any(k in F_NAMES for c in curves for k in c.orbitals):
+        from matplotlib.font_manager import FontProperties
+        from matplotlib.textpath import TextToPath
+        style = FontProperties(size=font)
+        measure = TextToPath().get_text_width_height_descent
+        column = max(measure(name, style, False)[0] for name in names) + 3.3 * font
+        cols = min(len(lines), max(1, int((width * 72 - 6 * font) / column)))
+        legend = ax.legend(lines, names, loc='lower center', bbox_to_anchor=(.5, 1.),
+                           ncols=cols, frameon=False, columnspacing=1., borderaxespad=.2,
+                           handlelength=1.6, handletextpad=.5, borderpad=.15, fontsize=font)
+    else:
+        cols = min(len(lines), max(1, int(width*8 / (max(map(len, names)) + 5))))
+        legend = ax.legend(lines, names, loc='upper right', ncols=cols, frameon=True,
+                           framealpha=.80, columnspacing=1.1, borderaxespad=.2,
+                           handlelength=1.6, fontsize=font)
+        legend.set_in_layout(False)
+    for c, handle, text in zip(curves, legend.get_lines(), legend.get_texts()):
+        text.set_parse_math(False)
+        for item in (handle, text):
+            item.set_picker(True)
+            targets[item] = c
+
+
+def reflow_legends(figure, targets):
+    """Rewrap legends on width changes without resetting zoom or data."""
+    for ax in figure.axes:
+        legend = ax.get_legend()
+        if legend is None:
+            continue
+        texts, lines = legend.get_texts(), legend.get_lines()
+        if not texts or texts[0] not in targets:
+            continue
+        curves = [targets.pop(t) for t in texts]
+        for line in lines:
+            targets.pop(line)
+        _legend(ax, lines, [t.get_text() for t in texts], curves, texts[0].get_fontsize(), targets)
+
+
 def draw_dos(figure, panels, options):
     """Return artist → curve mappings for clicks in the nonmodal window."""
     from matplotlib.ticker import MaxNLocator
@@ -49,10 +172,10 @@ def draw_dos(figure, panels, options):
         return targets
     sources = {c.source for panel in panels for c in panel}
     energy = {s: s.data.energy + s.offset(options.relative) for s in sources}
-    xlim = options.xlim or (min(x[0] for x in energy.values()), max(x[-1] for x in energy.values()))
+    xlim = energy_limits(panels, energy, options)
     axes = figure.subplots(len(panels), 1, sharex=True, sharey=options.share_y, squeeze=False)[:, 0]
-    labels = {'mirror': '↑ / ↓', 'sum': '↑ + ↓', 'difference': '↑ − ↓',
-              'up': '↑', 'down': '↓', 'density': '', 'mx': 'mx', 'my': 'my', 'mz': 'mz'}
+    labels = {'mirror': '', 'sum': 'sum', 'difference': 'difference',
+              'up': 'up', 'down': 'down', 'density': '', 'mx': 'mx', 'my': 'my', 'mz': 'mz'}
     bounds = []
     for ax, curves in zip(axes, panels):
         low = high = 0.
@@ -107,16 +230,7 @@ def draw_dos(figure, panels, options):
         if len(axes) > 2:
             ax.yaxis.set_major_locator(MaxNLocator(5))
         if options.legend:
-            cols = min(len(lines), max(1, int(figure.get_figwidth()*8 / (max(map(len, names)) + 5))))
-            legend = ax.legend(lines, names, loc='upper right',
-                               ncols=cols, frameon=True, framealpha=.80, columnspacing=1.1, borderaxespad=.2,
-                               handlelength=1.6, fontsize=options.font)
-            legend.set_in_layout(False)
-            for c, handle, text in zip(curves, legend.get_lines(), legend.get_texts()):
-                text.set_parse_math(False)
-                for item in (handle, text):
-                    item.set_picker(True)
-                    targets[item] = c
+            _legend(ax, lines, names, curves, options.font, targets)
     shared = min(b[0] for b in bounds), max(b[1] for b in bounds)
     for ax, b in zip(axes, bounds):
         ax.set_ylim(options.ylim or (shared if options.share_y else b))

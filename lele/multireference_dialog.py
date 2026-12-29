@@ -191,7 +191,8 @@ class MultireferenceDialog(QDialog):
             from matplotlib.colors import to_rgba
             from matplotlib.patches import Patch
             colors = np.where((amplitude>=0)[...,None],to_rgba('#246eae'),to_rgba('#d76a3a'))
-            ax = self.fig.add_subplot(projection='3d')
+            from .plot_layout import Panel3D
+            ax = self.fig.add_subplot(axes_class=Panel3D)
             ax.plot_surface(radius*x,radius*y,radius*z,facecolors=colors,linewidth=0,antialiased=True)
             ax.set(xlim=(-1,1), ylim=(-1,1), zlim=(-1,1), xlabel='x',ylabel='y',zlabel='z',
                    xticks=[-1,0,1],yticks=[-1,0,1],zticks=[-1,0,1])

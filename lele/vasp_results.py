@@ -202,7 +202,7 @@ def _frame(symbols, positions, cell, info):
     return Frame(list(symbols), positions, cell.copy(), (periodic,)*3, info=dict(info))
 
 
-def _read_outcar_segment(lines, offset, results, *, selected_geometry=None):
+def _read_outcar_segment(lines, offset, results, *, selected_geometry=None, index_only=False):
     counts, species, symbols, masses, printed_masses, tags = _metadata(lines.metadata)
     if lines.vtst_dimer:
         from .vtst_dimer import read_dimer_segment
@@ -362,6 +362,13 @@ def _read_outcar_segment(lines, offset, results, *, selected_geometry=None):
         if match:
             value = number(match[3]) * (-1 if match[2] else 1)
             key = int(match[1])
+            # The first complete block can be the only source of atom
+            # coordinates. Keep it, then jump between indexed frequency lines.
+            if index_only and mode_reference is not None:
+                target = modes_divided if divided else raw_modes
+                target[key] = (NormalMode(key, value), source)
+                i += 1
+                continue
             j = i+1
             while j < min(len(lines), i+5) and not re.search(r'\bdx\s+dy\s+dz\b', lines[j], re.I):
                 j += 1
@@ -376,7 +383,7 @@ def _read_outcar_segment(lines, offset, results, *, selected_geometry=None):
                         vectors = rows[:, 3:]
                     elif len(masses) == natoms and np.all(masses > 0):
                         vectors = rows[:, 3:] / np.sqrt(masses[:, None])
-            mode = NormalMode(key, value, vectors)
+            mode = NormalMode(key, value, None if index_only else vectors)
             (modes_divided if divided else raw_modes)[key] = (mode, source)
             i = max(i+1, end)
             continue
@@ -410,6 +417,8 @@ def _read_outcar_segment(lines, offset, results, *, selected_geometry=None):
             results.vibrations.append(VibrationalAnalysis(mode_reference, ordered,
                 min(pair[1] for pair in modes.values()), note,
                 purpose='VASP normal modes', stage_index=si))
+            if index_only:
+                results.vibrations[-1]._vectors_pending = True
     own = results.steps[first_step:]
     if not any(s.geometry is not None for s in own):
         # An initial orientation is real structure, but its energy is not
@@ -431,12 +440,16 @@ def _read_outcar_segment(lines, offset, results, *, selected_geometry=None):
                      'Force curves use Cartesian maximum/RMS components; no unprinted thresholds are assumed.')
 
 
-def read_vasp_results(path, *, nmr_records=None):
+def read_vasp_results(path, *, nmr_records=None, deferred=None, index_vectors=False):
     from .outcar_index import indexed_outcar
     results = VaspResults()
     with indexed_outcar(path) as runs:
         for run in runs:
-            _read_outcar_segment(run, run.start, results)
+            _read_outcar_segment(run, run.start, results, index_only=index_vectors or deferred is not None)
+            if deferred is not None and run.nmr:
+                if any('CSA tensor' in run.records[start][1] for start in run.nmr):
+                    deferred.add('nmr')
+                continue
             if nmr_records is not None and run.nmr:
                 for start in run.nmr:
                     if 'CSA tensor' not in run.records[start][1]:continue

@@ -29,6 +29,12 @@ class FileItem(QStandardItem):
 
     def child(self, row, column=0):
         if self.rows and self.rows[0] <= row < self.rows[1]:
+            if hasattr(self, '_row_handles'):
+                existing = self._row_handles.get(row)
+                if existing is None:
+                    existing = FileRow(self, row)
+                    self._row_handles[row] = existing
+                return existing
             return FileRow(self, row)
         return super().child(row, column)
 
@@ -104,7 +110,7 @@ class FileRow:
 class FileModel(QStandardItemModel):
     def data(self, index, role=Qt.ItemDataRole.DisplayRole):
         if index.isValid() and role in (Qt.ItemDataRole.DisplayRole, Qt.ItemDataRole.ToolTipRole,
-                                       Qt.ItemDataRole.UserRole, Qt.ItemDataRole.AccessibleTextRole):
+                                       Qt.ItemDataRole.UserRole, Qt.ItemDataRole.ForegroundRole, Qt.ItemDataRole.AccessibleTextRole):
             parent = index.parent()
             if parent.isValid():
                 group = self.itemFromIndex(parent)

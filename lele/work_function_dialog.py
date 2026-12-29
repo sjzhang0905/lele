@@ -7,7 +7,8 @@ from PySide6.QtCore import QSignalBlocker, Qt, QTimer
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDoubleSpinBox, QGroupBox,
                                QHBoxLayout, QLabel, QLineEdit, QPushButton, QScrollArea,
                                QSpinBox, QVBoxLayout, QWidget)
-from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg, NavigationToolbar2QT
+from matplotlib.backends.backend_qtagg import NavigationToolbar2QT
+from .plot_canvas import PlotCanvas, PlotSize
 from matplotlib.figure import Figure
 
 from .dialog_policy import QDialog, QFileDialog, QMessageBox
@@ -92,7 +93,7 @@ class WorkFunctionDialog(QDialog):
         from .curve_style import CurveControls
         self.curve_style = CurveControls(right, self.refresh, 1.65)
         self.figure = Figure(facecolor='white', figsize=(8.2, 5.2))
-        self.canvas = FigureCanvasQTAgg(self.figure)
+        self.canvas = PlotCanvas(self.figure, self.plot_size)
         self.nav = _Navigation(self.canvas, self)
         right.addWidget(self.nav)
         right.addWidget(self.canvas, 1)
@@ -165,6 +166,8 @@ class WorkFunctionDialog(QDialog):
         self.smoothed = QCheckBox('Show smoothed curve')
         vac.addWidget(self.smoothed)
 
+        self.plot_size = PlotSize()
+        layout.addWidget(self.plot_size)
         plot = _group(layout, 'Figure')
         self.title = _entry('Optional title')
         plot.addWidget(self.title)
@@ -380,6 +383,7 @@ class WorkFunctionDialog(QDialog):
             dpi = self.dpi.value()
             settings = None
             if path.suffix.lower() in RASTER_FORMATS:
+                self.canvas.draw()
                 w, h = self.figure.get_size_inches()
                 settings = PngSettings(round(w*dpi), round(h*dpi), supersample=1)
             with ui_operation(self, 'Exporting work function'):

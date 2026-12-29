@@ -20,8 +20,23 @@ SPIN_MODES = {1: {'density': 'Density'},
               4: {'density': 'Density', 'mx': 'PDOS · mx', 'my': 'PDOS · my', 'mz': 'PDOS · mz'}}
 
 
+# Names from the VASP Wiki "Angular functions" table. Keep the original keys
+# for indexing DOSCAR and grouping shell components, including signed m labels.
+F_NAMES = {
+    'f-3': 'fy(3x²−y²)', 'f-2': 'fxyz', 'f-1': 'fyz²', 'f0': 'fz³',
+    'f+1': 'fxz²', 'f+2': 'fz(x²−y²)', 'f+3': 'fx(x²−3y²)',
+}
+ORBITAL_NAMES = {'dz2': 'dz²', 'dx2-y2': 'dx²−y²', **F_NAMES}
+
+
 def orbital_name(key):
-    return {'dz2': 'dz²', 'dx2-y2': 'dx²−y²'}.get(key, key)
+    return ORBITAL_NAMES.get(key, key)
+
+
+def orbital_hint(key):
+    if key in F_NAMES:
+        return f'{F_NAMES[key]} · {key} (m = {key[1:]})'
+    return orbital_name(key)
 
 
 def resolve_sites(text, symbols):
@@ -164,38 +179,69 @@ def projection_curves(source, sites, keys, *, by_site='combined', by_orbital='co
     return result
 
 
-def export_csv(path, curves, relative, sigma=0., sigma_unit='grid'):
-    from .dos_moments import broaden
-    """Long format keeps each source's native grid and both physical and plotted y."""
+def _wide_columns(curves):
+    """Keep the two collinear spin channels adjacent, regardless of display mode."""
+    multiple = len({c.source for c in curves}) > 1
+    used = set()
+    for curve in curves:
+        label = (curve.source.name + ' · ' if multiple else '') + curve.label
+        if curve.mean:
+            label += ' / atom'
+        if len(curve.raw) == 2:
+            tracks = [('up', curve.raw[0], 1), ('down', curve.raw[1], -1)]
+        else:
+            mode, values = curve.tracks()[0]
+            tracks = [('' if mode == 'density' else mode, values, 1)]
+        for mode, values, sign in tracks:
+            base = label + (' ' + mode if mode else '')
+            name, i = base, 1
+            while name in used or name == 'E-Ef (eV)':
+                i += 1
+                name = f'{base} ({i})'
+            used.add(name)
+            yield name, curve.source, values, sign
+
+
+def export_csv(path, curves, relative=True, sigma=0., sigma_unit='grid'):
+    """One raw column per track. Display range, broadening and offsets are plot-only."""
+    import heapq
     path = Path(path)
-    active = [c for c in curves if c.visible]
-    if not active:
+    columns = list(_wide_columns([c for c in curves if c.visible]))
+    if not columns:
         raise ValueError('No visible curves.')
-    report = load_progress('Exporting DOS curves', sum(len(c.source.data.energy) for c in active))
-    done = 0
+    groups = {}
+    for col, (_, src, values, sign) in enumerate(columns, 1):
+        groups.setdefault(src, []).append((col, values, sign))
+    sources = list(groups)
+    total = sum(len(s.data.energy) for s in sources)
+    report = load_progress('Exporting DOS curves', total)
+    def records(i, source):
+        for j, energy in enumerate(source.data.energy):
+            yield float(energy) - source.data.fermi, i, j
+    # Merge original grids in order. Missing points stay blank, with no resampling.
+    points = heapq.merge(*(records(i, s) for i, s in enumerate(sources)))
     with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as tmp:
         temp = Path(tmp.name)
     try:
         with temp.open('w', newline='', encoding='utf-8-sig') as stream:
             writer = csv.writer(stream)
-            writer.writerow(['source', 'curve_id', 'label', 'quantity', 'per_atom', 'energy_eV',
-                             'fermi_eV', 'shift_eV', 'plot_energy_eV', 'display_mode',
-                             'density', 'up', 'down', 'mx', 'my', 'mz', 'plot_y', 'plot_y_down', 'gaussian_sigma', 'sigma_unit'])
-            for number, curve in enumerate(active, 1):
-                src, data = curve.source, curve.source.data
-                channels = ('density',) if len(curve.raw) == 1 else data.channels
-                tracks = [(name, broaden(data.energy, y, sigma, sigma_unit)) for name, y in curve.tracks()]
-                meta = [src.name, number, curve.label, 'PDOS' if curve.atoms else 'TDOS', int(curve.mean)]
-                for j, energy in enumerate(data.energy):
-                    values = dict(zip(channels, curve.raw[:, j]))
-                    writer.writerow(meta + [energy, data.fermi, src.shift, energy + src.offset(relative),
-                                            'mirror' if len(tracks) == 2 else tracks[0][0]]
-                                    + [values.get(k, '') for k in ('density', 'up', 'down', 'mx', 'my', 'mz')]
-                                    + [tracks[0][1][j], tracks[1][1][j] if len(tracks) == 2 else '', sigma, sigma_unit])
-                    done += 1
-                    if done % 512 == 0:
-                        report(done)
-        report(done)
+            writer.writerow(['E-Ef (eV)', *(c[0] for c in columns)])
+            row = None
+            for done, (x, i, j) in enumerate(points, 1):
+                # Different absolute grids can differ by a few floating-point
+                # ulps after subtracting Ef. Never merge two points of one file.
+                if (row is None or abs(x - row[0]) > 1.e-12
+                        or row[groups[sources[i]][0][0]] != ''):
+                    if row is not None:
+                        writer.writerow(row)
+                    row = [x] + [''] * len(columns)
+                for col, values, sign in groups[sources[i]]:
+                    row[col] = float(values[j]) * sign
+                if done % 512 == 0:
+                    report(done)
+            if row is not None:
+                writer.writerow(row)
+        report(total)
         temp.replace(path)
     finally:
         temp.unlink(missing_ok=True)

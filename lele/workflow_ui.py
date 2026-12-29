@@ -183,7 +183,7 @@ def populate_tree(window,index,doc,head):
     window._frame_tree_items={k:v for k,v in window._frame_tree_items.items() if k[0]!=index}
     if not hasattr(window,'_series_tree_items'):window._series_tree_items={}
     window._series_tree_items={k:v for k,v in window._series_tree_items.items() if k[0]!=index}
-    window._vibration_tree_items={k:v for k,v in window._vibration_tree_items.items() if k[0]!=index}
+    window._vibration_tree_items = ModeRows((k, v) for k, v in window._vibration_tree_items.items() if k[0] != index)
     scans = [] if results is None else getattr(results, 'scans', [])
     if not (len(stages)>1 or scans or doc.neb_runs or doc.conformer_ensembles):return False
     parents={};covered=set()
@@ -255,11 +255,7 @@ def populate_tree(window,index,doc,head):
         title=a.purpose or f'Frequencies {ai+1}'
         group=FileItem([f'{title} ({len(a.modes)} modes · {sum(m.imaginary for m in a.modes)} imaginary)'])
         group.setData(0,Qt.ItemDataRole.UserRole,(index,'frequencies',ai));parents.get(a.stage_index,head).addChild(group)
-        for mi,m in enumerate(a.modes):
-            child=FileItem([f'{m.number}  {m.frequency_cm1:.4f} cm⁻¹'+(' · imaginary' if m.imaginary else '')])
-            child.setData(0,Qt.ItemDataRole.UserRole,(index,'mode',ai,mi));group.addChild(child)
-            if m.imaginary:child.setForeground(0,QColor('#c43b35'))
-            child.setToolTip(0,a.note);window._vibration_tree_items[index,ai,mi]=child
+        add_mode_rows(window, group, index, ai, a)
     head.setExpanded(True)
     return True
 
@@ -275,8 +271,9 @@ def add_document_tree(window, index, new_doc):
     head.setToolTip(0, str(new_doc.path))
     head.setData(0, Qt.ItemDataRole.UserRole, (index, max(0, len(new_doc.frames) - 1)))
     window.files_tree.addTopLevelItem(head)
+    from .deferred_analysis import pending
     for present, title, kind in (
-            (new_doc.multireference, 'ORCA multireference analysis…', 'multireference'),
+            (new_doc.multireference or pending(new_doc, 'multireference'), 'ORCA multireference analysis…', 'multireference'),
             (new_doc.ssneb, 'Solid-state NEB energy and lattice…', 'ssneb')):
         if present:
             add_result_link(head,index,title,kind)
@@ -311,25 +308,67 @@ def add_document_tree(window, index, new_doc):
         group = FileItem([f'{title} ({len(analysis.modes)} modes · {imaginary} imaginary)'])
         group.setData(0, Qt.ItemDataRole.UserRole, (index, 'frequencies', analysis_index))
         head.addChild(group)
-        for mode_index, mode in enumerate(analysis.modes):
-            suffix = ' · imaginary' if mode.imaginary else ''
-            if not mode.can_animate:
-                suffix += ' · no displacement data'
-            item = FileItem([f'{mode.number}   {mode.frequency_cm1:.4f} cm⁻¹{suffix}'])
-            strength=[]
-            if mode.ir_intensity is not None:strength.append(f'IR {mode.ir_intensity:.3f}')
-            if mode.raman_activity is not None:strength.append(f'Raman {mode.raman_activity:.3f}')
-            if strength:item.setText(0,item.text(0)+' · '+' · '.join(strength))
-            item.setData(0, Qt.ItemDataRole.UserRole, (index, 'mode', analysis_index, mode_index))
+        add_mode_rows(window, group, index, analysis_index, analysis)
+    head.setExpanded(not new_doc.frames or index == 0 or bool(new_doc.vibrations))
+
+
+class ModeRows(dict):
+    """Store a group per analysis and resolve its leaves by index on request."""
+    def __missing__(self, key):
+        index, ai, mi = key
+        group = dict.get(self, (index, ai, None))
+        if mi is None or group is None or not 0 <= mi < group.rowCount():
+            raise KeyError(key)
+        return group.child(mi)
+
+    def get(self, key, default=None):
+        try:
+            return self[key]
+        except KeyError:
+            return default
+
+
+def add_mode_rows(window, group, index, ai, analysis):
+    def row_data(mi, role):
+        mode = analysis.modes[mi]
+        if role == Qt.ItemDataRole.UserRole:
+            return index, 'mode', ai, mi
+        if role == Qt.ItemDataRole.ForegroundRole:
+            return QColor('#c43b35') if mode.imaginary else None
+        if role == Qt.ItemDataRole.DisplayRole:
+            parts = [f'{mode.number}   {mode.frequency_cm1:.4f} cm⁻¹']
+            if mode.imaginary:
+                parts.append('imaginary')
+            if not getattr(analysis, '_vectors_pending', False) and not mode.can_animate:
+                parts.append('no displacement data')
+            if mode.ir_intensity is not None:
+                parts.append(f'IR {mode.ir_intensity:.3f}')
+            if mode.raman_activity is not None:
+                parts.append(f'Raman {mode.raman_activity:.3f}')
+            return ' · '.join(parts)
+        if role == Qt.ItemDataRole.ToolTipRole:
             details = [f'Mode {mode.number}: {mode.frequency_cm1:.4f} cm⁻¹']
             if mode.ir_intensity is not None:
                 details.append(f'IR intensity: {mode.ir_intensity:.4f} {mode.ir_intensity_unit}')
             if mode.symmetry:
                 details.append(f'Symmetry: {mode.symmetry}')
-            item.setToolTip(0, '\n'.join(details))
-            if mode.imaginary:
-                item.setForeground(0, QColor('#c43b35'))
-            group.addChild(item)
-            window._vibration_tree_items[index, analysis_index, mode_index] = item
-        group.setExpanded(True)
-    head.setExpanded(not new_doc.frames or index == 0 or bool(new_doc.vibrations))
+            if analysis.note:
+                details.append(analysis.note)
+            return '\n'.join(details)
+
+    # Keep identity for a handle held by an action without retaining every
+    # visited leaf for the lifetime of the trajectory.
+    from weakref import WeakValueDictionary
+    group._row_handles = WeakValueDictionary()
+    group.add_virtual_rows(len(analysis.modes), row_data)
+    if not isinstance(window._vibration_tree_items, ModeRows):
+        window._vibration_tree_items = ModeRows(window._vibration_tree_items)
+    window._vibration_tree_items[index, ai, None] = group
+
+
+def refresh_mode_items(window, doc):
+    for (index, _, row), group in window._vibration_tree_items.items():
+        if row is None and index < len(window.documents) and window.documents[index] is doc and group.rowCount():
+            model = group.model()
+            if model is not None:
+                model.dataChanged.emit(group.child(0).index(), group.child(group.rowCount()-1).index())

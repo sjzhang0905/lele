@@ -66,7 +66,7 @@ def _orientation(lines, start, info):
     return None, len(lines)
 
 
-def read_gaussian_vibrations(path: str | Path):
+def read_gaussian_vibrations(path: str | Path, *, index_only=False):
     """Return analyses and reader notices, keeping complete modes in partial logs."""
     lines = read_output_lines(path)
     if not any('Frequencies' in line for line in lines):return [], ''
@@ -165,12 +165,16 @@ def read_gaussian_vibrations(path: str | Path):
                     if (len(fields) != 2 + 3 * count or int(fields[0]) != atom
                             or int(fields[1]) != expected_number):
                         break
-                    vectors.append([_number(x) for x in fields[2:]])
+                    if atom % 512 == 0:
+                        check_load_cancelled()
+                    vectors.append(None if index_only else [_number(x) for x in fields[2:]])
                 except ValueError:
                     break
                 j += 1
         complete = len(vectors) == len(analysis.reference.symbols)
-        data = np.asarray(vectors).reshape(-1, count, 3) if complete else None
+        if complete and index_only:
+            analysis._vectors_pending = True
+        data = np.asarray(vectors).reshape(-1, count, 3) if complete and not index_only else None
         if not complete:
             message = f'Modes {numbers[0]}–{numbers[-1]}: missing or incomplete Cartesian displacements.'
             analysis.note = '\n'.join(filter(None, (analysis.note, message)))

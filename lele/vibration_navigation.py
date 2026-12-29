@@ -24,6 +24,9 @@ def matching_frame(document, analysis):
 def select_vibration(w, doc_index, analysis_index, mode_index, *, autoplay=True):
     from PySide6.QtCore import QSignalBlocker
     source_doc=w.documents[doc_index]
+    from .deferred_analysis import prepare
+    if not prepare(w, 'vectors', document=source_doc):
+        return
     source_analysis=source_doc.vibrations[analysis_index]
     if not source_analysis.modes:
         w.statusBar().showMessage('No vibrational modes in this frequency group.', 5000)

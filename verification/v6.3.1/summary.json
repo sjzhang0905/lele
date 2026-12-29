@@ -1,0 +1,192 @@
+{
+  "package_version": "6.3.1",
+  "wheel": "lele_explorer-6.3.1-py3-none-any.whl",
+  "sha256": "f53afa67dca81df3e8f4ecf5fad9c1c97d4ee885eaff349d754e4cc0cf0476d7",
+  "wheel_records": 345,
+  "repository": "https://github.com/sjzhang0905/lele",
+  "license": "MIT AND LicenseRef-LELE-Welcome-Music",
+  "regression": {
+    "passed": 3199,
+    "skipped": 20,
+    "failed": 0,
+    "errors": 0
+  },
+  "installed": {
+    "passed": 274,
+    "skipped": 0,
+    "failed": 0,
+    "errors": 0
+  },
+  "date": "2026-12-29",
+  "environment": {
+    "OS": "Linux x86_64",
+    "Python": "3.12.16",
+    "QtPlatform": "offscreen",
+    "vtk_backend": "EGL",
+    "PySide6": "6.10.2",
+    "numpy": "2.3.5",
+    "scipy": "1.17.0",
+    "matplotlib": "3.10.8",
+    "pytest": "9.2.0",
+    "ase": "3.30.0",
+    "vtk": "9.7.3"
+  },
+  "scope": [
+    "Tests ran in batches. Counts use distinct pytest cases and exclude nested subtests. The latest rerun of each case is retained.",
+    "The wheel suite is a separate subset. Its results are not added to the source suite.",
+    "Optional external input files and packages may be absent. Skip reasons appear in the XML records.",
+    "No Windows executable was built.",
+    "Previously distributed test IDs verified against v6.3.0. The GUI exercises use Qt offscreen on Linux."
+  ],
+  "additional_cases": 25,
+  "import_benchmark": {
+    "description": "Synthetic inputs and outputs, same paths for both versions. Elapsed load_for_view including final-frame neighbor setup, excluding UI, rendering and later user actions. One warmup and five measured runs after module imports. Results depend on input, environment and engine. Independent workloads, percentages are not additive.",
+    "inputs": "64 and 1000 carbon atoms on a cubic lattice. Cartesian Gaussian and ORCA, inline CP2K, selective-dynamics POSCAR and fully occupied P1 CIF. Each case was checked against 6.3.0 for the last frame, cell, atom order and metadata.",
+    "outputs": {
+      "mo": "60 steps, each with 1000 orbital entries",
+      "orca-vib": "160 atoms with 480 modes",
+      "cp2k-md": "120 steps with 256 atoms and a force table per step",
+      "orca-nmr": "500 shielding entries in an output with 65000 iteration lines",
+      "orca-none": "60 steps without optional analysis tables"
+    },
+    "results": [
+      {
+        "sample": "64/test.gjf",
+        "median_630_ms": 1.148,
+        "median_631_ms": 0.285,
+        "reduction_percent": 75.2
+      },
+      {
+        "sample": "64/POSCAR",
+        "median_630_ms": 0.386,
+        "median_631_ms": 0.351,
+        "reduction_percent": 9.1
+      },
+      {
+        "sample": "64/orca.inp",
+        "median_630_ms": 0.997,
+        "median_631_ms": 0.293,
+        "reduction_percent": 70.6
+      },
+      {
+        "sample": "64/cp2k.inp",
+        "median_630_ms": 3.373,
+        "median_631_ms": 0.895,
+        "reduction_percent": 73.5
+      },
+      {
+        "sample": "64/test.cif",
+        "median_630_ms": 1.147,
+        "median_631_ms": 0.841,
+        "reduction_percent": 26.7
+      },
+      {
+        "sample": "1000/test.gjf",
+        "median_630_ms": 9.976,
+        "median_631_ms": 0.964,
+        "reduction_percent": 90.3
+      },
+      {
+        "sample": "1000/POSCAR",
+        "median_630_ms": 2.643,
+        "median_631_ms": 1.742,
+        "reduction_percent": 34.1
+      },
+      {
+        "sample": "1000/orca.inp",
+        "median_630_ms": 8.461,
+        "median_631_ms": 1.014,
+        "reduction_percent": 88.0
+      },
+      {
+        "sample": "1000/cp2k.inp",
+        "median_630_ms": 40.314,
+        "median_631_ms": 6.846,
+        "reduction_percent": 83.0
+      },
+      {
+        "sample": "1000/test.cif",
+        "median_630_ms": 11.789,
+        "median_631_ms": 5.607,
+        "reduction_percent": 52.4
+      },
+      {
+        "sample": "cp2k-md.out",
+        "median_630_ms": 220.013,
+        "median_631_ms": 130.54,
+        "reduction_percent": 40.7
+      },
+      {
+        "sample": "cp2k-mo.out",
+        "median_630_ms": 301.461,
+        "median_631_ms": 75.377,
+        "reduction_percent": 75.0
+      },
+      {
+        "sample": "gauss-mos.log",
+        "median_630_ms": 191.15,
+        "median_631_ms": 60.532,
+        "reduction_percent": 68.3
+      },
+      {
+        "sample": "orca-mos.out",
+        "median_630_ms": 368.241,
+        "median_631_ms": 154.955,
+        "reduction_percent": 57.9
+      },
+      {
+        "sample": "orca-nmr.out",
+        "median_630_ms": 177.538,
+        "median_631_ms": 114.114,
+        "reduction_percent": 35.7
+      },
+      {
+        "sample": "orca-none.out",
+        "median_630_ms": 147.37,
+        "median_631_ms": 125.0,
+        "reduction_percent": 15.2
+      },
+      {
+        "sample": "orca-vib.out",
+        "median_630_ms": 327.902,
+        "median_631_ms": 113.709,
+        "reduction_percent": 65.3
+      }
+    ],
+    "scene_setup": {
+      "description": "Same synthetic inputs. Qt offscreen and VTK scene objects. Elapsed time from load_for_view through _attach_loaded_document for a new structure in an initialized window with a prior four-atom frame. The benchmark excludes startup, the async file queue, GPU drawing and deferred work. One warmup and five fresh window fixtures per case. After measurement, short contacts were checked in both versions.",
+      "results": [
+        {
+          "sample": "1000/test.gjf",
+          "median_630_ms": 93.55,
+          "median_631_ms": 73.592,
+          "reduction_percent": 21.3
+        },
+        {
+          "sample": "1000/POSCAR",
+          "median_630_ms": 37.814,
+          "median_631_ms": 23.746,
+          "reduction_percent": 37.2
+        },
+        {
+          "sample": "1000/orca.inp",
+          "median_630_ms": 91.378,
+          "median_631_ms": 70.409,
+          "reduction_percent": 22.9
+        },
+        {
+          "sample": "1000/cp2k.inp",
+          "median_630_ms": 69.069,
+          "median_631_ms": 25.792,
+          "reduction_percent": 62.7
+        },
+        {
+          "sample": "1000/test.cif",
+          "median_630_ms": 55.366,
+          "median_631_ms": 35.214,
+          "reduction_percent": 36.4
+        }
+      ]
+    }
+  }
+}

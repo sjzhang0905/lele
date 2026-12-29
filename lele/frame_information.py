@@ -40,10 +40,15 @@ def frame_information(doc, frame, frame_index=0, *, energy_index=None, vibration
                       alignment=None, alignment_note='', contact_threshold=.6):
     if frame is None:
         return _results_only(doc, energy_index)
+    footer = frame_summary(frame, contact_threshold=contact_threshold)
+    text = frame_details(doc, frame, frame_index, vibration=vibration, alignment=alignment, alignment_note=alignment_note)
+    return FrameInformation(text, footer.summary, footer.tooltip, footer.contacts)
+
+
+def frame_details(doc, frame, frame_index=0, *, vibration=None, alignment=None, alignment_note=''):
     import numpy as np
-    from .site_occupancy import composition,is_disordered
-    from .chemical_analysis import electron_parity
-    from .periodic_geometry import short_contacts
+    from .site_occupancy import composition, is_disordered
+    from .deferred_analysis import pending
     lines = [f'File: {doc.path}', f'Reader: {doc.format_name}',
              ('View: frequency reference geometry' if vibration is not None
               else f'Frame: {frame_index + 1} of {len(doc.frames)}'),
@@ -56,6 +61,10 @@ def frame_information(doc, frame, frame_index=0, *, energy_index=None, vibration
         lines.append(f'BAND step {info["cp2k_neb_step"]} · Replica {info["cp2k_neb_replica"]}')
         lines.append(f'Printed energy {info["cp2k_neb_energy_text"]} Ha · '
                      f'{Path(info["cp2k_neb_energy_source"]).name}, line {info["cp2k_neb_energy_line"]}')
+    if pending(doc, 'nmr'):
+        lines.append('NMR shielding · Open Analysis → Spectra → NMR spectrum / shielding table to read the data.')
+    if pending(doc, 'multireference'):
+        lines.append('Multireference results · Open ORCA multireference analysis in the files tree.')
     if doc.nmr_results:
         lines.append(f'NMR: {len(doc.nmr_results)} dataset(s) · Analysis → Spectra → NMR spectrum / shielding table')
     if is_disordered(frame):
@@ -189,6 +198,13 @@ def frame_information(doc, frame, frame_index=0, *, energy_index=None, vibration
     lines.append('\nAvailable geometry and energies are read from the file; Gaussian/ORCA harmonic modes '
                  'include printed frequencies, intensities and Cartesian displacements. '
                  'Spectra are broadened simulations from printed data, not new electronic calculations.')
+    return '\n'.join(lines)
+
+
+def frame_summary(frame, *, contact_threshold=.6, include_contacts=True):
+    from .site_occupancy import composition
+    from .chemical_analysis import electron_parity
+    from .periodic_geometry import short_contacts
     formula = composition(frame)
     if not any(frame.pbc):
         formula = 'Formula ' + formula
@@ -199,5 +215,5 @@ def frame_information(doc, frame, frame_index=0, *, energy_index=None, vibration
         f'electrons {parity.split()[0].lower()}  |')
     tooltip = (
         f'Electron parity: {parity}\nComposition and counts refer to the active source geometry.')
-    count, _ = short_contacts(frame, contact_threshold)
-    return FrameInformation('\n'.join(lines), summary, tooltip, count)
+    count = short_contacts(frame, contact_threshold)[0] if include_contacts else None
+    return FrameInformation('', summary, tooltip, count)

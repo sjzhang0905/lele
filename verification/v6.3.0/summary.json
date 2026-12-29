@@ -1,0 +1,40 @@
+{
+  "package_version": "6.3.0",
+  "wheel": "lele_explorer-6.3.0-py3-none-any.whl",
+  "sha256": "0420fbae8f8a2f61a498278c6fdfb35e83253910fb9c197b7b5af1a8fa66cdeb",
+  "wheel_records": 342,
+  "repository": "https://github.com/sjzhang0905/lele",
+  "license": "MIT AND LicenseRef-LELE-Welcome-Music",
+  "regression": {
+    "passed": 3174,
+    "skipped": 20,
+    "failed": 0,
+    "errors": 0
+  },
+  "installed": {
+    "passed": 249,
+    "skipped": 0,
+    "failed": 0,
+    "errors": 0
+  },
+  "date": "2026-12-29",
+  "environment": {
+    "OS": "Linux x86_64",
+    "Python": "3.12.16",
+    "QtPlatform": "offscreen",
+    "vtk_backend": "EGL",
+    "PySide6": "6.10.2",
+    "numpy": "2.3.5",
+    "scipy": "1.17.0",
+    "matplotlib": "3.10.8",
+    "pytest": "9.2.0",
+    "ase": "3.30.0",
+    "vtk": "9.7.3"
+  },
+  "scope": [
+    "Tests ran in batches. Counts use distinct pytest cases and exclude nested subtests. The latest rerun of each case is retained.",
+    "The wheel suite is a separate subset. Its results are not added to the source suite.",
+    "Optional external input files and packages may be absent. Skip reasons appear in the XML records.",
+    "No Windows executable was built."
+  ]
+}

@@ -7,16 +7,16 @@ from PySide6.QtWidgets import (
     QAbstractItemView, QCheckBox, QComboBox, QDoubleSpinBox, QFormLayout, QGroupBox,
     QLabel, QLineEdit, QListWidget, QListWidgetItem, QPushButton, QScrollArea,
     QSizePolicy, QSpinBox, QSplitter, QTabWidget, QVBoxLayout, QWidget)
-from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
+from .plot_canvas import PlotCanvas
 from matplotlib.figure import Figure
 
 from .dialog_policy import QDialog, QFileDialog, QInputDialog, QColorDialog, QMessageBox
 from .dos_controls import OrbitalPicker, PlotControls
 from .spectrum_widgets import Navigation as _Navigation, label as _label, button as _button, combo, row
-from .dos_curves import (MAX_CURVES, SPIN_MODES, Source, export_csv, projection_curves,
-                         resolve_sites, total_curve)
+from .dos_curves import (F_NAMES, MAX_CURVES, SPIN_MODES, Source, export_csv, orbital_hint,
+                         orbital_name, projection_curves, resolve_sites, total_curve)
 from .dos_link import canvas_sites, show_structure
-from .dos_plot import COLORS, TOTAL_COLOR, MAX_PANELS, draw_dos, panel_groups
+from .dos_plot import COLORS, TOTAL_COLOR, MAX_PANELS, draw_dos, panel_groups, reflow_legends
 from .figure_export import save_figure_dialog
 from .operations import run_data_task
 from .output_text import LoadCancelled
@@ -66,9 +66,11 @@ class DensityOfStatesDialog(QDialog):
         view = QVBoxLayout(right)
         view.setContentsMargins(4, 0, 0, 0)
         body.addWidget(right)
-        self.figure = Figure(figsize=(7, 5), layout='constrained', facecolor='white')
-        self.canvas = FigureCanvasQTAgg(self.figure)
+        self.figure = Figure(figsize=(7, 5), facecolor='white')
+        self.canvas = PlotCanvas(self.figure, self.plot.plot_size)
         self.canvas.mpl_connect('pick_event', self.on_pick)
+        self.canvas.mpl_connect('motion_notify_event', self.legend_hover)
+        self.canvas.axesSizeChanged.connect(self.fit_legends)
         self.scroll = QScrollArea()
         self.scroll.setWidgetResizable(True)
         self.scroll.setWidget(self.canvas)
@@ -79,14 +81,14 @@ class DensityOfStatesDialog(QDialog):
         body.setStretchFactor(1, 1)
         body.setSizes([368, 766])
         self.centers = _label()
-        self.centers.setToolTip('First moment in the visible energy range, using the displayed energy reference. Each visible site and orbital counts once per source. Mirrored spins use positive densities.')
+        self.centers.setToolTip('Raw first moments relative to each Fermi level, over the complete grid and up to Ef. Each site and orbital counts once. Plot limits, shifts and smoothing do not affect these values.')
         view.addWidget(self.centers)
         self._center_key = None
         self._densities = {}
         self.message = _label()
         self.message.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
         self.save = _button('Save plot…', self.save_plot)
-        self.csv = _button('Export CSV…', self.save_data, 'Visible curves on their full, original grids.')
+        self.csv = _button('Export CSV…', self.save_data, 'Raw visible curves on E − Ef grids. Spin columns are up and negative down. No smoothing or plot offsets.')
         base.addLayout(row(self.message, self.save, self.csv))
         self.source_box.currentIndexChanged.connect(self.source_changed)
         self.finished.connect(self.release_data)
@@ -366,7 +368,7 @@ class DensityOfStatesDialog(QDialog):
                 item.setFlags(item.flags() | Qt.ItemFlag.ItemIsUserCheckable | Qt.ItemFlag.ItemIsEditable)
                 item.setCheckState(Qt.CheckState.Checked if c.visible else Qt.CheckState.Unchecked)
                 item.setToolTip(f'{c.source.name} · {c.source.data.path}\n'
-                                + ('Sites ' + index_summary(c.atoms) + '\n' + ', '.join(c.orbitals)
+                                + ('Sites ' + index_summary(c.atoms) + '\n' + ', '.join(map(orbital_hint, c.orbitals))
                                    if c.atoms else 'System total DOS'))
                 swatch = QPixmap(16, 10)
                 swatch.fill(QColor(c.color))
@@ -394,7 +396,7 @@ class DensityOfStatesDialog(QDialog):
             self.panel.setValue(c.panel)
         text = f'{c.source.name} · {c.source.data.path.parent.name}'
         if c.atoms:
-            text += f'\n{len(c.atoms)} sites · ' + ', '.join(c.orbitals)
+            text += f'\n{len(c.atoms)} sites · ' + ', '.join(map(orbital_name, c.orbitals))
             text += ' · per atom' if c.mean else ' · sum'
         self.details.setText(text)
 
@@ -454,6 +456,24 @@ class DensityOfStatesDialog(QDialog):
             c = self.curves[i]
             self.locate(c.source, c.atoms)
 
+    def fit_legends(self):
+        reflow_legends(self.figure, self.artists)
+
+    def legend_hover(self, event):
+        hint = ''
+        for axis in self.figure.axes:
+            legend = axis.get_legend()
+            if legend is None or not legend.contains(event)[0]:
+                continue
+            for line, text in zip(legend.get_lines(), legend.get_texts()):
+                curve = self.artists.get(text)
+                if curve and (text.contains(event)[0] or line.contains(event)[0]):
+                    hint = '\n'.join(orbital_hint(k) for k in curve.orbitals if k in F_NAMES)
+                    break
+            break
+        if hint != self.canvas.toolTip():
+            self.canvas.setToolTip(hint)
+
     def on_pick(self, event):
         c = self.artists.get(event.artist)
         mouse = event.mouseevent
@@ -473,13 +493,14 @@ class DensityOfStatesDialog(QDialog):
     def render(self):
         self.timer.stop()
         self.artists = {}
+        self.canvas.setToolTip('')
         try:
             opt = self.plot.options()
             self.plot.show_sigma_equivalent(self.source())
             groups = panel_groups(self.curves, opt.layout)
-            self.canvas.setMinimumHeight(max(220, len(groups)*(100+10*opt.font)))
             self.artists = draw_dos(self.figure, groups, opt)
-            self._update_centers(opt)
+            self.plot.show_energy_limits(self.figure.axes[-1].get_xlim() if groups else None)
+            self._update_centers()
             if not self.sources:
                 self.figure.texts[0].set_text('Open DOSCAR + POSCAR')
             self.toolbar.update()
@@ -495,21 +516,14 @@ class DensityOfStatesDialog(QDialog):
             self.centers.clear()
             self.canvas.draw_idle()
 
-    def _update_centers(self, options):
+    def _update_centers(self):
         from .dos_moments import describe_centers, shell_densities
         visible = tuple(c for c in self.curves if c.visible and c.atoms)
-        key = (visible, tuple(c.source.mode for c in visible), options.sigma, options.sigma_unit)
+        key = (visible, tuple((c.source.mode, c.source.name) for c in visible))
         if key != self._center_key:
-            self._densities = shell_densities(visible, options.sigma, options.sigma_unit)
+            self._densities = shell_densities(visible, 0., 'grid')
             self._center_key = key
-        def update(axis):
-            self.centers.setText(describe_centers(self._densities, options.relative, axis.get_xlim()))
-        for axis in self.figure.axes:
-            axis.callbacks.connect('xlim_changed', update)
-        if self.figure.axes:
-            update(self.figure.axes[-1])
-        else:
-            self.centers.clear()
+        self.centers.setText(describe_centers(self._densities))
 
     def save_plot(self):
         if self.timer.isActive():
@@ -527,10 +541,9 @@ class DensityOfStatesDialog(QDialog):
         if not name:
             return
         path = Path(name) if name.lower().endswith('.csv') else Path(name + '.csv')
-        options = self.plot.options()
         try:
             run_data_task(self, 'Exporting DOS data',
-                          lambda: export_csv(path, self.curves, options.relative, options.sigma, options.sigma_unit), cancellable=True)
+                          lambda: export_csv(path, self.curves), cancellable=True)
         except LoadCancelled:
             return
         except (OSError, ValueError) as exc:

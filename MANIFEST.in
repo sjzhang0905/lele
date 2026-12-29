@@ -64,3 +64,12 @@ include docs/LELE_v6.2.2_NiO.png
 recursive-include verification/v6.2.2 *.json *.xml *.xyz
 include docs/LELE_v6.2.3_*.png
 recursive-include verification/v6.2.3 *.json *.xml
+include docs/LELE_v6.2.4_*.png
+recursive-include verification/v6.2.4 *.json *.xml
+
+include docs/LELE_v6.2.5_*.png
+recursive-include verification/v6.2.5 *.json *.xml
+
+recursive-include verification/v6.3.0 *.json *.xml *.txt
+
+recursive-include verification/v6.3.1 *.json *.xml *.txt

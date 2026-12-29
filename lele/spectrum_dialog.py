@@ -11,7 +11,7 @@ class SpectrumDialog(QDialog):
     def __init__(self,document,kind='IR',parent=None, *, initial_calculation=0):
         super().__init__(parent);self.document=document;self.setWindowTitle('Simulated spectra — '+document.path.name);self.resize(1000,800)
         from matplotlib.figure import Figure
-        from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
+        from .plot_canvas import PlotCanvas
         from .figure_export import FigureExportToolbar as NavigationToolbar2QT
         layout=QVBoxLayout(self);grid=QGridLayout();layout.addLayout(grid)
         self.kind=QComboBox();self.kind.addItems(['IR','Raman','UV-Vis']);self.kind.setCurrentText(kind)
@@ -30,7 +30,7 @@ class SpectrumDialog(QDialog):
         self.note=QLabel();self.note.setWordWrap(True);layout.addWidget(self.note)
         from .curve_style import CurveControls
         self.curve_style = CurveControls(layout, self.redraw, 1.3)
-        self.figure=Figure(figsize=(8,4),tight_layout=True);self.canvas=FigureCanvasQTAgg(self.figure)
+        self.figure=Figure(figsize=(8,4));self.canvas=PlotCanvas(self.figure)
         self.canvas.get_default_filename=lambda:str(document.path.with_name(document.path.stem+'_spectrum.png'))
         layout.addWidget(NavigationToolbar2QT(self.canvas,self));layout.addWidget(self.canvas,2)
         self.table=QTableWidget();self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers);layout.addWidget(self.table,1)

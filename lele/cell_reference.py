@@ -68,7 +68,33 @@ def _read_cell_history(path):
     return dict(path=str(path), cells_by_step=steps, variable_cell=True)
 
 
-def _history_updates(frames, reference, frame_steps=None):
+def final_cell_step(previous, final, history, *, confirmed=False, allow_duplicate=True):
+    """Only reuse the last lattice for a CP2K minimum, never for an MD gap."""
+    info = final.info
+    step = info.get('trajectory_step')
+    if (step is None or not history or str(step) in history or step in history
+            or info.get('cp2k_md_step') is not None or info.get('cp2k_run_type') == 'MD'):
+        return None
+    if step != max(map(int, history)) + 1:
+        return None
+    if confirmed or info.get('cp2k_final_reevaluation'):
+        return step - 1
+    # A bare CP2K XYZ has no run-type flag. Require the same final geometry,
+    # consecutive step IDs, and no time stamps before treating it as a repeat.
+    if (allow_duplicate and previous is not None and 'cp2k_xyz_comment' in info
+            and previous.info.get('trajectory_step') == step - 1
+            and 'time_fs' not in info and 'time_fs' not in previous.info
+            and final.symbols == previous.symbols
+            and np.allclose(final.positions, previous.positions, rtol=0, atol=1.e-7)):
+        return step - 1
+    return None
+
+
+def _history_updates(frames, reference, frame_steps=None, *, confirmed=False, allow_duplicate=True, aliases=None):
+    frames = list(frames)
+    history = reference['cells_by_step']
+    alias = final_cell_step(frames[-2] if len(frames)>1 else None, frames[-1], history,
+                            confirmed=confirmed, allow_duplicate=allow_duplicate) if frames else None
     updates = []
     for frame in frames:
         info = frame.info
@@ -76,22 +102,33 @@ def _history_updates(frames, reference, frame_steps=None):
         if step is None:step = info.get('cp2k_md_step')
         if step is None and frame_steps is not None:step = frame_steps.get(id(frame))
         key = str(step)
-        if key not in reference['cells_by_step']:
+        if key not in history and aliases and id(frame) in aliases:
+            key = str(aliases[id(frame)])
+        elif frame is frames[-1] and alias is not None:
+            key = str(alias)
+        elif key not in history and info.get('cp2k_final_reevaluation') and step is not None:
+            if step == max(map(int, history)) + 1:
+                key = str(step - 1)
+        if key not in history:
             raise ValueError(f'No matching .cell record for step {key}. Use numbered XYZ frames and the same print interval.')
         cell = np.asarray(reference['cells_by_step'][key],float)
         if info.get('trajectory_cell') and not info.get('cell_from_reference') and not _compatible_cell(frame.cell,cell):
             raise ValueError(f'The trajectory lattice differs from the .cell at step {key}.')
         flags = (frame.pbc if info.get('trajectory_pbc') else
                  tuple(info.get('cp2k_periodicity', reference.get('pbc', (True, True, True)))))
-        updates.append((frame, cell, flags))
+        updates.append((frame, cell, flags, int(key) if key != str(step) else None))
     return updates
 
 
-def apply_cell_history(frames, reference, frame_steps=None):
-    for frame, cell, flags in _history_updates(frames, reference, frame_steps):
+def apply_cell_history(frames, reference, frame_steps=None, **options):
+    for frame, cell, flags, alias in _history_updates(frames, reference, frame_steps, **options):
         frame.cell = cell.copy()
         frame.pbc = flags
-        frame.info.update(trajectory_cell=True,cell_from_reference=True)
+        frame.info.update(trajectory_cell=True, cell_from_reference=True)
+        if alias is None:
+            frame.info.pop('cp2k_cell_step', None)
+        else:
+            frame.info['cp2k_cell_step'] = alias
 
 
 def read_cell_reference(path, *, allow_empty=False):
@@ -223,7 +260,22 @@ def _apply_lattice(document, reference, frames, steps, results):
         for step in steps:
             if step.geometry is not None:frame_steps[id(step.geometry)] = step.cycle
             if step.frame_index is not None:frame_steps[id(document.frames[step.frame_index])] = step.cycle
-        apply_cell_history(frames,reference,frame_steps)
+        # Source geometries and editable frames are independent copies. Validate
+        # both sets before committing any lattice or frame metadata.
+        jobs = getattr(results, 'jobs', ())
+        allow = not any('MD' in job.tasks for job in jobs)
+        aliases = {}
+        trajectory = document.frames
+        if trajectory and allow:
+            last = trajectory[-1]
+            alias = final_cell_step(trajectory[-2] if len(trajectory)>1 else None,
+                                    last, reference['cells_by_step'])
+            if alias is not None:
+                for step in steps:
+                    if step.frame_index == len(trajectory)-1 and step.geometry is not None:
+                        aliases[id(step.geometry)] = alias
+                aliases[id(last)] = alias
+        apply_cell_history(frames, reference, frame_steps, allow_duplicate=False, aliases=aliases)
         return
     if 'cell' not in reference:
         return

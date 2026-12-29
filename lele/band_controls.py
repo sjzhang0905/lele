@@ -88,7 +88,10 @@ def projection(d):
 
 
 def settings(d):
+    from .plot_canvas import PlotSize
     box = tab(d.tabs, 'Plot')
+    d.plot_size = PlotSize()
+    box.addWidget(d.plot_size)
     form = QFormLayout()
     d.zero = combo([('fermi','E − EF'), ('vbm','E − VBM'), ('raw','File energy')])
     d.zero.model().item(0).setEnabled(d.data.fermi is not None)

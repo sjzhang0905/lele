@@ -10,7 +10,7 @@ from .core import Frame
 from .output_text import check_load_cancelled
 
 _MAX_BYTES = 512 * 1024
-_MAX_SITES = 1024
+_MAX_SITES = 16384
 _CELL = ('_cell_length_a', '_cell_length_b', '_cell_length_c',
          '_cell_angle_alpha', '_cell_angle_beta', '_cell_angle_gamma')
 _XYZ = ('_atom_site_fract_x', '_atom_site_fract_y', '_atom_site_fract_z')
@@ -107,6 +107,18 @@ def _has_aliases(frac):
     # ASE's default 0.001 tolerance applies independently to the three
     # fractional coordinates and includes sites across the unit-cell faces.
     # Reject near coincidences too, leaving all merging to the reference reader.
+    if len(frac) >= 64:
+        # Eight overlapping periodic grids. Two sites within the tolerance
+        # must share a bin on at least one grid (half-bin width 1/512).
+        # A collision only triggers the exact test below, never a merge.
+        bins = np.floor(frac * 512).astype(np.int64)
+        for i in range(8):
+            shift = [i & 1, (i >> 1) & 1, i >> 2]
+            keys = ((bins + shift) // 2 % 256) @ [65536, 256, 1]
+            if np.unique(keys).size != len(keys):
+                break
+        else:
+            return False
     order = np.argsort(frac[:, 0])
     xyz = frac[order]
     n = len(xyz)
@@ -114,6 +126,8 @@ def _has_aliases(frac):
     tol = .001000001
     ends = np.searchsorted(extended[:, 0], xyz[:, 0] + tol, side='right')
     for i, end in enumerate(ends):
+        if i % 512 == 0:
+            check_load_cancelled()
         if end > i + 1:
             delta = extended[i+1:end, 1:] - xyz[i, 1:]
             if np.any(np.all(np.abs(delta - np.rint(delta)) <= tol, axis=1)):

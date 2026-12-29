@@ -34,7 +34,7 @@ class GeometryCurveDialog(QDialog):
         self.setWindowTitle('Geometry parameter curves — ' + document.path.name)
         self.resize(1050, 860)
         from matplotlib.figure import Figure
-        from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
+        from .plot_canvas import PlotCanvas
         from .figure_export import FigureExportToolbar as NavigationToolbar2QT
         layout = QVBoxLayout(self)
         top = QHBoxLayout(); layout.addLayout(top)
@@ -67,10 +67,10 @@ class GeometryCurveDialog(QDialog):
         self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
         self.table.horizontalHeader().setStretchLastSection(True)
         self.table.setMaximumHeight(185); layout.addWidget(self.table)
-        self.figure = Figure(figsize=(9, 5), tight_layout=True)
+        self.figure = Figure(figsize=(9, 5))
         from .curve_style import CurveControls
         self.curve_style = CurveControls(layout, self.redraw, 1.5)
-        self.canvas = FigureCanvasQTAgg(self.figure)
+        self.canvas = PlotCanvas(self.figure)
         layout.addWidget(NavigationToolbar2QT(self.canvas, self)); layout.addWidget(self.canvas, 1)
         self.note = QLabel('Click a curve point to display its source frame. Undefined values leave gaps.')
         self.note.setWordWrap(True); layout.addWidget(self.note)

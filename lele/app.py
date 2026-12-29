@@ -233,6 +233,9 @@ class LELEWindow(FrameSceneActions, LoadedDocumentActions, BatchExportActions, A
     def assign_qe_phonon_reference(self):
         if self.doc is None or not getattr(self.doc.calculation_results,'phonon_sets',None):
             QMessageBox.information(self,'QE phonons','Open a QE PHONON output or normalized .modes file first.');return
+        from .deferred_analysis import prepare
+        if not prepare(self, 'vectors'):
+            return
         from .qe_reference_dialog import QeReferenceDialog
         from .qe_phonons import bind_qe_phonons
         dialog=QeReferenceDialog(self,self.doc)
@@ -326,7 +329,7 @@ class LELEWindow(FrameSceneActions, LoadedDocumentActions, BatchExportActions, A
             self._refresh_coordinates(refresh_order=False)
 
     def _trajectory_atom_tab_changed(self, *_):
-        if self.sidebar_tabs.currentWidget() is self.atom_panel and self._paged_inspector():
+        if self.sidebar_tabs.currentWidget() is self._atom_panel:
             self._refresh_atom_panel()
 
     def _sort_coordinates(self):
@@ -384,34 +387,59 @@ class LELEWindow(FrameSceneActions, LoadedDocumentActions, BatchExportActions, A
         self._refresh_info()
 
     @gui_operation('Analyzing structure')
+    def _result_details(self):
+        from .frame_information import frame_details
+        doc, frame = self.doc, self.frame
+        if doc is None or frame is None:
+            return ''
+        return frame_details(doc, frame, self.frame_index, vibration=self._active_vibration,
+            alignment=self._trajectory_alignments.get(id(doc)) if self._alignment_enabled() else None,
+            alignment_note=getattr(self.renderer, 'alignment_note', ''))
+
     def _refresh_info(self):
-        from .frame_information import frame_information
+        from .frame_information import frame_information, frame_summary
         doc, frame = self.doc, self.frame
         if doc is None:
             return
-        info = frame_information(doc, frame, self.frame_index,
-            energy_index=self._energy_only_context[1] if self._energy_only_context else None,
-            vibration=self._active_vibration,
-            alignment=self._trajectory_alignments.get(id(doc)) if frame and self._alignment_enabled() else None,
-            alignment_note=getattr(self.renderer, 'alignment_note', ''),
-            contact_threshold=getattr(self, '_short_contact_threshold', .6))
-        self.info_view.setPlainText(info.text)
-        self.summary_label.setText(info.summary)
-        self.summary_label.setToolTip(info.summary + '\n' + info.tooltip)
-        self.short_contacts_button.setEnabled(info.contacts is not None)
-        self.short_contacts_button.setText(f'Short contacts {info.contacts if info.contacts is not None else "-"}')
         if frame is None:
+            info = frame_information(doc, None,
+                energy_index=self._energy_only_context[1] if self._energy_only_context else None)
+            self.info_view.defer_text(lambda: info.text)
             self.results_only_title.setText(doc.path.name+' · calculation results')
             self.results_only_info.setPlainText(info.text)
+        else:
+            info = frame_summary(frame, include_contacts=False)
+            self.info_view.defer_text(self._result_details)
+            if self.tabs.currentWidget() is self.info_view:
+                self.info_view.ensure_text()
+        self.summary_label.setText(info.summary)
+        self.summary_label.setToolTip(info.summary + '\n' + info.tooltip)
+        from .contact_cache import refresh_contacts
+        refresh_contacts(self)
+
+    @property
+    def atom_panel(self):
+        # Explicit access by an action also counts as opening the inspector.
+        if self.doc is not None:
+            self._requested_atoms_for = id(self.doc)
+        if getattr(self, '_atoms_dirty', False) and not self._paged_inspector():
+            self._refresh_atom_panel(force=True)
+        return self._atom_panel
 
     def _paged_inspector(self):
         return self.frame is not None and (len(self.frame.symbols) >= 256 or self._large_trajectory())
 
-    def _refresh_atom_panel(self):
+    def _refresh_atom_panel(self, *, force=False):
+        self._atoms_dirty = False
         if self.frame is None or self.renderer is None:
-            self.atom_panel.set_frame(None)
+            self._atom_panel.set_frame(None)
             return
-        if self._paged_inspector() and self.sidebar_tabs.currentWidget() is not self.atom_panel:
+        requested = getattr(self, '_requested_atoms_for', None) == id(self.doc)
+        if (not force and self.sidebar_tabs.currentWidget() is not self._atom_panel
+                and (not requested or self._paged_inspector())):
+            if self._atom_panel._frame is not None and self._atom_panel._document_key != id(self.doc):
+                self._atom_panel.set_frame(None)
+            self._atoms_dirty = True
             return
         from .site_occupancy import site_species
         from .atom_appearance import appearance
@@ -421,7 +449,7 @@ class LELEWindow(FrameSceneActions, LoadedDocumentActions, BatchExportActions, A
         element_colors = {s: self.renderer._display_color(s) for s in symbols}
         colors = [appearance(frame, i).color or element_colors[s] for i, s in enumerate(frame.symbols)]
         component_colors = {(i, s): appearance(frame, i).color or element_colors[s] for i, s in components}
-        self.atom_panel.set_frame(self.frame, colors, self.selection, component_colors=component_colors,
+        self._atom_panel.set_frame(self.frame, colors, self.selection, component_colors=component_colors,
                                   element_colors=element_colors, document_key=id(self.doc))
 
     def _atom_panel_selected(self, indices):

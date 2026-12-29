@@ -17,7 +17,7 @@ class FieldSliceDialog(QDialog):
         self.volume=volume;self.section=None
         self.setWindowTitle('Scalar field slice — '+(volume.label or 'Field'));self.resize(920,760)
         from matplotlib.figure import Figure
-        from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
+        from .plot_canvas import PlotCanvas
         from .figure_export import FigureExportToolbar as NavigationToolbar2QT
         layout=QVBoxLayout(self);row=QHBoxLayout();layout.addLayout(row)
         self.axis=QComboBox();self.axis.addItems(['Grid plane 2–3 (fixed index 1)',
@@ -58,7 +58,7 @@ class FieldSliceDialog(QDialog):
         legend_row.addStretch(1)
         self.legend_side.currentIndexChanged.connect(self.redraw)
         self.legend_size.valueChanged.connect(self.redraw)
-        self.figure=Figure(figsize=(8,5),tight_layout=True);self.canvas=FigureCanvasQTAgg(self.figure)
+        self.figure=Figure(figsize=(8,5));self.canvas=PlotCanvas(self.figure)
         layout.addWidget(NavigationToolbar2QT(self.canvas,self));layout.addWidget(self.canvas,1)
         self.note=QLabel();self.note.setWordWrap(True);layout.addWidget(self.note)
         self.export=QPushButton('Export slice samples CSV…');self.export.clicked.connect(self.export_csv);layout.addWidget(self.export)

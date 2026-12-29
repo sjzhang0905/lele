@@ -236,6 +236,16 @@ def detect_format(path: Path, *, check_volume: bool = True) -> Detection:
 
     text = read_probe(path)
     upper = text.upper()
+    # Bound the work for unambiguous input headers. An output banner or
+    # a comment before the first directive stays on the full recognition path.
+    if suffix in ('.inp', '.in'):
+        first = upper.lstrip()
+        if first.startswith(('&GLOBAL', '&FORCE_EVAL')) and re.match(r'&(?:GLOBAL|FORCE_EVAL)\b', first):
+            return Detection("cp2k_in", "CP2K input")
+        if (first.startswith(('!', '%PAL', '%MAXCORE', '* XYZ')) and
+                re.search(r'(?m)^\s*\*\s*XYZ\s+[+-]?\d+\s+\d+\s*$', first[:8192]) and
+                not any(k in upper for k in ('ORCA TERMINATED', 'O   R   C   A', 'ORCA VERSION', 'CP2K|'))):
+            return Detection("orca_in", "ORCA input")
     if re.search(r'^\s*Step\s+Force\s+Torque\s+Energy\s+Curvature\s+Angle\s*$', text, re.I|re.M):
         return Detection('vtst_dimcar', 'VTST dimer DIMCAR')
     if re.match(r'^\s*\[Molden\s+Format\]',text,re.I):

@@ -169,7 +169,7 @@ class FieldProfileDialog(QDialog):
 
     def _plot_controls(self, layout):
         from matplotlib.figure import Figure
-        from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
+        from .plot_canvas import PlotCanvas
         from .figure_export import FigureExportToolbar
         row = _row(layout)
         self.auto_y = QCheckBox('Auto Y range')
@@ -190,8 +190,8 @@ class FieldProfileDialog(QDialog):
         self.auto_y.toggled.connect(self._scale_y)
         from .curve_style import CurveControls
         self.curve_style = CurveControls(layout, self._draw_profile, 1.65)
-        self.figure = Figure(figsize=(7, 4), layout='constrained', facecolor='white')
-        self.canvas = FigureCanvasQTAgg(self.figure)
+        self.figure = Figure(figsize=(7, 4), facecolor='white')
+        self.canvas = PlotCanvas(self.figure)
         self.axes = self.figure.add_subplot(111)
         self.toolbar = FigureExportToolbar(self.canvas, self)
         layout.addWidget(self.toolbar)

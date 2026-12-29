@@ -7,26 +7,66 @@ from .dialog_policy import QFileDialog, QMessageBox
 
 class RestoredActions:
     def _install_restored_controls(self):
-        from .dipole_panel import DipolePanel
-        from .boundary_panel import BoundaryPanel
         self._pending_paste=None
         self._adding_element=None
         self.box_select_button=QPushButton('Box select atoms (Ctrl+Shift+B)');self.box_select_button.setCheckable(True)
         self.box_select_button.setToolTip('Each rectangle adds atoms to the selection. Ctrl+Z undoes the last addition; Esc exits.')
         self.box_select_button.toggled.connect(self.box_select_action.setChecked)
-        self.atom_panel.layout().insertWidget(0,self.box_select_button)
-        self.dipole_panel=DipolePanel()
-        self.dipole_window=self._create_settings_window(self.dipole_panel,'Dipole',780,620)
-        self.dipole_panel.sourceChanged.connect(lambda v:self._set_option('dipole_source',v))
-        self.dipole_panel.modeChanged.connect(lambda v:self._set_option('dipole_mode',v))
-        self.dipole_panel.scaleChanged.connect(lambda v:self._set_option('dipole_scale',v))
-        self.dipole_panel.saveImageRequested.connect(self.save_dipole_image)
-        self.dipole_panel.exportDataRequested.connect(self.export_dipole_data)
-        self.boundary_panel=BoundaryPanel()
-        from PySide6.QtWidgets import QScrollArea
-        boundary_scroll=QScrollArea();boundary_scroll.setWidgetResizable(True);boundary_scroll.setWidget(self.boundary_panel)
-        self.bottom_control_tabs.addTab(boundary_scroll,'Boundary')
-        self.boundary_panel.applyRequested.connect(self._apply_boundary)
+        self._atom_panel.layout().insertWidget(0,self.box_select_button)
+        from PySide6.QtWidgets import QScrollArea, QWidget
+        self._boundary_page = QScrollArea()
+        self._boundary_page.setWidgetResizable(True)
+        self._boundary_page.setWidget(QWidget())
+        self.bottom_control_tabs.addTab(self._boundary_page, 'Boundary')
+        self.bottom_control_tabs.currentChanged.connect(self._boundary_page_changed)
+
+    def _boundary_page_changed(self, index):
+        if self.bottom_control_tabs.widget(index) is self._boundary_page:
+            self._ensure_boundary_panel()
+
+    def _ensure_boundary_panel(self):
+        if hasattr(self, '_boundary_panel'):
+            return
+        from .boundary_panel import BoundaryPanel
+        from .panel_controls import compact_panel_editors, compact_panel_sliders
+        from .periodic_geometry import periodic_basis
+        panel = self._boundary_panel = BoundaryPanel()
+        self._boundary_page.setWidget(panel)
+        compact_panel_sliders(panel)
+        compact_panel_editors(panel)
+        panel.applyRequested.connect(self._apply_boundary)
+        panel.setEnabled(self.frame is not None and periodic_basis(self.frame) is not None)
+        panel.set_values(self.render_options.boundary_bounds, self.render_options.boundary_preserve_origin)
+
+    @property
+    def boundary_panel(self):
+        self._ensure_boundary_panel()
+        return self._boundary_panel
+
+    def _ensure_dipole_panel(self):
+        if hasattr(self, '_dipole_panel'):
+            return
+        from .dipole_panel import DipolePanel
+        panel = self._dipole_panel = DipolePanel()
+        self._dipole_window = self._create_settings_window(panel, 'Dipole', 780, 620)
+        panel.sourceChanged.connect(lambda v:self._set_option('dipole_source',v))
+        panel.modeChanged.connect(lambda v:self._set_option('dipole_mode',v))
+        panel.scaleChanged.connect(lambda v:self._set_option('dipole_scale',v))
+        panel.saveImageRequested.connect(self.save_dipole_image)
+        panel.exportDataRequested.connect(self.export_dipole_data)
+        opts = self.render_options
+        panel.prepare_document(self.doc, opts.dipole_source)
+        panel.set_vector(getattr(self.renderer, 'dipole_vector', None), opts.dipole_mode, opts.dipole_scale)
+
+    @property
+    def dipole_panel(self):
+        self._ensure_dipole_panel()
+        return self._dipole_panel
+
+    @property
+    def dipole_window(self):
+        self._ensure_dipole_panel()
+        return self._dipole_window
 
     def _save_path(self,suffix):
         return str(self.doc.path.with_name(self.doc.path.stem+suffix)) if self.doc else str(Path.home()/('lele'+suffix))
@@ -34,16 +74,45 @@ class RestoredActions:
     def _refresh_result_properties(self):
         """Never leave the previous geometry's vectors or rows in a live dialog."""
         opts = self.render_options
-        self.dipole_panel.prepare_document(self.doc, opts.dipole_source)
-        self.dipole_panel.set_vector(None, opts.dipole_mode, opts.dipole_scale)
-        self.boundary_panel.setEnabled(False)
+        if hasattr(self, '_dipole_panel'):
+            self.dipole_panel.prepare_document(self.doc, opts.dipole_source)
+            self.dipole_panel.set_vector(None, opts.dipole_mode, opts.dipole_scale)
+        if hasattr(self, '_boundary_panel'):
+            self.boundary_panel.setEnabled(False)
         if self.renderer is not None:
             self.renderer.dipole_vector = None
 
+    def show_dipole(self):
+        from .deferred_analysis import prepare
+        if self.doc is None or not prepare(self):
+            return
+        self._ensure_dipole_panel()
+        if self.frame is not None:
+            self._refresh_properties()
+        else:
+            self._refresh_result_properties()
+        self._show_settings_window(self.dipole_window)
+
     def _refresh_properties(self):
         from .periodic_geometry import periodic_basis
-        source=self.dipole_panel.prepare_document(self.doc,self.render_options.dipole_source)
-        self.render_options.dipole_source=source
+        from .deferred_analysis import prepare, pending
+        if hasattr(self, '_boundary_panel'):
+            self.boundary_panel.setEnabled(periodic_basis(self.frame) is not None)
+            self.boundary_panel.set_values(self.render_options.boundary_bounds,
+                                           self.render_options.boundary_preserve_origin)
+        opts = self.render_options
+        if opts.dipole_mode != 'Off':
+            self._ensure_dipole_panel()
+        if not hasattr(self, '_dipole_panel'):
+            self.renderer.dipole_vector = None
+            self.renderer.dipole_label = 'μ'
+            return
+        if pending(self.doc, 'properties') and (self.dipole_window.isVisible() or opts.dipole_mode != 'Off'):
+            prepare(self)
+        source = self.dipole_panel.prepare_document(
+            None if pending(self.doc, 'properties') else self.doc, opts.dipole_source)
+        if not pending(self.doc, 'properties'):
+            opts.dipole_source = source
         if self.doc.dipoles or self.doc.electronic_spectra:
             from .gaussian_properties import selected_dipole, dipole_label
             self.renderer.dipole_vector = selected_dipole(self.doc, self.frame, source)
@@ -51,10 +120,7 @@ class RestoredActions:
         else:
             self.renderer.dipole_vector = None
             self.renderer.dipole_label = 'μ'
-        self.dipole_panel.set_vector(self.renderer.dipole_vector,self.render_options.dipole_mode,self.render_options.dipole_scale)
-        self.boundary_panel.setEnabled(periodic_basis(self.frame) is not None)
-        self.boundary_panel.set_values(self.render_options.boundary_bounds,
-                                       self.render_options.boundary_preserve_origin)
+        self.dipole_panel.set_vector(self.renderer.dipole_vector, opts.dipole_mode, opts.dipole_scale)
 
     def _apply_boundary(self, bounds):
         if self.frame is None:
@@ -78,6 +144,8 @@ class RestoredActions:
 
     def show_spectrum(self, kind=None):
         if self.doc is None:return
+        from .deferred_analysis import pending, prepare
+        if pending(self.doc, 'transitions') and not prepare(self):return
         from .spectrum_dialog import SpectrumDialog
         from .workspace_commands import first_spectrum
         mode, calculation = first_spectrum(self.doc, kind)
@@ -102,6 +170,8 @@ class RestoredActions:
         document = self.doc
         if document is None:
             return
+        from .deferred_analysis import prepare
+        if not prepare(self):return
         from .property_export import export_dipoles
         from .operations import run_data_task
         path, _ = QFileDialog.getSaveFileName(self, 'Export dipoles', self._save_path('_dipoles.csv'), 'CSV (*.csv)')

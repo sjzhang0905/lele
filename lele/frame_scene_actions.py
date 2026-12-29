@@ -137,8 +137,8 @@ class FrameSceneActions:
             self._sync_corner_axes()
         self.vtk.GetRenderWindow().Render()
         self._refresh_measurement()
-        if selection_only and self.atom_panel._frame is state.frame:
-            self.atom_panel.set_selection(state.selection)
+        if selection_only and self._atom_panel._frame is state.frame:
+            self._atom_panel.set_selection(state.selection)
         else:
             self._refresh_atom_panel()
         current = self._scene_refresh_token is token and state.is_current(self)
@@ -181,6 +181,7 @@ class FrameSceneActions:
                 if state.options.boundary_bounds == ONE_CELL:
                     raise
                 state.options.boundary_bounds = ONE_CELL
-                self.boundary_panel.set_values(ONE_CELL)
+                if hasattr(self, '_boundary_panel'):
+                    self.boundary_panel.set_values(ONE_CELL)
                 self.renderer.set_scene(scene_frame, state.document.volume, reset_camera=False, volumes=state.document.volumes)
                 self.statusBar().showMessage(f'Showing one cell. {exc}', 7000)

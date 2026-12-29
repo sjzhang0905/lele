@@ -22,6 +22,29 @@ class ResultsText(QPlainTextEdit):
         self.setReadOnly(True)
         self.setToolTip('Ctrl+C copies the selection, or the entire result if no text is selected.')
 
+    def defer_text(self, factory):
+        self._factory = factory
+        if self.isVisible():
+            self.ensure_text()
+
+    def clear(self):
+        self._factory = None
+        super().clear()
+
+    def ensure_text(self):
+        factory = getattr(self, '_factory', None)
+        if factory is not None:
+            self._factory = None
+            self.setPlainText(factory())
+
+    def showEvent(self, event):
+        self.ensure_text()
+        super().showEvent(event)
+
+    def toPlainText(self):
+        self.ensure_text()
+        return super().toPlainText()
+
     def event(self, event):
         if event.type() == QEvent.Type.ShortcutOverride and any(
             event.matches(key) for key in (QKeySequence.StandardKey.Copy, QKeySequence.StandardKey.SelectAll)
@@ -290,12 +313,12 @@ def build_workspace(w):
         page = sidebar_tabs.widget(index)
         sidebar_tabs.removeTab(index)
         page.deleteLater()
-    w.atom_panel = AtomPanel()
-    w.atom_panel.selectionChanged.connect(w._atom_panel_selected)
-    w.atom_panel.appearanceChanged.connect(w._change_atom_appearance)
-    w.atom_panel.elementColorRequested.connect(w.pick_element_colour)
-    w.atom_panel.resetRequested.connect(w._reset_atom_appearance)
-    sidebar_tabs.addTab(w.atom_panel, 'Atoms')
+    w._atom_panel = AtomPanel()
+    w._atom_panel.selectionChanged.connect(w._atom_panel_selected)
+    w._atom_panel.appearanceChanged.connect(w._change_atom_appearance)
+    w._atom_panel.elementColorRequested.connect(w.pick_element_colour)
+    w._atom_panel.resetRequested.connect(w._reset_atom_appearance)
+    sidebar_tabs.addTab(w._atom_panel, 'Atoms')
     w.structure_page = QSplitter(Qt.Orientation.Vertical)
     centre.addWidget(w.structure_page)
     _build_result_page(w, centre)
@@ -369,6 +392,7 @@ def build_workspace(w):
     w._coordinate_viewport.installEventFilter(w)
     w.atom_table.verticalScrollBar().valueChanged.connect(w._trajectory_table_visible)
     w.tabs.currentChanged.connect(w._trajectory_table_visible)
+    w.tabs.currentChanged.connect(lambda *_: w.info_view.ensure_text() if w.tabs.currentWidget() is w.info_view else None)
     w.sidebar_tabs.currentChanged.connect(w._trajectory_atom_tab_changed)
 
     update_commands(w)

@@ -10,7 +10,12 @@ def pytest_configure(config):
     import vtkmodules.qt
     vtkmodules.qt.PyQtImpl = 'PySide6'
     from vtkmodules.qt import QVTKRenderWindowInteractor as adapter
+    from vtkmodules.vtkRenderingCore import vtkRenderWindow
     from vtkmodules.vtkRenderingOpenGL2 import vtkEGLRenderWindow
+
+    # Let the VTK factory initialize EGL before the first direct subclass.
+    # VTK 9.5 can otherwise crash if a desktop test runs in isolation.
+    vtkRenderWindow().Finalize()
 
     class OffscreenRenderWindow(vtkEGLRenderWindow):
         def __init__(self):

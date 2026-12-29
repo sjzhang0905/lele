@@ -86,6 +86,9 @@ class TrajectoryAnalysisActions:
 
     def show_vibration_analysis(self):
         if self.doc is None or not self.doc.vibrations: return
+        from .deferred_analysis import prepare
+        if not prepare(self, 'vectors'):
+            return
         from .vibration_analysis_dialog import VibrationAnalysisDialog
         return self._show_analysis_window(VibrationAnalysisDialog(self.doc, self))
 

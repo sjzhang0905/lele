@@ -15,7 +15,8 @@ def plot_potential(figure, result, *, smoothed=False, title='', ylim=None, fonts
         raise ValueError('The Y limits must increase and be finite.')
 
     figure.clear()
-    figure.set_layout_engine('constrained', w_pad=.15, h_pad=.12)
+    if not hasattr(figure, '_lele_axes_mm'):
+        figure.set_layout_engine('constrained', w_pad=.15, h_pad=.12)
     figure.set_facecolor('white')
     ax = figure.add_subplot(facecolor='white')
     if title:

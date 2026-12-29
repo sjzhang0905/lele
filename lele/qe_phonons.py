@@ -84,7 +84,7 @@ class QePhononSet:
     def label(self):return 'q = ('+', '.join(f'{v:g}' for v in self.qpoint)+') · 2π/alat'
 
 
-def read_phonon_sets(path,atom_count=None):
+def read_phonon_sets(path,atom_count=None, *, index_only=False):
     lines=read_output_lines(path);sets=[];pending=None;block=None;i=0;notices=[]
     report=load_progress('QE phonons: q points, frequencies and complex displacements',len(lines))
     while i<len(lines):
@@ -97,6 +97,11 @@ def read_phonon_sets(path,atom_count=None):
                 block=QePhononSet(pending,i+1,atom_count=atom_count);sets.append(block)
             j=i+1;vectors=[]
             while j<len(lines) and lines[j].strip().startswith('('):
+                if index_only:
+                    if j % 1024 == 0:
+                        check_load_cancelled()
+                    j += 1
+                    continue
                 values=numbers(lines[j])
                 if len(values)!=6:break
                 vectors.append(values);j+=1
@@ -121,7 +126,7 @@ def read_phonon_sets(path,atom_count=None):
     report(len(lines));return sets,'\n'.join(notices)
 
 
-def read_qe_phonons(path,stdout=False):
+def read_qe_phonons(path,stdout=False, *, index_only=False):
     result=QeResults('Quantum ESPRESSO',periodic_geometry_seen=True,displacement_unit='dimensionless normalized Cartesian displacements')
     reference=None
     if stdout:
@@ -132,7 +137,10 @@ def read_qe_phonons(path,stdout=False):
         if reference is not None:
             reference.info['source_kind']='qe_phonon'
             result.steps.append(CalculationStep(0,reference.info.get('source_line',1),reference))
-    result.phonon_sets,note=read_phonon_sets(path,len(reference.symbols) if reference is not None else None)
+    # Standalone .modes files have no independent structure to display.
+    index_only = index_only and reference is not None and any(line.lstrip().startswith('(') for line in lines)
+    result.phonon_sets,note=read_phonon_sets(path,len(reference.symbols) if reference is not None else None,
+                                             index_only=index_only)
     count=sum(len(s.modes) for s in result.phonon_sets)
     result.jobs=[CalculationJob(0,1,route='PHONON stdout' if stdout else 'matdyn normalized displacements',
         frequency_count=count,imaginary_modes=sum(m.imaginary for s in result.phonon_sets for m in s.modes))]
@@ -145,6 +153,9 @@ def read_qe_phonons(path,stdout=False):
     result.note+='\nPHONON frequencies are retained per q point. Missing displacement vectors are not inferred.'
     document=Document(path,'QE PHONON output',result.frames(),calculation_results=result,note=result.note.strip())
     document.vibrations=make_analyses(result.phonon_sets,reference,reference.info['qe_alat_ang'])
+    if index_only:
+        for analysis in document.vibrations:
+            analysis._vectors_pending = True
     return document
 
 

@@ -135,10 +135,11 @@ def test_native_csv_and_vector_export(tmp_path):
     export_csv(path, curves, True)
     with path.open(encoding='utf-8-sig') as f:
         rows = list(csv.DictReader(f))
-    assert len(rows) == 12
-    assert float(rows[0]['plot_energy_eV']) == -2.25
-    assert float(rows[5]['plot_energy_eV']) == -1.75
-    assert float(rows[5]['down']) == 1710 and float(rows[5]['plot_y_down']) == -1710
+    assert len(rows) == 9
+    assert float(rows[0]['E-Ef (eV)']) == -2.25
+    assert float(rows[-1]['E-Ef (eV)']) == 1.75
+    assert len(rows[0]) == 5 and float(list(rows[0].values())[-1]) == -1710
+    assert list(rows[1].values())[1:3] == ['', '']
     fig = Figure(layout='constrained')
     mapping = draw_dos(fig, panel_groups(curves, 'panels'), PlotOptions(share_y=True))
     assert len(fig.axes) == 2 and len(mapping) >= 4

@@ -71,15 +71,20 @@ def test_dos_context_lifetime_and_plot_centers(gui,tmp_path):
     assert w.doc is doc and d.dos_document is doc and len(d.curves)==1
     d.sites.setText('1');d.picker.shells['p'].click();d.add.click()
     assert 'p ' in d.centers.text() and d.plot.sigma.value()==1
+    assert d.plot.width.value() == .8 and not d.plot.flags['fill'].isChecked()
+    centers = d.centers.text()
     assert 'eV for this source' in d.plot.sigma_equivalent.text()
     d.plot.near_fermi();d.render()
     assert d.figure.axes[0].get_xlim()==(-6,4)
     legend=d.figure.axes[0].get_legend()
     assert not legend.get_in_layout() and legend._loc==1
+    assert all('↑' not in t.get_text() and '↓' not in t.get_text() for t in legend.get_texts())
     d.plot.sigma.setValue(0);d.render()
+    assert d.centers.text() == centers
     before=d.centers.text()
     d.figure.axes[-1].set_xlim(-1,0)
-    assert before!=d.centers.text()
+    assert before == d.centers.text()
+    assert 'Full range' in before and 'Below Ef' in before
     assert 'p ' in d.centers.text()
     w.change_frame(0,switch_doc=0)
     d.locate_current()
@@ -122,7 +127,7 @@ def test_dos_gaussian_moments_and_raw_csv(tmp_path):
     export_csv(f,curves,True,1,'grid')
     with f.open(encoding='utf-8-sig') as stream:
         line=next(csv.DictReader(stream))
-    assert float(line['up'])==c.raw[0,0] and float(line['plot_y'])!=c.raw[0,0]
+    assert float(line[c.label+' up'])==c.raw[0,0] and float(line[c.label+' down'])==-c.raw[1,0]
 
 
 def test_pdb_fixed_columns_and_angstrom(gui,tmp_path):

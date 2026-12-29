@@ -73,8 +73,14 @@ def _figure_size(figure, settings):
     try:
         # Preserve font/line proportions while accommodating exact raster pixels.
         width = max(.1, float(old_size[0]))
-        figure.set_size_inches(width, width * settings.height / settings.width, forward=False)
-        yield settings.width / width * settings.supersample
+        if hasattr(figure, '_lele_axes_mm'):
+            # Never change the data box for raster output. Fractional pixels
+            # from a custom resolution are handled by the final resample.
+            scale = min(settings.width / width, settings.height / float(old_size[1]))
+            yield scale * settings.supersample + 1.e-7
+        else:
+            figure.set_size_inches(width, width * settings.height / settings.width, forward=False)
+            yield settings.width / width * settings.supersample
     finally:
         figure.set_size_inches(old_size, forward=False)
         figure.set_dpi(old_dpi)
@@ -87,7 +93,7 @@ def export_figure(path, figure, settings=None, *, raster_dpi=300):
     Smoothing changes rendering quality only, never the scientific data.
     """
     from matplotlib import rc_context
-    from PIL import Image
+    from PIL import Image, ImageOps
     path = Path(path)
     if not path.suffix:
         path = figure_output_path(path)
@@ -99,6 +105,12 @@ def export_figure(path, figure, settings=None, *, raster_dpi=300):
             raise ValueError('Raster export requires explicit resolution and smoothing settings.')
         if settings.width * settings.height * settings.supersample ** 2 > MAX_CAPTURE_PIXELS:
             raise ValueError('Choose a smaller image or turn off Smooth edges.')
+    if hasattr(figure, '_lele_axes_mm'):
+        from .plot_layout import layout_plot
+        layout_plot(figure)
+        if suffix in RASTER_FORMATS:
+            raster_dpi = min(settings.width / figure.get_figwidth(),
+                             settings.height / figure.get_figheight())
     descriptor, name = tempfile.mkstemp(dir=path.parent, prefix='.lele-figure-', suffix=suffix)
     os.close(descriptor)
     temporary = Path(name)
@@ -115,14 +127,18 @@ def export_figure(path, figure, settings=None, *, raster_dpi=300):
                     with Image.open(buffer) as source:
                         result = source.convert('RGB' if suffix in {'.jpg', '.jpeg'} else 'RGBA')
                     try:
+                        background = ((255, 255, 255) if white else
+                                      tuple(round(255 * v) for v in figure.get_facecolor()[:3]))
                         if result.size != (settings.width, settings.height):
-                            resized = result.resize((settings.width, settings.height), Image.Resampling.LANCZOS)
+                            size = (settings.width, settings.height)
+                            if hasattr(figure, '_lele_axes_mm'):
+                                resized = ImageOps.pad(result, size, Image.Resampling.LANCZOS, color=background)
+                            else:
+                                resized = result.resize(size, Image.Resampling.LANCZOS)
                             result.close()
                             result = resized
                         if settings.cropped:
                             from .png_export import crop_background
-                            background = ((255, 255, 255) if white else
-                                          tuple(round(255 * v) for v in figure.get_facecolor()[:3]))
                             cropped = crop_background(result, background)
                             result.close()
                             result = cropped
@@ -147,10 +163,16 @@ def save_figure_dialog(parent, figure, default_stem=None):
     settings = None
     if path.suffix.lower() in RASTER_FORMATS:
         from .png_dialog import PngExportDialog
-        width, height = figure.canvas.get_width_height()
+        physical = hasattr(figure, '_lele_axes_mm')
+        if physical:
+            from .plot_layout import PREVIEW_DPI, layout_plot
+            layout_plot(figure)
+            width, height = (round(v * PREVIEW_DPI) for v in figure.get_size_inches())
+        else:
+            width, height = figure.canvas.get_width_height()
         dialog = PngExportDialog(parent, view_size=(width, height),
             title='Plot image quality', note='Choose output pixels and edge smoothing for this plot.',
-            scene_image=False,
+            scene_image=False, plot_dpi=PREVIEW_DPI if physical else None,
             format_name={'.jpg': 'JPEG', '.jpeg': 'JPEG', '.tif': 'TIFF', '.tiff': 'TIFF'}.get(path.suffix.lower(), 'PNG'))
         dialog.smooth_check.setToolTip('Render twice as many pixels per side, then downsample with Lanczos. Data are unchanged.')
         if dialog.exec() != QDialog.DialogCode.Accepted:
@@ -167,5 +189,18 @@ def save_figure_dialog(parent, figure, default_stem=None):
 
 class FigureExportToolbar(NavigationToolbar2QT):
     """The usual plot controls, with the shared SVG-first Save action."""
+    # Matplotlib's subplot-margin editor would conflict with physical sizes.
+    toolitems = tuple(item for item in NavigationToolbar2QT.toolitems
+                      if item[3] != 'configure_subplots')
+
+    def __init__(self, canvas, parent, coordinates=True):
+        super().__init__(canvas, parent, coordinates=coordinates)
+        if hasattr(canvas, 'edit_size'):
+            from PySide6.QtGui import QAction
+            action = QAction('Plot…', self)
+            action.setToolTip('Set the width and height inside the axes for each panel')
+            action.triggered.connect(canvas.edit_size)
+            self.insertAction(self.actions()[0], action)
+
     def save_figure(self, *args):
         return save_figure_dialog(self.parent(), self.canvas.figure)

@@ -106,13 +106,13 @@ def _orbitals(lines,section,nao):
     return channels,{k:np.asarray(v) for k,v in matrices.items()},orbital_rows
 
 
-def read_molden(path):
+def read_molden(path, *, index_only=False):
     path=Path(path);lines=read_output_lines(path);sections,flags=_sections(lines)
     if ('5D' in flags and '6D' in flags) or ('7F' in flags and '10F' in flags):raise ValueError('Conflicting Molden spherical/Cartesian flags.')
     vibrations=[];note='';results=None
     if 'FREQ' in sections:
         from .molden_vibrations import read_molden_vibrations
-        frame,vibrations,results,note=read_molden_vibrations(path)
+        frame,vibrations,results,note=read_molden_vibrations(path, index_only=index_only)
     if 'ATOMS' in sections:
         units,start,end=sections['ATOMS']
         if not units.strip():raise ValueError('Molden [Atoms] must specify AU or Angs.')

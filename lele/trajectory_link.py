@@ -131,6 +131,11 @@ def _match_frames(results, frames, eligible, cell_reference=None):
                 # and a separate, unnumbered reevaluation at the minimum.
                 candidates = [i for i in by_energy(f.energy_ev) if
                               unnumbered_endpoint(i, step, n)] if eligible else []
+                if (not candidates and n == len(frames)-1 and eligible and len(valid_jobs) == 1
+                        and records[eligible[-1]].info.get('cp2k_final_reevaluation')
+                        and 'CELL_OPT' in results.jobs[records[eligible[-1]].job_index].tasks
+                        and unnumbered_endpoint(eligible[-1], step, n)):
+                    candidates = [eligible[-1]]
                 if not candidates and len(valid_jobs) == 1:
                     groups.append([])  # Printed trajectory step without an output record.
                     continue
@@ -269,7 +274,13 @@ def link_trajectory(output_path, trajectory_path, *, cell_reference=None):
         frames, truncated = _read_positions(trajectory_path, program)
     if cell_reference and 'cells_by_step' in cell_reference:
         from .cell_reference import apply_cell_history
-        apply_cell_history(frames, cell_reference)
+        final = results.steps[-1] if results.steps else None
+        confirmed = bool(final and final.info.get('cp2k_final_reevaluation')
+                         and 'CELL_OPT' in results.jobs[final.job_index].tasks
+                         and len(results.jobs) == 1 and frames[-1].info.get('trajectory_step') in
+                         (final.cycle, (final.cycle or 0) + 1))
+        apply_cell_history(frames, cell_reference, confirmed=confirmed,
+                           allow_duplicate=any('CELL_OPT' in job.tasks for job in results.jobs))
     eligible = [i for i, s in enumerate(results.steps) if s.stage_index in stages]
     matches, jobs, order_only = _match_frames(results, frames, eligible, cell_reference)
     if len(matches) < len(frames):

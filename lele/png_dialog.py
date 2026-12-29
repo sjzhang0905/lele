@@ -3,15 +3,17 @@ from PySide6.QtCore import QSignalBlocker, QSettings
 from PySide6.QtWidgets import QVBoxLayout, QFormLayout, QComboBox, QSpinBox, QCheckBox, QLabel, QDialogButtonBox
 from .dialog_policy import QDialog
 
-from .png_export import MAX_OUTPUT_SIDE, PngSettings
+from .png_export import MAX_CAPTURE_PIXELS, MAX_OUTPUT_SIDE, PngSettings
 
 
 class PngExportDialog(QDialog):
-    def __init__(self, parent=None, *, view_size, title='PNG image quality', note=None, format_name='PNG', scene_image=True):
+    def __init__(self, parent=None, *, view_size, title='PNG image quality', note=None, format_name='PNG',
+                 scene_image=True, plot_dpi=None):
         super().__init__(parent)
         self.setWindowTitle(title)
         self.resize(420, 240)
         self.format_name = format_name
+        self.plot_dpi = plot_dpi
         self.source_size = (max(1, view_size[0]), max(1, view_size[1]))
         self.aspect = self.source_size[1] / self.source_size[0]
         layout = QVBoxLayout(self)
@@ -21,7 +23,8 @@ class PngExportDialog(QDialog):
         form = QFormLayout()
         self.scale_combo = QComboBox()
         for value in (1, 2, 3, 4):
-            self.scale_combo.addItem(f'{value}× canvas size', value)
+            name = f'{value * plot_dpi} dpi' if plot_dpi else f'{value}× canvas size'
+            self.scale_combo.addItem(name, value)
         self.scale_combo.addItem('Custom width', None)
         form.addRow('Resolution', self.scale_combo)
         self.width_spin = QSpinBox()
@@ -54,7 +57,7 @@ class PngExportDialog(QDialog):
         self.width_spin.valueChanged.connect(self._update)
         self.smooth_check.toggled.connect(self._update)
         self.crop_check.toggled.connect(self._update)
-        self.scale_combo.setCurrentIndex(3)
+        self.scale_combo.setCurrentIndex(1 if plot_dpi else 3)
         self._set_scale()
 
     def _set_scale(self, *_):
@@ -85,8 +88,15 @@ class PngExportDialog(QDialog):
         self.size_label.setText(f'{settings.width} × {settings.height} px · ' +
                                ('before cropping' if settings.cropped else 'canvas aspect ratio'))
         try:
-            settings.capture_scale(self.source_size)
-            self.details_label.setText(('High-quality JPEG' if self.format_name == 'JPEG' else 'Lossless ' + self.format_name) + ' · 300 dpi print metadata')
+            if self.plot_dpi:
+                if settings.width * settings.height * settings.supersample ** 2 > MAX_CAPTURE_PIXELS:
+                    raise ValueError('Choose a smaller image or turn off Smooth edges.')
+                dpi = self.plot_dpi * settings.width / self.source_size[0]
+                detail = f'{dpi:.1f} dpi · fixed plot area'
+            else:
+                settings.capture_scale(self.source_size)
+                detail = '300 dpi print metadata'
+            self.details_label.setText(('High-quality JPEG' if self.format_name == 'JPEG' else 'Lossless ' + self.format_name) + ' · ' + detail)
             self.buttons.button(QDialogButtonBox.StandardButton.Save).setEnabled(True)
         except ValueError as exc:
             self.details_label.setText(str(exc))

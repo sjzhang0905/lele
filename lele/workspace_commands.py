@@ -21,7 +21,8 @@ def document_commands(document, frame, documents, *, editable, batch_running=Fal
     any_frames = not batch_running and any(doc.frames for doc in documents)
     vasp_files = (doc for doc in documents if is_vasp_output(doc))
     multiple_vasp_outputs = next(vasp_files, None) is not None and next(vasp_files, None) is not None
-    transitions = loaded and any(s.transitions for s in document.electronic_spectra)
+    from .deferred_analysis import pending
+    transitions = loaded and (pending(document, 'transitions') or any(s.transitions for s in document.electronic_spectra))
     vibrations = loaded and bool(document.vibrations)
     return {
         'save_project_action': bool(documents),
@@ -70,10 +71,10 @@ def document_commands(document, frame, documents, *, editable, batch_running=Fal
         'hessian_action': bool(getattr(results, 'hessians', ())),
         'qe_reference_action': bool(getattr(results, 'phonon_sets', ())),
         'goat_action': loaded and bool(document.conformer_ensembles),
-        'soc_action': loaded and bool(document.soc_results),
+        'soc_action': loaded and (pending(document, 'soc') or bool(document.soc_results)),
         'transition_action': transitions,
         'spectrum_action': transitions or vibrations,
-        'nmr_action': loaded and bool(document.nmr_results),
+        'nmr_action': loaded and (bool(document.nmr_results) or pending(document, 'nmr')),
     }
 
 
