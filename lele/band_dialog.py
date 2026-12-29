@@ -4,7 +4,7 @@ from pathlib import Path
 import numpy as np
 from PySide6.QtCore import QSignalBlocker, Qt, QTimer
 from PySide6.QtWidgets import QCheckBox, QSplitter, QTabWidget, QVBoxLayout, QWidget
-from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
+from .plot_canvas import PlotCanvas
 from matplotlib.figure import Figure
 
 from . import band_controls
@@ -68,8 +68,8 @@ class BandDialog(QDialog):
         band_controls.settings(self)
         body.addWidget(side)
 
-        self.figure = Figure(layout='constrained',facecolor='white')
-        self.canvas = FigureCanvasQTAgg(self.figure)
+        self.figure = Figure(facecolor='white')
+        self.canvas = PlotCanvas(self.figure, self.plot_size)
         self.navigator = Navigation(self.canvas, self, coordinates=False)
         right = QWidget()
         plot = QVBoxLayout(right)

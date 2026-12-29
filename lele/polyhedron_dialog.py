@@ -137,11 +137,11 @@ class PolyhedronCurveDialog(QDialog):
         layout.addWidget(self.metric_combo)
         self.summary = QLabel();self.summary.setWordWrap(True);layout.addWidget(self.summary)
         from matplotlib.figure import Figure
-        from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
+        from .plot_canvas import PlotCanvas
         from .figure_export import FigureExportToolbar as NavigationToolbar2QT
         from .curve_style import CurveControls
         self.curve_style = CurveControls(layout, self.redraw, 1.5)
-        self.figure = Figure(figsize=(8, 5), tight_layout=True);self.canvas = FigureCanvasQTAgg(self.figure)
+        self.figure = Figure(figsize=(8, 5));self.canvas = PlotCanvas(self.figure)
         self.canvas.get_default_filename = lambda:str(document.path.with_name(document.path.stem+'_polyhedron_trajectory.png'))
         layout.addWidget(NavigationToolbar2QT(self.canvas, self));layout.addWidget(self.canvas, 1)
         self.export_button = QPushButton('Export all trajectory metrics CSV…');layout.addWidget(self.export_button)

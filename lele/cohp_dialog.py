@@ -5,7 +5,8 @@ import math
 from PySide6.QtCore import Qt, QSignalBlocker, QTimer
 from PySide6.QtWidgets import (QCheckBox, QDoubleSpinBox, QFormLayout, QGroupBox, QScrollArea,
                                 QSizePolicy, QSpinBox, QSplitter, QTabWidget, QVBoxLayout, QWidget)
-from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
+from .plot_canvas import PlotCanvas, PlotSize
+from .plot_layout import PORTRAIT_MM
 from matplotlib.figure import Figure
 
 from .cohp_controls import BondPicker, OrbitalPicker
@@ -73,8 +74,8 @@ class CohpDialog(QDialog):
         panel = QWidget()
         view = QVBoxLayout(panel)
         view.setContentsMargins(4, 0, 0, 0)
-        self.figure = Figure(figsize=(7.4, 5.9), layout='constrained', facecolor='white')
-        self.canvas = FigureCanvasQTAgg(self.figure)
+        self.figure = Figure(figsize=(7.4, 5.9), facecolor='white')
+        self.canvas = PlotCanvas(self.figure, self.plot_size)
         self.scroll = QScrollArea()
         self.scroll.setWidgetResizable(True)
         self.scroll.setWidget(self.canvas)
@@ -92,7 +93,7 @@ class CohpDialog(QDialog):
         self.summary.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
         self.canvas_note = label()
         self.save = button('Save plot…', self.save_plot, 'Export the page shown in this window.')
-        self.svgs = button('Individual SVGs…', self.save_each, 'One portrait SVG per selected bond.')
+        self.svgs = button('Individual SVGs…', self.save_each, 'One SVG per selected bond.')
         self.csv = button('Export CSV…', self.save_data, 'Full unsmoothed curves for the selected bonds or mean.')
         base.addLayout(row(self.summary, self.save, self.svgs, self.csv))
         base.addWidget(self.canvas_note)
@@ -111,6 +112,8 @@ class CohpDialog(QDialog):
     def _build_settings(self):
         body = QWidget()
         settings = QVBoxLayout(body)
+        self.plot_size = PlotSize(PORTRAIT_MM)
+        settings.addWidget(self.plot_size)
         graph = QGroupBox('Curves')
         f = QFormLayout(graph)
         low, high = self.link.data.energy[[0, -1]]
@@ -281,15 +284,12 @@ class CohpDialog(QDialog):
             else:
                 curves = [make_curve(data, (i,), pairs) for i in ids[first:first+PAGE_SIZE]]
                 ef = math.fsum(t.ef for i in ids for t in terms(data.bonds[i], pairs)) / len(ids)
-            self.canvas.setMinimumWidth(24 * options.font * len(curves))
-            self.canvas.setMinimumHeight(42 * options.font)
             draw_cohp(self.figure, data.energy, curves, options)
             average = 'Mean ' if len(ids) > 1 else ''
             self.summary.setText(f'{len(ids)} of {len(data.bonds)} selected   ·   {projection_text(pairs)}'
                                  f'   ·   {average}−ICOHP(EF)  {ef:.5f} eV')
             ok = True
         except (ValueError, MemoryError) as error:
-            self.canvas.setMinimumWidth(220)
             draw_cohp(self.figure, data.energy, [], options, empty=str(error))
             self.summary.setText(str(error))
         self.save.setEnabled(ok)
@@ -303,19 +303,7 @@ class CohpDialog(QDialog):
             self.render()
         if self.save.isEnabled():
             stem = 'COHP_mean' if self.mean else f'COHP_page_{self.page.value()}'
-            # Preserve zoom limits while sizing each exported panel like the portrait SVGs.
-            options = self.options()
-            count = len(self.figure.axes) // (2 if options.integrated else 1)
-            first = (self.page.value()-1) * PAGE_SIZE
-            data = self.link.data
-            groups = [self.ids] if self.mean else [(i,) for i in self.ids[first:first+count]]
-            plots = [make_curve(data, g, self.pairs, mean=self.mean) for g in groups]
-            fig = Figure(figsize=(5*count, 10), layout='constrained', facecolor='white')
-            draw_cohp(fig, data.energy, plots, options)
-            for source, target in zip(self.figure.axes, fig.axes):
-                target.set_xlim(source.get_xlim())
-                target.set_ylim(source.get_ylim())
-            save_figure_dialog(self, fig, data.car.parent / stem)
+            save_figure_dialog(self, self.figure, self.link.data.car.parent / stem)
 
     def save_each(self):
         if self.timer.isActive():
@@ -324,7 +312,7 @@ class CohpDialog(QDialog):
             return
         folder = QFileDialog.getExistingDirectory(self, 'Save individual SVGs', str(self.link.data.car.parent))
         if folder:
-            args = (folder, self.link.data, self.ids, self.pairs, self.options())
+            args = (folder, self.link.data, self.ids, self.pairs, self.options(), self.canvas.axes_mm)
             self._export(lambda: individual_svgs(*args))
 
     def save_data(self):

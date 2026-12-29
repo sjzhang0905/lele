@@ -126,7 +126,11 @@ def test_long_orca_load_uses_real_qt_event_loop_and_keeps_timer_alive(gui,tmp_pa
         loop.exec();timer.stop();deadline.stop()
     wait_until(gui,lambda:not gui.app._lele_file_loaders)
     assert attached and attached[0][0]==threading.get_ident() and attached[0][1]>=3, (attached,[t-start for t in ticks],stages)
-    assert len(w.doc.frames)==2403 and len(w.doc.dipoles)==2403
+    from lele.deferred_analysis import pending
+    assert len(w.doc.frames)==2403 and pending(w.doc, 'dipole') and not w.doc.dipoles
+    w.dipole_action.trigger()
+    assert len(w.doc.dipoles)==2403 and w.dipole_panel.table.rowCount()==2403
+    w.dipole_window.close()
     assert w._file_load_active is None
     w.frame_spin.setValue(2403)
     assert w.frame_index==2402 and w.frame.positions[1,2]==pytest.approx(1.02402)

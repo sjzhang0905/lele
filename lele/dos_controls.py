@@ -5,7 +5,7 @@ from PySide6.QtCore import Qt, QSignalBlocker, Signal
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDoubleSpinBox, QFormLayout, QGridLayout,
     QGroupBox, QHBoxLayout, QLabel, QLineEdit, QPushButton, QSpinBox, QVBoxLayout, QWidget)
 
-from .dos_curves import orbital_name
+from .dos_curves import F_NAMES, orbital_hint, orbital_name
 from .dos_plot import PlotOptions
 from .spectrum_widgets import combo, row
 
@@ -21,6 +21,9 @@ class OrbitalPicker(QGroupBox):
         grid = QGridLayout(self)
         y = 0
         names = [k for k in self.order if k in orbitals] + [k for k in orbitals if k not in self.order]
+        # The band inspector also uses this picker with literal PROCAR headers.
+        # A different numbering convention must not be partially relabelled.
+        signed_f = all(k in orbitals for k in F_NAMES)
         for shell in 'spdf':
             keys = [k for k in names if k.startswith(shell)]
             if not keys:
@@ -33,8 +36,10 @@ class OrbitalPicker(QGroupBox):
             else:
                 boxes = []
                 for j, key in enumerate(keys):
-                    child = QCheckBox(orbital_name(key))
-                    child.setToolTip(f'{key} in the original VASP axes')
+                    use_name = shell != 'f' or signed_f
+                    child = QCheckBox(orbital_name(key) if use_name else key)
+                    hint = orbital_hint(key) if use_name else key
+                    child.setToolTip(f'{hint} in the original VASP axes')
                     self.checks[key] = child
                     boxes.append(child)
                     grid.addWidget(child, y+j//3, 1+j%3)
@@ -72,7 +77,10 @@ class PlotControls(QWidget):
 
     def __init__(self):
         super().__init__()
+        from .plot_canvas import PlotSize
         layout = QVBoxLayout(self)
+        self.plot_size = PlotSize()
+        layout.addWidget(self.plot_size)
         form = QFormLayout()
         layout.addLayout(form)
         self.arrangement = combo([('panels', 'Group by panel number'), ('overlay', 'Overlay all'),
@@ -90,11 +98,18 @@ class PlotControls(QWidget):
                 edit.setAccessibleName(name+' '+end)
                 edit.editingFinished.connect(self.changed)
             form.addRow(name, row(*pair))
-        full = QPushButton('Auto limits')
+        auto = QPushButton('Auto limits')
+        auto.setToolTip('Fit the bands near each Fermi energy and scale Y to the visible curves.')
+        self.full_range = QPushButton('Full range')
+        self.full_range.setCheckable(True)
+        self.full_range.setToolTip('Show all energies in the visible DOSCAR files and fit the Y axis.')
+        for edit in self.limits['X']:
+            edit.textEdited.connect(lambda _: self.full_range.setChecked(False))
         near = QPushButton('−6 to +4 eV')
-        full.clicked.connect(self.reset_limits)
+        auto.clicked.connect(self.reset_limits)
+        self.full_range.clicked.connect(self._clear_bounds)
         near.clicked.connect(self.near_fermi)
-        form.addRow(row(full, near))
+        form.addRow(row(auto, self.full_range, near))
         self.sigma = QDoubleSpinBox()
         self.sigma.setDecimals(4)
         self.sigma.setRange(0, 1000.)
@@ -112,7 +127,7 @@ class PlotControls(QWidget):
         self.width.setRange(.2, 6.)
         self.width.setDecimals(1)
         self.width.setSingleStep(.1)
-        self.width.setValue(1.3)
+        self.width.setValue(.8)
         self.font = QSpinBox()
         self.font.setRange(7, 24)
         self.font.setValue(10)
@@ -122,7 +137,7 @@ class PlotControls(QWidget):
         for key, text in [('share_y', 'Use the same Y scale'), ('fermi', 'Fermi reference lines'),
                           ('legend', 'Show legend'), ('fill', 'Fill under curves')]:
             box = QCheckBox(text)
-            box.setChecked(key != 'share_y')
+            box.setChecked(key in ('fermi', 'legend'))
             layout.addWidget(box)
             self.flags[key] = box
             box.toggled.connect(lambda _: self.changed.emit())
@@ -149,14 +164,25 @@ class PlotControls(QWidget):
             text = ''
         self.sigma_equivalent.setText(text)
 
-    def reset_limits(self):
+    def _clear_bounds(self):
         for pair in self.limits.values():
             for edit in pair:
                 edit.clear()
         self.changed.emit()
 
+    def show_energy_limits(self, limits):
+        mode = 'full' if self.full_range.isChecked() else 'auto'
+        for i, edit in enumerate(self.limits['X']):
+            value = f'{limits[i]:.5g}' if limits is not None else ('Min', 'Max')[i]
+            edit.setPlaceholderText(f'{value} · {mode}')
+
+    def reset_limits(self):
+        self.full_range.setChecked(False)
+        self._clear_bounds()
+
     def near_fermi(self):
         self.energy.setCurrentIndex(0)
+        self.full_range.setChecked(False)
         self.limits['X'][0].setText('-6')
         self.limits['X'][1].setText('4')
         self.changed.emit()
@@ -178,4 +204,5 @@ class PlotControls(QWidget):
                            font=self.font.value(), width=self.width.value(),
                            sigma=self.sigma.value(), sigma_unit=self.sigma_unit.currentData(),
                            xlim=self._bounds('X'), ylim=self._bounds('Y'),
+                           full_range=self.full_range.isChecked(),
                            **{k: b.isChecked() for k, b in self.flags.items()})

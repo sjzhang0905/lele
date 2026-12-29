@@ -7,7 +7,7 @@ from .orca_results import COORDINATES, FREQUENCY, NUMBER, reference_at, Referenc
 from .output_text import read_output_lines, check_load_cancelled, load_progress
 
 
-def _normal_modes(lines, start, analysis):
+def _normal_modes(lines, start, analysis, *, index_only=False):
     size = 3 * len(analysis.reference.symbols)
     by_number = {mode.number: mode for mode in analysis.modes}
     columns, rows = [], {}
@@ -15,25 +15,36 @@ def _normal_modes(lines, start, analysis):
     def commit():
         if len(rows) != size or set(rows) != set(range(size)):
             return
+        if index_only and not need_zero:
+            analysis._vectors_pending = True
+            return
         matrix = np.asarray([rows[i] for i in range(size)])
         for column, number in enumerate(columns):
-            if number in by_number:
+            if index_only and number in by_number and by_number[number].frequency_cm1 != 0:
+                analysis._vectors_pending = True
+            elif number in by_number:
                 by_number[number].displacements = matrix[:, column].reshape(-1, 3).copy()
 
+    need_zero = False
     j = start+1
     while j < len(lines):
+        if (j-start) % 1024 == 0:
+            check_load_cancelled()
         text = lines[j].strip()
         fields = text.split()
         if fields and all(s.isdigit() for s in fields):
             commit()
             columns, rows = [int(s) for s in fields], {}
+            # Zero-frequency translations can contain real displacements.
+            # Only these columns affect the list of displayed mode numbers.
+            need_zero = any(n in by_number and by_number[n].frequency_cm1 == 0 for n in columns)
         elif columns and fields and fields[0].isdigit():
             try:
                 if len(fields) == len(columns)+1:
                     index = int(fields[0])
                     if index in rows:
                         break
-                    rows[index] = [_number(v) for v in fields[1:]]
+                    rows[index] = None if index_only and not need_zero else [_number(v) for v in fields[1:]]
             except ValueError:
                 pass
         elif rows and text and set(text) != {'-'}:
@@ -79,7 +90,7 @@ def _strengths(lines, start, analysis, kind):
     return j
 
 
-def read_orca_vibrations(path, results):
+def read_orca_vibrations(path, results, *, index_only=False):
     lines = read_output_lines(path)
     if not any('VIBRATIONAL FREQUENCIES' in line.upper() for line in lines):return [], ''
     index=ReferenceIndex(results)
@@ -127,7 +138,7 @@ def read_orca_vibrations(path, results):
             i = max(i+1, j)
             continue
         if analysis is not None and text == 'NORMAL MODES':
-            i = max(i+1, _normal_modes(lines, i, analysis))
+            i = max(i+1, _normal_modes(lines, i, analysis, index_only=index_only))
             continue
         if analysis is not None and text in ('IR SPECTRUM', 'RAMAN SPECTRUM'):
             i = max(i+1, _strengths(lines, i, analysis, 'IR' if text == 'IR SPECTRUM' else 'Raman'))
@@ -136,7 +147,8 @@ def read_orca_vibrations(path, results):
     progress(len(lines))
     for analysis in analyses:
         analysis.modes = [mode for mode in analysis.modes if mode.frequency_cm1 != 0 or mode.can_animate]
-        if any(mode.frequency_cm1 != 0 and mode.displacements is None for mode in analysis.modes):
+        if not getattr(analysis, '_vectors_pending', False) and any(
+                mode.frequency_cm1 != 0 and mode.displacements is None for mode in analysis.modes):
             analysis.note += ' Missing/incomplete displacement columns are not animated.'
         if any(mode.ir_intensity is not None and mode.ir_intensity_unit != 'km/mol' for mode in analysis.modes):
             analysis.note += ' Legacy IR T² values are retained in printed units for relative spectra.'

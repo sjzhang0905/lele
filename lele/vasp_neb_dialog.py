@@ -39,7 +39,7 @@ class NebPathDialog(QDialog):
 
     def _build_curve_tab(self):
         from matplotlib.figure import Figure
-        from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
+        from .plot_canvas import PlotCanvas
         from .figure_export import FigureExportToolbar as NavigationToolbar2QT
         page = QWidget()
         layout = QVBoxLayout(page)
@@ -54,10 +54,10 @@ class NebPathDialog(QDialog):
         self.summary = QLabel()
         self.summary.setWordWrap(True)
         layout.addWidget(self.summary)
-        self.figure = Figure(figsize=(8, 4), tight_layout=True)
+        self.figure = Figure(figsize=(8, 4))
         from .curve_style import CurveControls
         self.curve_style = CurveControls(layout, self.redraw_curve, 1.4)
-        self.plot = FigureCanvasQTAgg(self.figure)
+        self.plot = PlotCanvas(self.figure)
         layout.addWidget(NavigationToolbar2QT(self.plot, self))
         layout.addWidget(self.plot, 1)
         self.table = QTableWidget(0, 5)

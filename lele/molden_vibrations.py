@@ -29,7 +29,7 @@ def unit_scale(unit,default='au'):
     raise ValueError('Unsupported Molden coordinate unit: '+unit)
 
 
-def read_molden_vibrations(path):
+def read_molden_vibrations(path, *, index_only=False):
     lines=read_output_lines(path);sections={};current=None;seen_header=False
     for i,line in scan_lines(lines,'Molden: indexing sections'):
         match=SECTION.match(line)
@@ -86,7 +86,8 @@ def read_molden_vibrations(path):
     frequencies=[real(value) for _,fields in rows('FREQ') for value in fields]
     if not frequencies:raise ValueError('No numeric Molden frequencies')
     modes=[NormalMode(i+1,value,ir_intensity_unit='source units') for i,value in enumerate(frequencies)]
-    if 'FR-NORM-COORD' in sections:
+    has_vectors = 'FR-NORM-COORD' in sections
+    if has_vectors and not index_only:
         _,i,end=sections['FR-NORM-COORD'];seen=set()
         report=load_progress('Molden: Cartesian vibration vectors',end-i);start=i
         while i<end:
@@ -116,11 +117,13 @@ def read_molden_vibrations(path):
         if len(raw)!=len(modes):notices.append('[INT] count differs from [FREQ]; only existing corresponding intensities are available.')
         notices.append('[INT] values retain source units. CP2K writes a.u./amu; no km/mol or Raman-activity conversion is assumed.')
     missing=sum(m.displacements is None for m in modes)
-    if missing:notices.append(f'{missing} mode(s) have no complete Cartesian displacement data.')
+    if missing and not (has_vectors and index_only):notices.append(f'{missing} mode(s) have no complete Cartesian displacement data.')
     note=('Molden frequencies are cm⁻¹. Coordinates/vectors are converted from their printed units to Å; '
           'no additional mass weighting is applied. Zero rows remain zero. No energy, charge, periodicity or '
           'optimization status is borrowed from other files. '+' '.join(notices)).strip()
     analysis=VibrationalAnalysis(reference,modes,sections['FREQ'][1],note,purpose='Molden normal modes',stage_index=0)
+    if has_vectors and index_only:
+        analysis._vectors_pending = True
     results=CalculationResults('Molden',jobs=[CalculationJob(0,1,tasks={'Frequency'},
         frequency_count=len(modes),imaginary_modes=sum(m.imaginary for m in modes),termination='Not recorded in Molden')],
         stages=[CalculationStage(0,0,'Molden vibration reference','frequency',1,status='Printed modes')],

@@ -12,7 +12,7 @@ class STMDialog(QDialog):
     def __init__(self, document, parent=None):
         super().__init__(parent)
         from matplotlib.figure import Figure
-        from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
+        from .plot_canvas import PlotCanvas
         from .figure_export import FigureExportToolbar
         self.document = document
         self.result = None
@@ -85,8 +85,8 @@ class STMDialog(QDialog):
         update = QPushButton('Calculate / update map')
         update.clicked.connect(self.calculate)
         layout.addWidget(update)
-        self.figure = Figure(figsize=(8, 5), tight_layout=True)
-        self.canvas = FigureCanvasQTAgg(self.figure)
+        self.figure = Figure(figsize=(8, 5))
+        self.canvas = PlotCanvas(self.figure)
         layout.addWidget(FigureExportToolbar(self.canvas, self))
         layout.addWidget(self.canvas, 1)
         self.note = QLabel()

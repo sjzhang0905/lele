@@ -22,6 +22,9 @@ class Section:
         return next((v for _, k, v in reversed(self.entries) if k==key), default)
 
 
+_SPECIAL = re.compile(r"""[\\'"#!]|[^\S \t\r\n]""")
+
+
 def logical_input_lines(lines):
     """Join CP2K continuation records while retaining their first source line.
 
@@ -32,6 +35,9 @@ def logical_input_lines(lines):
     """
     pending=[];start=0
     for index,raw in enumerate(lines,1):
+        if not pending and not _SPECIAL.search(raw):
+            yield index, raw
+            continue
         raw=raw.rstrip('\r\n');quote=None;escaped=False;end=len(raw)
         for pos,char in enumerate(raw):
             if escaped:escaped=False;continue
@@ -62,9 +68,13 @@ def logical_input_lines(lines):
 def input_tree(lines):
     root=Section();stack=[root];variables={};notes=[]
     for index, raw in logical_input_lines(lines):
-        raw=re.sub(r'\$\{(\w+)\}|\$(\w+)', lambda m:variables.get(m[1] or m[2], m[0]), raw)
-        lexer=shlex.shlex(raw,posix=True);lexer.whitespace_split=True;lexer.commenters='#!'
-        parts=list(lexer)
+        if '$' in raw:
+            raw=re.sub(r'\$\{(\w+)\}|\$(\w+)', lambda m:variables.get(m[1] or m[2], m[0]), raw)
+        if _SPECIAL.search(raw):
+            lexer=shlex.shlex(raw,posix=True);lexer.whitespace_split=True;lexer.commenters='#!'
+            parts=list(lexer)
+        else:
+            parts=raw.split()
         if not parts:continue
         key=parts[0].upper()
         if key=='@SET' and len(parts)>=3:variables[parts[1]]=' '.join(parts[2:]);continue
@@ -205,6 +215,12 @@ def read_cp2k_input(path):
     from .cp2k_results import Cp2kResults,Cp2kStep
     from .calculation_results import CalculationJob,CalculationStage
     lines=read_output_lines(path);root,notes=input_tree(lines);results=Cp2kResults('CP2K')
+    # Reuse the original tree before geometry warnings are appended.
+    from .atom_constraints import cp2k_constraint_spec, cp2k_constraint_flags
+    try:
+        spec = cp2k_constraint_spec(root, notes)
+    except (ValueError, IndexError, TypeError) as exc:
+        spec = {'notes': [f'Constraint flags not inferred: {exc}']}
     conditional=any(re.match(r'\s*@(?:IF|ELIF|ELSE)\b',line,re.I) for line in lines)
     global_node=root.child('GLOBAL');run=' '.join(global_node.get('RUN_TYPE',('Input',)))
     project=' '.join(global_node.get('PROJECT',global_node.get('PROJECT_NAME',())))
@@ -242,6 +258,10 @@ def read_cp2k_input(path):
                 notes.append('CP2K requires matching CELL/TOPOLOGY MULTIPLE_UNIT_CELL when TOPOLOGY repeats coordinates; independent input specifications are shown.')
             frame.info.update(converter_charge=job.charge,converter_mult=job.multiplicity,cp2k_project=project,
                               cp2k_run_type=run,calculation_index=index,stage_index=index,**state_info)
+            try:
+                frame.info.update(cp2k_constraint_flags(spec, len(frame.symbols)))
+            except (ValueError, IndexError, TypeError) as exc:
+                frame.info['constraint_notes'] = [f'Constraint flags not inferred: {exc}']
             frames.append(frame)
             results.steps.append(Cp2kStep(index,frame.info['source_line'],frame,frame_index=len(frames)-1,
                                          stage_index=index,cycle=cycle,info=state_info))

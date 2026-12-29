@@ -37,9 +37,9 @@ def selected_row(widget):
 
 def figure(layout):
     from matplotlib.figure import Figure
-    from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
+    from .plot_canvas import PlotCanvas
     from .figure_export import FigureExportToolbar as NavigationToolbar2QT
-    fig=Figure(figsize=(9,5),tight_layout=True);canvas=FigureCanvasQTAgg(fig)
+    fig=Figure(figsize=(9,5));canvas=PlotCanvas(fig)
     layout.addWidget(NavigationToolbar2QT(canvas,layout.parentWidget()));layout.addWidget(canvas,2)
     return fig,canvas
 

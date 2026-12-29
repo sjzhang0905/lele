@@ -66,18 +66,28 @@ class AnalysisActions:
         context = f'{self.doc.path.name} · Frame {self.frame_index+1}'
         if self._active_vibration is not None:
             context = f'{self.doc.path.name} · Frequency reference {self._active_vibration[1]+1}'
-        dialog = ShortContactsDialog(self.frame, context, self, getattr(self, '_short_contact_threshold', .6))
-        def update_threshold(value):
-            import numpy as np
-            self._short_contact_threshold = value
-            if self.frame is not None:
-                from .periodic_geometry import short_contacts
-                count = (len(dialog.contacts) if self.frame is source and
-                         np.array_equal(source.positions, dialog.frame.positions) and
-                         source.pbc == dialog.frame.pbc and np.array_equal(source.cell, dialog.frame.cell)
-                         else short_contacts(self.frame, value)[0])
-                self.short_contacts_button.setText(f'Short contacts {count}')
+        from .contact_cache import refresh_contacts, same_geometry
+        if not hasattr(self, '_contact_cache'):
+            refresh_contacts(self)
         source = self.frame
+        threshold = getattr(self, '_short_contact_threshold', .6)
+        try:
+            rows = self._contact_cache.details(source, threshold)
+        except Exception as exc:
+            from .dialog_policy import QMessageBox
+            QMessageBox.warning(self, 'Short contacts', str(exc))
+            return
+        if source is not self.frame or getattr(self, '_closing', False):
+            return
+        refresh_contacts(self)
+        dialog = ShortContactsDialog(source, context, self, threshold, contacts=rows)
+
+        def update_threshold(value):
+            self._short_contact_threshold = value
+            if same_geometry(dialog.frame, self.frame):
+                self._contact_cache.remember(dialog.frame, value, dialog.contacts)
+            refresh_contacts(self)
+
         dialog.thresholdChanged.connect(update_threshold)
         return self._show_analysis_window(dialog)
 
@@ -117,7 +127,11 @@ class AnalysisActions:
             if not doc.conformer_ensembles:return
             dialog=GoatDialog(doc,jump,self)
         elif kind=='soc':
-            if not doc.soc_results:return
+            from .deferred_analysis import prepare
+            if not prepare(self, 'soc'):return
+            if not doc.soc_results:
+                self.statusBar().showMessage('No complete SOC records were found.', 6000)
+                return
             dialog=SocDialog(doc,self)
         else:
             dialog=HessianDialog(doc,jump,lambda ai:self.select_vibration(next(i for i,d in enumerate(self.documents) if d is doc),ai,0),self)
@@ -160,6 +174,9 @@ class AnalysisActions:
     def show_calculation_overview(self):
         if self.doc is None:
             return
+        from .deferred_analysis import prepare
+        if not prepare(self, 'forces'):
+            return
         from .results_dialog import CalculationOverview
         return self._show_analysis_window(CalculationOverview(self.doc, self))
 
@@ -167,17 +184,30 @@ class AnalysisActions:
         doc = document if document is not None else self.doc
         if doc is None:
             return
+        from .deferred_analysis import prepare
+        if not prepare(self, 'orbitals', document=doc):
+            return
         from .orbital_dialog import OrbitalDialog
         return self._show_analysis_window(OrbitalDialog(doc, self))
 
     def show_transition_results(self):
         if self.doc is None:
             return
+        from .deferred_analysis import prepare
+        if not prepare(self):return
+        if not any(s.transitions for s in self.doc.electronic_spectra):
+            self.statusBar().showMessage('No complete excited-state transitions were found.', 6000)
+            return
         from .transition_dialog import TransitionDialog
         return self._show_analysis_window(TransitionDialog(self.doc, self))
 
     def show_nmr_results(self):
-        if self.doc is None or not self.doc.nmr_results:return
+        from .deferred_analysis import prepare
+        if self.doc is None or not prepare(self, 'nmr'):
+            return
+        if not self.doc.nmr_results:
+            self.statusBar().showMessage('No complete NMR shielding records were found.', 6000)
+            return
         from .nmr_dialog import NMRDialog
         doc=self.doc;dialog=NMRDialog(doc,self)
         dialog.atomRequested.connect(lambda result,number:self._locate_nmr_atom(doc,result,number))
@@ -209,7 +239,8 @@ class AnalysisActions:
 
     def show_energy_curve(self):
         from .result_availability import dimer_only, has_curve_data
-        if not has_curve_data(self.doc):
+        from .deferred_analysis import prepare
+        if not prepare(self, 'forces') or not has_curve_data(self.doc):
             return
         if dimer_only(self.doc):
             return self.show_dimer_results()

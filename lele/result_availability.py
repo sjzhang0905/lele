@@ -21,6 +21,9 @@ def dimer_only(document):
 
 def has_curve_data(document):
     if document is None:return False
+    from .deferred_analysis import pending
+    if pending(document, 'forces'):
+        return True
     if any(finite(f.energy_ev) for f in document.frames):return True
     results=document.calculation_results
     if results is None or results.program!='xTB':
@@ -77,6 +80,12 @@ def results_text(document):
                          (' · imaginary' if row['frequency_cm1'] < 0 else ''))
         for stage in results.stages:lines.append(stage.name+': '+stage.status)
         if results.orbitals:lines.append(f'Orbital / gap results: {len(results.orbitals)}')
+    from .deferred_analysis import pending
+    for key, label in (('dipole', 'Dipoles'), ('transitions', 'Excited states'), ('soc', 'Spin–orbit coupling'),
+                       ('orbitals', 'Orbital energies'), ('nmr', 'NMR shielding'),
+                       ('vectors', 'Normal mode vectors'), ('multireference', 'Multireference results')):
+        if pending(document, key):
+            lines.append(label + ' · available on demand in Analysis')
     if document.electronic_spectra:
         lines.append(f'Electronic spectra: {len(document.electronic_spectra)} · printed transitions: '+
                      str(sum(len(s.transitions) for s in document.electronic_spectra)))

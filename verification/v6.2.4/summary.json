@@ -1,0 +1,159 @@
+{
+  "source": {
+    "passed": 3150,
+    "skipped": 19,
+    "failures": 0,
+    "errors": 0,
+    "skipped_items": [
+      {
+        "test": "tests.test_acceptance_extended_v2121.test_supplied_chemcraft_cif_without_spacegroup_metadata",
+        "reason": "Set LELE_CHEMCRAFT_CIF_EXAMPLE to the private 22.cif; it is not redistributed."
+      },
+      {
+        "test": "tests.test_acceptance_extended_v2121.test_supplied_poscar1_preserves_all_selective_flags_and_rows[unchanged]",
+        "reason": "Set LELE_ROTATION_EXAMPLE_DIR to the private POSCAR1/POSCAR2 directory."
+      },
+      {
+        "test": "tests.test_acceptance_extended_v2121.test_supplied_poscar1_preserves_all_selective_flags_and_rows[vacuum]",
+        "reason": "Set LELE_ROTATION_EXAMPLE_DIR to the private POSCAR1/POSCAR2 directory."
+      },
+      {
+        "test": "tests.test_acceptance_extended_v2121.test_supplied_poscar1_preserves_all_selective_flags_and_rows[reindex]",
+        "reason": "Set LELE_ROTATION_EXAMPLE_DIR to the private POSCAR1/POSCAR2 directory."
+      },
+      {
+        "test": "tests.test_boundary_surface_v354.test_actual_chgcar_periodic_meshes_keep_boundary_repetition",
+        "reason": "Set LELE_CHGCAR_EXAMPLE to test the supplied CHGCAR"
+      },
+      {
+        "test": "tests.test_chgcar_gui_v352.test_supplied_chgcar_renamed_exact_original_grid",
+        "reason": "Set LELE_CHGCAR_EXAMPLE to the supplied CHGCAR; not redistributed."
+      },
+      {
+        "test": "tests.test_cif_spacegroup_v357.test_supplied_dpa_cif_matches_explicit_operations",
+        "reason": "Set LELE_DPA_CIF_EXAMPLE to the supplied private DPA CIF."
+      },
+      {
+        "test": "tests.test_coordinate_reorientation_v2110.test_actual_poscar_pair_is_a_rigid_reorientation",
+        "reason": "Set LELE_ROTATION_EXAMPLE_DIR to the supplied private POSCAR1/POSCAR2."
+      },
+      {
+        "test": "tests.test_coordinate_reorientation_v2110.test_local_axes_match_supplied_rotation_script_without_pymatgen",
+        "reason": "Set LELE_ROTATION_SCRIPT to the supplied v13 rotation script."
+      },
+      {
+        "test": "tests.test_delta_acceptance_v2131.test_user_poscar_vacuum_append_and_export[poscar-direct]",
+        "reason": "Set LELE_ROTATION_EXAMPLE_DIR to the original POSCAR1 folder"
+      },
+      {
+        "test": "tests.test_delta_acceptance_v2131.test_user_poscar_vacuum_append_and_export[poscar-cartesian]",
+        "reason": "Set LELE_ROTATION_EXAMPLE_DIR to the original POSCAR1 folder"
+      },
+      {
+        "test": "tests.test_molden_and_legend_v280.test_actual_124_atom_example_all_frequencies_and_frozen_rows",
+        "reason": "Set LELE_CP2K_MOLDEN_EXAMPLE to the supplied private example; it is not redistributed."
+      },
+      {
+        "test": "tests.test_molecular_examples_v610.test_molecular_reference_files",
+        "reason": "Optional Gaussian/ORCA integration data. See docs/LELE_v6.1.0b1_CN.md"
+      },
+      {
+        "test": "tests.test_molecular_examples_v610.test_molecular_tda_all_roots",
+        "reason": "Optional Gaussian/ORCA integration data. See docs/LELE_v6.1.0b1_CN.md"
+      },
+      {
+        "test": "tests.test_molecular_examples_v610.test_molecular_canvas_dialogs",
+        "reason": "Optional Gaussian/ORCA integration data. See docs/LELE_v6.1.0b1_CN.md"
+      },
+      {
+        "test": "tests.test_qe_v2100.test_real_supplied_qe_files",
+        "reason": "Set LELE_QE_EXAMPLE_DIR; private QE examples are not redistributed"
+      },
+      {
+        "test": "tests.test_real_wavecar_reference_v321.test_real_wavecar_independent_direct_sum",
+        "reason": "No external standard WAVECAR fixture supplied"
+      },
+      {
+        "test": "tests.test_selection_results_v510.test_delete_retains_periodic_chgcar_surfaces",
+        "reason": "Set LELE_CHGCAR_EXAMPLE to the private CHGCAR."
+      },
+      {
+        "test": "tests.test_windows_places_v430.test_read_live_explorer_namespace_on_windows",
+        "reason": "Requires a Windows desktop with Explorer"
+      }
+    ],
+    "subtests_passed": 78,
+    "test_processes": 17
+  },
+  "installed_wheel": {
+    "passed": 76,
+    "skipped": 0,
+    "failures": 0,
+    "errors": 0,
+    "skipped_items": []
+  },
+  "wheel": {
+    "name": "lele_explorer-6.2.4-py3-none-any.whl",
+    "sha256": "bd2bde1131b5d6ac21375110a09c6522b167c28a107e6acf0ff94a1616d350be",
+    "matching_source_files": 332
+  },
+  "runtime": {
+    "version": "6.2.4",
+    "python": "3.12.16",
+    "system": "Linux",
+    "display": "Qt offscreen with VTK EGL",
+    "PySide6": "6.12.1",
+    "vtk": "9.5.2",
+    "matplotlib": "3.10.8",
+    "ase": "3.30.0",
+    "numpy": "2.3.5",
+    "scipy": "1.17.0",
+    "pytest": "9.2.0"
+  },
+  "welcome": {
+    "layouts": 40,
+    "scale_factors": [
+      1.0,
+      1.25,
+      1.5,
+      2.0
+    ],
+    "max_ink_bottom_difference_physical_px": 1,
+    "version_background": "transparent, checked on white canvas"
+  },
+  "dos": {
+    "example": "Synthetic Ce test spectrum",
+    "n_energy": 1651,
+    "csv_rows": 13208,
+    "max_abs_error_in_raw_f_columns": 0,
+    "auto_limits_eV": [
+      -10.0,
+      7.38
+    ],
+    "full_range_eV": [
+      -42.0,
+      24.0
+    ],
+    "legend_names": [
+      "fy(3x²−y²)",
+      "fxyz",
+      "fyz²",
+      "fz³",
+      "fxz²",
+      "fz(x²−y²)",
+      "fx(x²−3y²)"
+    ],
+    "legend_hover_and_click": 7,
+    "export_formats": [
+      "SVG",
+      "PNG",
+      "PDF",
+      "CSV"
+    ]
+  },
+  "notes": [
+    "Installed-wheel tests overlap the source suite. Subtests are reported separately.",
+    "All listed suites are completed runs. The Linux offscreen test adapter initializes the VTK factory before creating an EGL widget. The standalone desktop test was also rerun separately.",
+    "DOS column checks use synthetic data. The installed wheel opened the Ce structure and DOSCAR and exported the plots and CSV. Windows was not tested natively."
+  ]
+}

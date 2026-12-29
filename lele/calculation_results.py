@@ -180,7 +180,32 @@ def _route(job, text):
     if not job.tasks:job.tasks.add('Single point / properties')
 
 
-def read_gaussian_results(path):
+def gaussian_channels(lines, start, restricted, *, index_only=False):
+    from .gaussian_vibrations import _number
+    channels = {}
+    j = start
+    while j < len(lines):
+        if (j-start) % 1024 == 0:
+            check_load_cancelled()
+        match = EIGEN.match(lines[j])
+        if not match:
+            break
+        j += 1
+        if index_only:
+            continue
+        rows = channels.setdefault(match[1].title(), [])
+        occupation = 1. if match[2].lower() == 'occ.' else 0.
+        for value in re.findall(NUMBER, match[3]):
+            rows.append(Orbital(len(rows)+1, occupation, _number(value)*Hartree))
+    if not index_only and 'Beta' not in channels and restricted:
+        rows = channels.pop('Alpha', [])
+        for row in rows:
+            row.occupation *= 2
+        channels['Restricted'] = rows
+    return channels, j
+
+
+def read_gaussian_results(path, *, index_only=False):
     from .gaussian_vibrations import _orientation, _ORIENTATION, _CHARGE, _SCF, _number
     lines = read_output_lines(path)
     result = CalculationResults('Gaussian', force_unit='Hartree/Bohr', displacement_unit='Bohr')
@@ -257,19 +282,11 @@ def read_gaussian_results(path):
         if EIGEN.match(line):
             current=ensure_job(i)
             snapshot=OrbitalSet(current.index,i+1,step_index=len(result.steps)-1 if step is not None else None)
-            j=i
-            while j<len(lines):
-                match=EIGEN.match(lines[j])
-                if match is None:break
-                channel=match[1].title();rows=snapshot.channels.setdefault(channel,[])
-                occupation=1. if match[2].lower()=='occ.' else 0.
-                for value in re.findall(NUMBER,match[3]):rows.append(Orbital(len(rows)+1,occupation,_number(value)*Hartree))
-                j+=1
-            if 'Beta' not in snapshot.channels and ((current.wavefunction.startswith('R') and not current.wavefunction.startswith('RO'))
-                    or (current.multiplicity==1 and not current.wavefunction.startswith('U'))):
-                rows=snapshot.channels.pop('Alpha',[])
-                for row in rows:row.occupation*=2
-                snapshot.channels['Restricted']=rows
+            restricted = ((current.wavefunction.startswith('R') and not current.wavefunction.startswith('RO'))
+                          or (current.multiplicity == 1 and not current.wavefunction.startswith('U')))
+            if index_only:
+                snapshot._restricted = restricted
+            snapshot.channels, j = gaussian_channels(lines, i, restricted, index_only=index_only)
             result.orbitals.append(snapshot);i=j;continue
         i+=1
     from .output_constraints import attach_step_constraints
@@ -278,20 +295,20 @@ def read_gaussian_results(path):
     return result
 
 
-def read_orca_results(path):
+def read_orca_results(path, *, index_only=False):
     from .orca_results import read_orca_results as reader
-    return reader(path)
+    return reader(path, index_only=index_only)
 
 
-def read_calculation_results(path, kind):
+def read_calculation_results(path, kind, *, index_only=False):
     if kind == 'vasp_out':
         from .vasp_results import read_vasp_results
         return read_vasp_results(path)
     if kind == 'vasp_oszicar':
         from .vasp_results import read_oszicar
         return read_oszicar(path)
-    if kind=='gaussian_out':return read_gaussian_results(path)
-    if kind=='orca_out':return read_orca_results(path)
+    if kind=='gaussian_out':return read_gaussian_results(path, index_only=index_only)
+    if kind=='orca_out':return read_orca_results(path, index_only=index_only)
     if kind in ('xtb_out','xtb_trj'):
         from .xtb_results import read_xtb_results
         return read_xtb_results(path,trajectory=kind=='xtb_trj')

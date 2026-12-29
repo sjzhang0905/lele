@@ -199,7 +199,7 @@ class WelcomePage(QScrollArea):
             QLabel#appName { color: #8986AB; font-size: 54px; font-weight: 700; letter-spacing: 4px; }
             QLabel#appFullName { color: #8986AB; font-size: 17px; }
             QLabel#version { color: #5A5C76; font-size: 12px; font-weight: 600;
-                             border-radius: 10px; padding: 3px 12px; background: #F0F1F7; }
+                             background: transparent; border: none; padding: 0; }
             QLabel#citation { color: #4C576D; font-size: 13px; padding-top: 4px; }
             QLabel#parrotCaption { color: #637582; font-size: 12px; }
             QWidget#shortcutGroup {
@@ -221,14 +221,14 @@ class WelcomePage(QScrollArea):
 
         self.title_label = QLabel(APP_NAME)
         self.title_label.setObjectName('appName')
-        self.title_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.version_label = QLabel(f'Version {__version__}')
         self.version_label.setObjectName('version')
         title_row = QHBoxLayout()
         title_row.setSpacing(14)
         title_row.addStretch()
-        title_row.addWidget(self.title_label)
-        title_row.addWidget(self.version_label, 0, Qt.AlignmentFlag.AlignVCenter)
+        for label in (self.title_label, self.version_label):
+            label.setAlignment(Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignBottom)
+            title_row.addWidget(label, 0, Qt.AlignmentFlag.AlignBottom)
         title_row.addStretch()
         outer.addLayout(title_row)
         self.full_name_label = QLabel('<b>L</b>ocal <b>E</b>nvironment and <b>L</b>attice <b>E</b>xplorer')
@@ -374,6 +374,9 @@ class WelcomePage(QScrollArea):
             margin = 8 if self._compact else 28
             self.body.layout().setContentsMargins(margin, 23, margin, 12)
             self.title_label.setStyleSheet('font-size: 36px; letter-spacing: 2px;' if self._compact else '')
+        # Align the text baselines across fonts, including the compact title.
+        descent = self.title_label.fontMetrics().descent() - self.version_label.fontMetrics().descent()
+        self.version_label.setContentsMargins(0, 0, 0, max(0, descent))
         columns = 4 if width >= 900 else 2 if width >= 640 else 1
         if columns == self._columns:
             return

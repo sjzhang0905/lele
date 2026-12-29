@@ -155,7 +155,8 @@ class LoadedDocumentActions:
             kind += ' · DOS'
         if getattr(self._document_views.get(id(document)), 'bands', None) is not None:
             kind += ' · Bands'
-        if document.multireference and 'multireference' not in kind.lower():
+        from .deferred_analysis import pending
+        if (document.multireference or pending(document, 'multireference')) and 'multireference' not in kind.lower():
             kind += ' · ORCA multireference'
         if document.ssneb is not None and document.frames:
             kind += f' · step {document.frames[0].info.get("ssneb_step", "?")}'
@@ -275,7 +276,7 @@ class LoadedDocumentActions:
             view.camera = None
         target = self.frame_index if document is self.doc else getattr(view, 'frame_index', 0)
         self.change_frame(target, switch_doc=index, reset_camera=lattice)
-        if lattice:
+        if lattice and hasattr(self, '_boundary_panel'):
             self.boundary_panel.set_values(ONE_CELL, False)
         spec = reference.get('input_constraints', {})
         detail = ' · CP2K fixed atoms by index' if spec.get('selectors') else ''

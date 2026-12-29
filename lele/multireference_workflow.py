@@ -17,7 +17,11 @@ def is_orca_source(path):
 
 
 def show(window, document):
-    if document is None or not document.multireference:
+    from .deferred_analysis import prepare
+    if document is None or not prepare(window, 'multireference', document=document):
+        return
+    if not document.multireference:
+        window.statusBar().showMessage('No complete multireference data were found.', 6000)
         return
     from .multireference_dialog import MultireferenceDialog
     for dialog in window._analysis_windows:
@@ -42,6 +46,9 @@ def associate(window, document, filenames=None):
         return
     if window.doc is not document:
         window._return_to_document(index)
+    from .deferred_analysis import prepare
+    if not prepare(window, 'multireference', document=document):
+        return
     target = window.frame
     def collect():
         records = []

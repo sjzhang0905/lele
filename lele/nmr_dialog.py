@@ -16,7 +16,7 @@ class NMRDialog(QDialog):
         super().__init__(parent);self.document=document;self.setWindowTitle('NMR — '+document.path.name)
         self.resize(1120,850);self._curve=None;self._display_nuclei=[]
         from matplotlib.figure import Figure
-        from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
+        from .plot_canvas import PlotCanvas
         from .figure_export import FigureExportToolbar as NavigationToolbar2QT
         layout=QVBoxLayout(self);grid=QGridLayout();layout.addLayout(grid)
         self.calculation=QComboBox()
@@ -39,7 +39,7 @@ class NMRDialog(QDialog):
         plot=QWidget();plot_layout=QVBoxLayout(plot);plot_layout.setContentsMargins(0,0,0,0)
         from .curve_style import CurveControls
         self.curve_style = CurveControls(plot_layout, self.refresh, 1.5)
-        self.figure=Figure(figsize=(9,3.5),tight_layout=True);self.canvas=FigureCanvasQTAgg(self.figure)
+        self.figure=Figure(figsize=(9,3.5));self.canvas=PlotCanvas(self.figure)
         self.canvas.get_default_filename=lambda:str(document.path.with_name(document.path.stem+'_nmr.png'))
         plot_layout.addWidget(NavigationToolbar2QT(self.canvas,self));plot_layout.addWidget(self.canvas)
         split.addWidget(plot)

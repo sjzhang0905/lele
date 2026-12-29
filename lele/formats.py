@@ -27,17 +27,19 @@ MAX_VOLUME_POINTS = AUTO
 BOHR_ANG = 0.529177210903
 
 
-def _with_output_vibrations(document, kind):
+def _with_output_vibrations(document, kind, *, features=None):
+    if features is not None and 'vibrations' not in features:
+        return document
     if kind == 'gaussian_out':
         from .gaussian_vibrations import read_gaussian_vibrations
-        document.vibrations, note = read_gaussian_vibrations(document.path)
+        document.vibrations, note = read_gaussian_vibrations(document.path, index_only=features is not None)
         document.note = ' '.join(filter(None, (document.note, note)))
     elif kind == 'orca_out':
         from .orca_results import read_orca_results
         from .orca_vibrations import read_orca_vibrations
         if document.calculation_results is None:
             document.calculation_results = read_orca_results(document.path)
-        document.vibrations, note = read_orca_vibrations(document.path, document.calculation_results)
+        document.vibrations, note = read_orca_vibrations(document.path, document.calculation_results, index_only=features is not None)
         document.note = ' '.join(filter(None, (document.note, note)))
     return document
 
@@ -110,6 +112,20 @@ def _read_source(filename, max_frames):
         from .xsf_input import read_xsf_document
         return read_xsf_document(path, max_points=MAX_VOLUME_POINTS, max_frames=max_frames), 'ase_generic'
     from .vasp_volume_detection import is_vasp_volume, named_vasp_volume_kind
+    # A complete geometry with an empty tail cannot also contain a grid.
+    # All ambiguous headers, names, velocities and trailing grids still use
+    # the full detector, even when the user renamed a CHGCAR to POSCAR.
+    if ((path.name.upper() in ('POSCAR', 'CONTCAR') or path.suffix.lower() in ('.vasp', '.poscar'))
+            and not named_vasp_volume_kind(path)):
+        from .poscar_input import simple_poscar
+        try:
+            frame = simple_poscar(path)
+        except (ValueError, OverflowError):
+            frame = None
+        if frame is not None:
+            detection = legacy.detect_format(path, check_volume=False)
+            if detection.kind == 'vasp_in':
+                return Document(path, detection.label, [frame]), detection.kind
     if is_vasp_volume(path):
         from .volumetric_input import read_vasp_volume_document
         document = read_vasp_volume_document(path, max_points=MAX_VOLUME_POINTS)
@@ -146,10 +162,19 @@ def _read_source(filename, max_frames):
 
 
 def _read_detected(path, detection, max_frames):
+    from .deferred_analysis import view_import, register
+    preview = view_import.get()
     kind = detection.kind
     note = ''
     volume = None
 
+    if kind in ('gaussian_in', 'orca_in'):
+        from .cartesian_input import simple_molecule
+        frame = simple_molecule(path, kind)
+        if frame is not None:
+            doc = Document(path, detection.label, [frame])
+            doc._constraints_loaded = True
+            return doc
     if kind == 'orca_in':
         from .orca_multireference_files import read_multireference_input
         parsed = read_multireference_input(path)
@@ -166,7 +191,7 @@ def _read_detected(path, detection, max_frames):
         return read_fchk(path)
     if kind in ('molden', 'molden_vib'):
         from .molden_input import read_molden
-        return read_molden(path)
+        return read_molden(path, index_only=preview)
 
     if kind == 'vasp_volume':
         from .volumetric_input import read_vasp_volume_document
@@ -184,7 +209,7 @@ def _read_detected(path, detection, max_frames):
         from .qe_phonons import read_qe_phonons
         if kind=='qe_modes' and path.suffix.lower()=='.eig':
             raise ValueError('Open normalized QE .modes displacements; .eig mass-weighted eigenvectors are a different representation.')
-        return read_qe_phonons(path,stdout=kind=='qe_phonon')
+        return read_qe_phonons(path, stdout=kind=='qe_phonon', index_only=preview)
 
     if kind in ('cp2k_in','cp2k_out','cp2k_xyz'):
         from .cp2k_results import read_cp2k_output,read_cp2k_xyz
@@ -197,11 +222,19 @@ def _read_detected(path, detection, max_frames):
                 store.finish()
                 frames=results.frames(max_frames, store=store)
         else:
-            results=read_cp2k_output(path)
-            frames=results.frames(max_frames)
+            tables = set() if view_import.get() else None
+            results = read_cp2k_output(path, deferred=tables)
+            frames = results.frames(max_frames)
+            if tables and not frames:
+                # A property-only file has no structural view to open first.
+                results = read_cp2k_output(path)
+                tables.clear()
         if max_frames is not None and len(frames)>max_frames:raise ValueError(f'Trajectory exceeds {max_frames} frames')
-        return Document(path,detection.label,frames,note=results.note,calculation_results=results,
-                        electronic_spectra=results.spectra,dipoles=results.dipoles)
+        doc = Document(path,detection.label,frames,note=results.note,calculation_results=results,
+                       electronic_spectra=results.spectra,dipoles=results.dipoles)
+        if kind == 'cp2k_out' and tables:
+            register(doc, kind, tables)
+        return doc
 
     if kind == 'vtst_dimcar':
         from .vtst_dimer import read_dimcar
@@ -221,9 +254,14 @@ def _read_detected(path, detection, max_frames):
                 store.finish()
                 frames = results.frames(max_frames, store=store)
         else:
+            tables = set() if preview and kind == 'vasp_out' else None
             results = (read_oszicar(path) if kind == 'vasp_oszicar' else
-                       read_vasp_results(path, nmr_records=nmr_records))
+                       read_vasp_results(path, nmr_records=nmr_records, deferred=tables))
             frames = results.frames(max_frames)
+            if tables and not frames:
+                results = read_vasp_results(path, nmr_records=nmr_records)
+                frames = results.frames(max_frames)
+                tables.clear()
         note = results.note
         if not frames:
             note += ' Results loaded independently; no complete, identified structure was printed in this file.'
@@ -231,6 +269,8 @@ def _read_detected(path, detection, max_frames):
                  else detection.label)
         doc = Document(path, label, frames, note=note,
                        calculation_results=results, vibrations=results.vibrations)
+        if kind == 'vasp_out' and tables:
+            register(doc, kind, tables)
         if nmr_records:
             from .nmr_input import link_nmr_results
             doc.nmr_results = link_nmr_results(path, nmr_records, doc)
@@ -238,17 +278,26 @@ def _read_detected(path, detection, max_frames):
 
     if kind in ('xtb_out','xtb_trj'):
         from .xtb_results import read_xtb_results
-        results=read_xtb_results(path,trajectory=kind=='xtb_trj')
+        results=read_xtb_results(path,trajectory=kind=='xtb_trj',index_only=preview)
         frames=results.frames(max_frames)
+        if not frames and preview and results.orbitals:
+            results = read_xtb_results(path, trajectory=kind=='xtb_trj')
+            frames = results.frames(max_frames)
         note=results.note
         if not frames:
             note+=' Results loaded independently; no coordinate records were printed in this file.'
-        return Document(path,detection.label,frames,note=note,calculation_results=results)
+        doc = Document(path,detection.label,frames,note=note,calculation_results=results)
+        if frames and any(hasattr(s, '_xtb_tables') for s in results.orbitals):
+            register(doc, kind, {'orbitals'})
+        return doc
 
     if kind in ('gaussian_out','orca_out'):
         from .calculation_results import read_calculation_results
-        results=read_calculation_results(path,kind)
+        results=read_calculation_results(path,kind,index_only=preview)
         frames=results.frames(max_frames)
+        if preview and not frames and results.orbitals:
+            results = read_calculation_results(path,kind)
+            frames = results.frames(max_frames)
         if not frames and kind=='orca_out':
             from .orca_goat import read_goat_ensembles
             ensembles=read_goat_ensembles(path)
@@ -261,13 +310,22 @@ def _read_detected(path, detection, max_frames):
             if ensembles and not frames:
                 frames=[Frame([],np.empty((0,3)),info={'missing_geometry':True})]
                 note='Analysis-only ensemble: no printed or companion geometry was found.'
+        features = None
+        if preview and frames and not results.periodic_geometry_seen:
+            from .deferred_analysis import scan_headers
+            features = scan_headers(path, kind)
         multireference = []
-        if kind == 'orca_out':
+        if kind == 'orca_out' and features is None:
             from .orca_multireference import read_multireference_log
             multireference = read_multireference_log(path, results.jobs)
         if (frames or multireference) and not results.periodic_geometry_seen:
-            return _with_output_vibrations(Document(path,detection.label,frames,note=note,
-                calculation_results=results, multireference=multireference),kind)
+            doc = Document(path, detection.label, frames, note=note,
+                           calculation_results=results, multireference=multireference)
+            if features is not None:
+                doc._output_features = features
+                if any(not s.channels for s in results.orbitals):
+                    features.add('orbitals')
+            return _with_output_vibrations(doc, kind, features=features)
 
     if kind == 'siesta_out':
         from .siesta_trajectory import load_siesta_history
@@ -436,7 +494,12 @@ def _load_complete_document(filename, max_frames):
         frame.info['source_kind'] = kind
         frame.info['source_format'] = document.format_name
         if frame.energy_ev is not None and not np.isfinite(frame.energy_ev):frame.energy_ev = None
-    if kind == 'gaussian_out' and not (document.dipoles or document.electronic_spectra):
+    from .deferred_analysis import schedule, register, view_import
+    features = getattr(document, '_output_features', None)
+    deferred = schedule(document, kind)
+    if any(getattr(a, '_vectors_pending', False) for a in document.vibrations):
+        register(document, kind, {'vectors'})
+    if not deferred and kind == 'gaussian_out' and not (document.dipoles or document.electronic_spectra):
         from .gaussian_properties import read_gaussian_properties
         document.dipoles, document.electronic_spectra = read_gaussian_properties(document.path)
     for analysis in document.vibrations:
@@ -445,24 +508,35 @@ def _load_complete_document(filename, max_frames):
         from .calculation_results import read_calculation_results
         document.calculation_results=read_calculation_results(document.path,kind)
     if kind == 'orca_out':
-        from .gaussian_properties import read_orca_properties
-        if not (document.dipoles or document.electronic_spectra):
+        if not deferred and not (document.dipoles or document.electronic_spectra):
+            from .gaussian_properties import read_orca_properties
             document.dipoles,document.electronic_spectra=read_orca_properties(document.path,document.calculation_results)
         from .orca_neb import attach_neb
         from .orca_goat import attach_goat
-        from .orca_soc import read_soc
         if document.format_name=='ORCA NEB results':document.frames.clear()
-        attach_neb(document)
-        attach_goat(document)
-        document.soc_results=read_soc(document.path)
+        if features is None or 'neb' in features:
+            attach_neb(document)
+        if features is None or 'goat' in features:
+            attach_goat(document)
+        if not deferred:
+            from .orca_soc import read_soc
+            document.soc_results=read_soc(document.path)
         for frame in document.frames:
             frame.info.setdefault('source_kind',kind)
             frame.info.setdefault('source_format',document.format_name)
     if kind in ('gaussian_out', 'orca_out', 'cp2k_out', 'qe_out', 'nwchem_out', 'nmr_output') and not document.nmr_results:
-        from .nmr_input import read_nmr_results
-        document.nmr_results=read_nmr_results(document.path,kind,document)
+        from .nmr_input import read_nmr_results, has_nmr_header
+        if not view_import.get() or not document.frames:
+            document.nmr_results = read_nmr_results(document.path, kind, document)
+        elif features is None and has_nmr_header(document.path, kind):
+            register(document, kind, {'nmr'})
+    if hasattr(document, '_output_features'):
+        del document._output_features
     from .atom_constraints import attach_document_constraints
-    attach_document_constraints(document, kind)
+    if getattr(document, '_constraints_loaded', False):
+        del document._constraints_loaded
+    elif kind != 'cp2k_in':
+        attach_document_constraints(document, kind)
     return document
 
 

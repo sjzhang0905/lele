@@ -9,7 +9,7 @@ from .periodic_geometry import short_contact_details, periodic_basis
 class ShortContactsDialog(QDialog):
     thresholdChanged = Signal(float)
 
-    def __init__(self, frame, context, parent=None, threshold=.6):
+    def __init__(self, frame, context, parent=None, threshold=.6, *, contacts=None):
         super().__init__(parent)
         self.frame = frame.clone()
         periodic = periodic_basis(self.frame) is not None
@@ -49,11 +49,11 @@ class ShortContactsDialog(QDialog):
         buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Close)
         buttons.rejected.connect(self.close); layout.addWidget(buttons)
         self.table.sortItems(2, Qt.SortOrder.AscendingOrder)
-        self._update_contacts(self.threshold.value())
+        self._update_contacts(self.threshold.value(), contacts)
         self.threshold.valueChanged.connect(self._update_contacts)
 
-    def _update_contacts(self, threshold):
-        self.contacts = short_contact_details(self.frame, threshold)
+    def _update_contacts(self, threshold, cached=None):
+        self.contacts = short_contact_details(self.frame, threshold) if cached is None else cached
         self.summary.setText(f'{len(self.contacts)} short contacts · distance < {threshold:g} Å')
         self.note.setText(('' if self.contacts else 'No short contacts in this geometry.\n') + self.details)
         self.table.setSortingEnabled(False)

@@ -163,9 +163,10 @@ class DocumentViewActions:
             (self.volume_check, 'setChecked', opts.show_volume),
             (self.iso_spin, 'setValue', opts.volume_iso),
             (self.opacity_slider, 'setValue', round(opts.volume_opacity * 100)),
-            (self.dipole_panel.mode, 'setCurrentText', opts.dipole_mode),
-            (self.dipole_panel.scale, 'setValue', opts.dipole_scale),
         ]
+        if hasattr(self, '_dipole_panel'):
+            controls.extend([(self.dipole_panel.mode, 'setCurrentText', opts.dipole_mode),
+                             (self.dipole_panel.scale, 'setValue', opts.dipole_scale)])
         for name, widget in self._view_controls.items():
             method = 'setChecked' if isinstance(widget, QAbstractButton) else 'setValue'
             controls.append((widget, method, state.controls.get(name, self._default_view_controls[name])))
@@ -178,7 +179,8 @@ class DocumentViewActions:
         finally:
             del blockers
         self.coordinate_axes.set_values(opts)
-        self.boundary_panel.set_values(opts.boundary_bounds, opts.boundary_preserve_origin)
+        if hasattr(self, '_boundary_panel'):
+            self.boundary_panel.set_values(opts.boundary_bounds, opts.boundary_preserve_origin)
         if hasattr(self, '_crystal_panel'):
             self.crystal_panel.set_values(opts)
         self.fitted_plane_controls.set_values(opts.fitted_plane_style)

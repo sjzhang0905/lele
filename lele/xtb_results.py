@@ -88,7 +88,7 @@ def final_geometry(lines,index):
     return None,index+1
 
 
-def parse_orbital_table(lines,start):
+def parse_orbital_table(lines,start, *, index_only=False):
     rows=[];labels={};gap=None;i=start+1
     while i<len(lines):
         check_load_cancelled()
@@ -99,6 +99,9 @@ def parse_orbital_table(lines,start):
         if not stripped or set(stripped)<=set('-=') or '...' in stripped:i+=1;continue
         fields=stripped.split()
         if not fields or not fields[0].isdigit():break
+        if index_only and rows:
+            i += 1
+            continue
         values=re.findall(NUMBER,' '.join(fields[1:]).split('(')[0])
         if len(values) not in (2,3):break
         try:
@@ -158,7 +161,7 @@ def _metadata(job,text):
     elif uhf:job.multiplicity=int(uhf[1])+1
 
 
-def read_xtb_results(path,trajectory=False,*,allow_companions=True):
+def read_xtb_results(path,trajectory=False,*,allow_companions=True,index_only=False):
     path=Path(path);result=CalculationResults('xTB');notes=[]
     if trajectory:
         frames,note=read_xtb_xyz(path)
@@ -212,8 +215,13 @@ def read_xtb_results(path,trajectory=False,*,allow_companions=True):
             header=HEADER.match(line)
             if header:
                 channel=(header[1] or 'Restricted').capitalize()
-                rows,labels,gap,j=parse_orbital_table(block,i)
-                if rows:
+                rows,labels,gap,j=parse_orbital_table(block,i,index_only=index_only)
+                if rows and index_only:
+                    s=snapshot(phase,source_line)
+                    if not hasattr(s, '_xtb_tables'):
+                        s._xtb_tables = []
+                    s._xtb_tables.append((channel, source_line-1))
+                elif rows:
                     s=snapshot(phase,source_line);existing={r.number:r for r in s.channels.get(channel,[])}
                     existing.update({r.number:r for r in rows});s.channels[channel]=[existing[n] for n in sorted(existing)]
                     s.frontier_numbers.setdefault(channel,{}).update(labels)

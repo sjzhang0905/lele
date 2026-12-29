@@ -33,7 +33,8 @@ def add_association_actions(menu, window, document):
         from .annotations import EspExtremum
         if any(isinstance(item, EspExtremum) for item in document.annotations):
             menu.addAction('ESP extrema units…', lambda: window._edit_extrema_units(document))
-    if document.multireference:
+    from .deferred_analysis import pending
+    if document.multireference or pending(document, 'multireference'):
         menu.addAction('ORCA multireference analysis…', lambda: window.show_multireference(document))
     if document.ssneb is not None:
         menu.addAction('Solid-state NEB path…', lambda: window.show_ssneb(document))

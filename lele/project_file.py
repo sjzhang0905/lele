@@ -65,6 +65,10 @@ class Encoder:
         elif isinstance(value, (list, tuple, set, frozenset)):
             node = dict(kind=type(value).__name__, items=[self.encode(v) for v in value])
         elif is_dataclass(value):
+            if hasattr(value, '_pending_analyses'):
+                # Keep .lele files self-contained. Never serialize a lazy loader.
+                from .deferred_analysis import materialize
+                materialize(value)
             name = type(value).__module__+':'+type(value).__name__
             if self.types.get(name) is not type(value):raise ValueError('Unsupported project data class: '+name)
             allowed = {f.name for f in fields(value)} | extra_fields(type(value))

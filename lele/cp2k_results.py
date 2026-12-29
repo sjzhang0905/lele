@@ -30,7 +30,7 @@ RECORD_PREFIXES=('GLOBAL|','DFT|','FUNCTIONAL|','CELL|','MO|','ENERGY|','OPT|','
     'EPS_SCF','MAX_SCF','OUTER LOOP SCF','OUTER SCF LOOP CONVERGED','ORBITAL BASIS SET','AUXILIARY BASIS SET',
     'GTH POTENTIAL INFORMATION','POTENTIAL INFORMATION','U(EFF)','ANGULAR QUANTUM MOMENTUM',
     'SPIN ','INTEGRATED SPIN DENSITY:','IDEAL AND SINGLE DETERMINANT S**2','MODULE QUICKSTEP:','OPTIMIZATION STEP:','MD STEP:',
-    'SCF WAVEFUNCTION','SCF RUN','***','* SATISFIED','PROGRAM ENDED AT','GEOMETRY OPTIMIZATION COMPLETED',
+    'SCF WAVEFUNCTION','SCF RUN','***','* SATISFIED','PROGRAM ENDED AT','GEOMETRY OPTIMIZATION COMPLETED','CELL OPTIMIZATION COMPLETED','RE-EVALUATING ENERGY',
     'INFORMATION AT STEP','INFORMATIONS AT STEP','MAX. GRADIENT','MAXIMUM GRADIENT','RMS GRADIENT',
     'INITIAL POTENTIAL ENERGY','INITIAL KINETIC ENERGY','INITIAL TEMPERATURE','STEP NUMBER','TIME [FS]',
     'TEMPERATURE [K]','TEMPERATURE[K]','POTENTIAL ENERGY','KINETIC ENERGY','CONSERVED QUANTITY',
@@ -100,7 +100,30 @@ def coordinate_table(lines,start,cell,pbc,info,natoms):
     return Frame(symbols,numeric_array(rows)*(Bohr if bohr else 1.),cell.copy(),pbc,info=data),j
 
 
-def _md_force_table(lines, start, natoms):
+_MO_ROW = re.compile(r'\s*MO\|\s*(\d+)\s+('+NUMBER+r')\s+('+NUMBER+r')\s+('+NUMBER+r')\s*$')
+
+
+def mo_rows(lines, start, *, index_only=False):
+    rows = []
+    j = start
+    while j < len(lines):
+        if (j-start) % 1024 == 0:
+            check_load_cancelled()
+        if index_only and j > start:
+            fields = lines[j].split()
+            if len(fields) == 5 and fields[0] == 'MO|' and fields[1].isdigit():
+                j += 1
+                continue
+        row = _MO_ROW.match(lines[j])
+        if row is None:
+            break
+        if not index_only:
+            rows.append(Orbital(int(row[1]), real(row[4]), real(row[3])))
+        j += 1
+    return rows, j
+
+
+def _md_force_table(lines, start, natoms, *, offset=None):
     """Maximum and RMS of the per-atom Cartesian force magnitudes, in Eh/bohr."""
     header=lines[start].upper()
     if '[A.U.]' in header or '[HARTREE/BOHR]' in header:
@@ -111,22 +134,28 @@ def _md_force_table(lines, start, natoms):
         return None, start+1
     modern=header.lstrip().startswith('FORCES|')
     squares=[]
+    count = 0
     for j in range(start+1,len(lines)):
         if (j-start)%1024==0:check_load_cancelled()
         text=lines[j].strip()
         if modern:text=text.removeprefix('FORCES|').strip()
         if text.upper().startswith('SUM'):
-            if not squares or (natoms and len(squares)!=natoms):
+            if not count or (natoms and count != natoms):
                 break
+            if offset is not None:
+                return {'_force_source': (offset+start, natoms)}, j+1
             return {'max_force':(float(np.sqrt(max(squares))), None),
                     'rms_force':(float(np.sqrt(np.mean(squares))), None)}, j+1
         fields=text.split()
         if not fields or fields[0] in ('#','Atom'):
             continue
-        if not fields[0].isdigit() or int(fields[0])!=len(squares)+1:
+        if not fields[0].isdigit() or int(fields[0])!=count+1:
             break
         xyz=fields[1:4] if modern else fields[3:6]
         if len(xyz)!=3:break
+        count += 1
+        if offset is not None:
+            continue
         try:squares.append(sum((real(x)*factor)**2 for x in xyz))
         except ValueError:break
     return None, start+1
@@ -260,7 +289,7 @@ def _summary_record(line, job, metadata, state):
     if count and 'Atomic kind:' not in line:metadata['Atoms']=int(count[1])
 
 
-def _segment(lines,offset,results):
+def _segment(lines,offset,results, deferred=None, *, read_properties=False):
     ji=len(results.jobs);si=len(results.stages)
     job=CalculationJob(ji,offset+1,tasks=set());results.jobs.append(job)
     stage=CalculationStage(si,ji,'Printed CP2K records','single_point',offset+1,offset+len(lines))
@@ -277,6 +306,11 @@ def _segment(lines,offset,results):
         if not mo:return
         results.orbitals.append(OrbitalSet(ji,mo_line,dict(mo),step_index=step_index,
             numbering='1-based CP2K orbital numbers. Channels keep k points and spins separate; only the last printed table per SCF evaluation is retained'))
+        if deferred is not None:
+            snapshot = results.orbitals[-1]
+            snapshot._row_starts = snapshot.channels
+            snapshot.channels = {}
+            deferred.add('orbitals')
         mo={};mo_line=0
     cell_record = None
     cell_fresh = False
@@ -353,7 +387,7 @@ def _segment(lines,offset,results):
             if current is None:results.note+=' Incomplete coordinate table retained as unavailable.'
             i=end;continue
         opt=OPT_STEP.search(line) if 'OPTIMIZATION STEP:' in line else None
-        if 'REEVALUATING ENERGY AT THE MINIMUM' in upper:
+        if 'REEVALUATING ENERGY AT THE MINIMUM' in upper or 'RE-EVALUATING ENERGY AT THE MINIMUM' in upper:
             reevaluation=True
         if opt:
             opt_numbered=True
@@ -417,11 +451,11 @@ def _segment(lines,offset,results):
             channel=('k '+k[1] if k else 'Γ')+(' / spin '+spin[1] if spin else '')
             rows=[];j=i+1
             while j<len(lines) and j<=i+5 and not re.match(r'\s*MO\|\s*\d+\s+',lines[j]):j+=1
-            while j<len(lines):
-                row=re.match(r'\s*MO\|\s*(\d+)\s+('+NUMBER+r')\s+('+NUMBER+r')\s+('+NUMBER+r')\s*$',lines[j])
-                if row is None:break
-                rows.append(Orbital(int(row[1]),real(row[4]),real(row[3])));j+=1
-            if rows:mo[channel]=rows;mo_line=source
+            first = j
+            rows, j = mo_rows(lines, first, index_only=deferred is not None)
+            if j > first:
+                mo[channel] = offset+first if deferred is not None else rows
+                mo_line = source
             i=max(i+1,j);continue
         e=ENERGY.search(line) if 'ENERGY|' in upper else None
         if e:
@@ -465,7 +499,7 @@ def _segment(lines,offset,results):
             pending_spectra.clear()
             if stage.kind in ('optimization','md'):current=None
         if stage.kind=='md' and ('ATOMIC FORCES IN [' in upper or 'FORCES| ATOMIC FORCES [' in upper):
-            forces,end=_md_force_table(lines,i,natoms)
+            forces,end=_md_force_table(lines,i,natoms,offset=offset if deferred is not None else None)
             if forces is not None:
                 if last is not None and not awaiting_scf_energy:
                     last.convergence.update(forces)
@@ -502,13 +536,23 @@ def _segment(lines,offset,results):
             pair=list(last.convergence.get(key,(None,None)));pair[1 if metric[1] else 0]=real(metric[3]);last.convergence[key]=tuple(pair)
         if stage.kind=='optimization' and 'RUN CONVERGED!' in upper and LBFGS_CONVERGED.fullmatch(upper):
             stage.status='Converged (L-BFGS criteria)'
-        if 'GEOMETRY OPTIMIZATION COMPLETED' in upper:
+        if 'GEOMETRY OPTIMIZATION COMPLETED' in upper or 'CELL OPTIMIZATION COMPLETED' in upper:
+            if run == 'CELL_OPT':
+                reevaluation = True
             if last is not None and len(last.convergence)==4 and all(v is not None and t is not None and v<=t for v,t in last.convergence.values()):
                 stage.status='Converged (printed criteria)';last.converged=True
             elif stage.status=='Not confirmed':
                 stage.status='Completed (printed)'
         if 'PROGRAM ENDED AT' in upper:job.termination='Normal completion (printed)'
         # A final TD table is distinct from Davidson iterations and initial guesses.
+        if deferred is not None and not read_properties:
+            if 'State' in line and 'Excitation' in line and 'Transition dipole' in line:
+                job.tasks.add('TDDFPT')
+                deferred.add('transitions')
+            if 'Dipole moment [Debye]' in line:
+                deferred.add('dipole')
+            i += 1
+            continue
         if 'Transition dipoles calculated using' in line:
             match=re.search(r'using\s+(\S+)',line,re.I);form=match[1].lower() if match else 'unspecified';magnitudes=False
         if 'transition dipole magnitudes are shown' in line.lower():magnitudes=True;form='component magnitudes'
@@ -571,14 +615,21 @@ def _segment(lines,offset,results):
     results.spectra[:]=[s for s in results.spectra if s.transitions]
 
 
-def read_cp2k_output(path):
+def read_cp2k_output(path, *, deferred=None, read_properties=False):
     lines=read_output_lines(path);results=Cp2kResults('CP2K',force_unit='Hartree/bohr (printed gradients)',displacement_unit='bohr')
     boundaries=[i for i,line in scan_lines(lines,'CP2K: identifying runs')
                 if 'CP2K|' in line.upper() and RUN_HEADER.search(line)]
     starts=[0]+boundaries[1:]
     for start,end in zip(starts,starts[1:]+[len(lines)]):
         # Avoid a second file-sized pointer array for the common single run.
-        _segment(lines if start==0 and end==len(lines) else lines[start:end],start,results)
+        _segment(lines if start==0 and end==len(lines) else lines[start:end],start,results,deferred,
+                 read_properties=read_properties)
+    if deferred is not None:
+        for step in results.steps:
+            source = step.convergence.pop('_force_source', None)
+            if source is not None:
+                step._force_source = source
+                deferred.add('forces')
     results.note=('Output cells and coordinates retain their printed precision. '+results.note).strip()
     return results
 

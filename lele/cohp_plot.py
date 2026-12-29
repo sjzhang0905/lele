@@ -75,7 +75,8 @@ def draw_cohp(figure, energy, curves, options, empty='Select bonds to plot'):
             side.spines[edge].set_color(colour)
             side.tick_params(axis='x', labelsize=font-1, colors=colour)
             side.xaxis.set_major_locator(MaxNLocator(nbins=4, min_n_ticks=3))
-        ax.set_box_aspect(1.72)
+        if not hasattr(figure, '_lele_axes_mm'):
+            ax.set_box_aspect(1.72)
         facing.set_title(heading, fontsize=font, color='#22344A', pad=10)
     for group in (axes, twins):
         if not len(group):
@@ -87,10 +88,11 @@ def draw_cohp(figure, energy, curves, options, empty='Select bonds to plot'):
             side.set_xlim(a - margin, b + margin)
 
 
-def individual_svgs(folder, data, indices, pairs, options):
-    """One portrait SVG per selected bond, never overwrite a prior export."""
+def individual_svgs(folder, data, indices, pairs, options, size_mm=None):
+    """One SVG per selected bond, never overwrite a prior export."""
     from matplotlib.figure import Figure
     from .figure_export import export_figure
+    from .plot_layout import PORTRAIT_MM, configure_plot
     from .output_text import load_progress
 
     ids = tuple(dict.fromkeys(indices))
@@ -100,7 +102,8 @@ def individual_svgs(folder, data, indices, pairs, options):
         raise ValueError('Some target SVGs already exist. Choose another folder.')
     report = load_progress('Exporting individual COHP plots', len(ids))
     with TemporaryDirectory(dir=folder) as tmp:
-        fig = Figure(figsize=(5, 10), layout='constrained', facecolor='white')
+        fig = Figure(facecolor='white')
+        configure_plot(fig, size_mm or PORTRAIT_MM)
         for n, (i, path) in enumerate(zip(ids, paths)):
             curve = make_curve(data, (i,), pairs)
             draw_cohp(fig, data.energy, [curve], options)

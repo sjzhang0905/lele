@@ -40,7 +40,7 @@ class ConvergenceDialog(QDialog):
         self.line_frames={}
         self.setWindowTitle('Energy / geometry convergence — '+document.path.name);self.resize(950,820)
         from matplotlib.figure import Figure
-        from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
+        from .plot_canvas import PlotCanvas
         from .figure_export import FigureExportToolbar as NavigationToolbar2QT
         layout=QVBoxLayout(self);controls=QHBoxLayout();layout.addLayout(controls)
         self.job=QComboBox()
@@ -60,10 +60,10 @@ class ConvergenceDialog(QDialog):
         for widget in (self.job,self.stage_combo,self.metric_combo,self.unit,self.scan_only,
                        self.all_cp2k_evaluations):controls.addWidget(widget)
         self.note=QLabel('Click a plotted point to display its geometry frame.');self.note.setWordWrap(True);layout.addWidget(self.note)
-        self.figure=Figure(figsize=(8,6),tight_layout=True)
+        self.figure=Figure(figsize=(8,6))
         from .curve_style import CurveControls
         self.curve_style = CurveControls(layout, self.redraw, 1.5)
-        self.canvas=FigureCanvasQTAgg(self.figure)
+        self.canvas=PlotCanvas(self.figure)
         self.canvas.get_default_filename=lambda:str(document.path.with_name(document.path.stem+'_convergence.png'))
         layout.addWidget(NavigationToolbar2QT(self.canvas,self));layout.addWidget(self.canvas,1)
         self.export_button=QPushButton('Export curve data CSV…');self.export_button.clicked.connect(self.export_data);layout.addWidget(self.export_button)

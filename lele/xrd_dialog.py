@@ -20,7 +20,7 @@ class XrdDialog(QDialog):
         self.setWindowTitle('Powder XRD — ' + self.source_path.name)
         self.resize(1100, 850)
         from matplotlib.figure import Figure
-        from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
+        from .plot_canvas import PlotCanvas
         from .figure_export import FigureExportToolbar
         layout = QVBoxLayout(self)
         form = QGridLayout()
@@ -64,10 +64,10 @@ class XrdDialog(QDialog):
         plot_page = QWidget()
         plot_layout = QVBoxLayout(plot_page)
         plot_layout.setContentsMargins(0, 0, 0, 0)
-        self.figure = Figure(figsize=(9, 4), tight_layout=True)
+        self.figure = Figure(figsize=(9, 4))
         from .curve_style import CurveControls
         self.curve_style = CurveControls(plot_layout, self.draw, 1.4)
-        self.canvas = FigureCanvasQTAgg(self.figure)
+        self.canvas = PlotCanvas(self.figure)
         self.canvas.get_default_filename = lambda: str(self.source_path.with_name(self.source_path.stem + '_xrd.svg'))
         plot_layout.addWidget(FigureExportToolbar(self.canvas, self))
         plot_layout.addWidget(self.canvas)

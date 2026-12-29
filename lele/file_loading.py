@@ -12,10 +12,29 @@ ASYNC_THRESHOLD = 4 * 1024 * 1024
 def load_for_view(filename, **kwargs):
     from .core import prepare_view_neighbors
     from .formats import load_document
-    document = load_document(filename, **kwargs)
+    from .deferred_analysis import view_import, stamp
+    source = Path(filename).expanduser()
+    try:
+        before = stamp(source)
+    except OSError:
+        before = None
+    token = view_import.set(True)
+    try:
+        document = load_document(filename, **kwargs)
+    finally:
+        view_import.reset(token)
+    if (before is not None and hasattr(document, '_pending_analyses') and
+            document._pending_analyses[1] != before):
+        raise ValueError(f'{source.name} changed during import. Reopen the updated output.')
     if document.frames:
         prepare_view_neighbors(document.frames[-1])
     return document
+
+
+def early_structure(path):
+    path = Path(path)
+    return (path.name.upper() in ('POSCAR', 'CONTCAR') or
+            path.suffix.lower() in ('.xyz', '.cif', '.gjf', '.com', '.inp', '.vasp', '.poscar'))
 
 
 class FirstStructureRead(QThread):
@@ -38,7 +57,7 @@ class FirstStructureRead(QThread):
     def run(self):
         try:
             resolved = self.path.resolve(strict=True)
-            if resolved.suffix.lower() not in ('.xyz', '.cif') or not resolved.is_file():
+            if not early_structure(resolved) or not resolved.is_file():
                 return
             stamp = self._stamp(resolved)
             if stamp[2] > 512 * 1024 or self.isInterruptionRequested():
@@ -223,7 +242,7 @@ class FileLoadActions:
         early = getattr(self, '_first_structure_read', None)
         if early is not None:
             self._first_structure_read = None
-            if path.suffix.lower() not in ('.xyz', '.cif'):
+            if not early_structure(path):
                 early.requestInterruption()
                 early = None
         if path.suffix.lower() == '.lele' or (not large and simple and early is None):

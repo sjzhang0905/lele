@@ -274,10 +274,9 @@ def vasp(lines, symbols=(), *, start_line=1):
     return [r for r in results if r.nuclei]
 
 
-def read_nmr_results(path,kind='',document=None):
-    supported={'gaussian_out','orca_out','vasp_out','cp2k_out','qe_out','nwchem_out','nmr_output'}
-    if kind not in supported:return []
-    lines=read_output_lines(path)
+def has_nmr_header(path, kind, lines=None):
+    if lines is None:
+        lines = read_output_lines(path)
     # Most long MD / optimization outputs contain no shielding calculation.
     # A bounded C-level text search avoids another regex-heavy per-line pass,
     # while still examining the entire file (including NMR appended at EOF).
@@ -290,7 +289,16 @@ def read_nmr_results(path,kind='',document=None):
             if marker in '\n'.join(lines[offset:offset+4096]).lower():
                 break
         else:
-            return []
+            return False
+    return True
+
+
+def read_nmr_results(path,kind='',document=None):
+    supported={'gaussian_out','orca_out','vasp_out','cp2k_out','qe_out','nwchem_out','nmr_output'}
+    if kind not in supported:return []
+    lines=read_output_lines(path)
+    if not has_nmr_header(path, kind, lines):
+        return []
     if kind=='gaussian_out':results=gaussian(lines)
     elif kind=='orca_out':results=orca(lines)
     elif kind=='vasp_out':results=vasp(lines,document.frames[-1].symbols if document and document.frames else ())
@@ -318,6 +326,13 @@ def link_nmr_results(path, results, document):
         elif result.program=='VASP':index=len(document.frames)-1
         else:continue
         frame=document.frames[index]
+        # An on-demand read must keep the printed reference geometry even
+        # when the user has edited the active view since opening the file.
+        if possible and getattr(chosen, 'geometry', None) is not None:
+            printed = chosen.geometry
+            if (frame.symbols != printed.symbols or not np.array_equal(frame.positions, printed.positions)
+                    or not np.array_equal(frame.cell, printed.cell) or frame.pbc != printed.pbc):
+                frame = printed
         if all(0<n.number<=len(frame.symbols) and n.symbol==frame.symbols[n.number-1] for n in result.nuclei):
             result.frame_index=index;result.reference=frame.clone()
     return results
