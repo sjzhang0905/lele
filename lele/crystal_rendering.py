@@ -164,7 +164,8 @@ class CrystalRendering:
 
     def _crystal_visible_atoms(self):
         result = self._raw_display_atoms()+self.polyhedra_extra_atoms
-        result=[(i,p) for i,p in result if not self._polyhedral_atom_hidden(self.frame,i)]
+        if self.options.style == 'Polyhedral':
+            result = [(i, p) for i, p in result if not self._polyhedral_atom_hidden(*self.display_site(i, p))]
         if self.crystal_cuts and result:
             keep = inside_cuts([p for _, p in result], self.crystal_cuts)
             result = [item for item, show in zip(result, keep) if show]

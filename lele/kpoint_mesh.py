@@ -33,6 +33,29 @@ def reciprocal_vectors(frame):
     return result
 
 
+def mesh_vectors(frame, pbc=None):
+    """KPOINTS only. An explicit PBC mask acts on the complete 3D mesh.
+
+    Automatic mode uses the input periodicity, including rank-deficient slabs.
+    Do not change the physical reciprocal basis used by BZ and band tools.
+    """
+    if pbc is None:
+        return reciprocal_vectors(frame)
+    from .periodic_geometry import full_cell
+    cell = np.asarray(frame.cell, dtype=float)
+    if not isinstance(pbc, str) or pbc not in ('x', 'y', 'z', 'xy', 'xz', 'yz', 'xyz'):
+        raise ValueError('Select x, y, z, xy, xz, yz or xyz.')
+    if cell.shape != (3, 3) or not np.isfinite(cell).all() or not full_cell(cell):
+        raise ValueError('Explicit PBC requires a full 3D cell. Use From file for a slab or wire.')
+    vectors = tau * np.linalg.inv(cell).T
+    if not np.isfinite(vectors).all():
+        raise ValueError('Invalid reciprocal lattice.')
+    # Rounding is component-wise. A zero sentinel forces N=1 and no spacing
+    # for omitted axes without reprojecting any of the retained vectors.
+    vectors[[axis not in pbc for axis in 'xyz']] = 0.
+    return vectors
+
+
 def mesh_choices(vectors, spacing):
     """Return both roundings, snapping only floating-point noise near integers."""
     if not isfinite(spacing) or spacing <= 0:

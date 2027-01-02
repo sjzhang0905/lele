@@ -47,6 +47,8 @@ class AtomPanel(QWidget):
         super().__init__(parent)
         self._frame = None
         self._signature = None
+        self._image_picks = ()
+        self._image_row_ids = set()
         self._colors = []
         self._items = {}
         self._component_items = {}
@@ -76,7 +78,8 @@ class AtomPanel(QWidget):
         self.tree.itemChanged.connect(self._visibility_changed)
         self.tree.itemDoubleClicked.connect(self._double_clicked)
         self.tree.setToolTip('Each element component has its own row. Components of a mixed site share coordinates and selection.\n'
-                             'Checkbox / labels / transparency affect the shared site. Occ. % is occupancy, separate from transparency T %.')
+                             'Canvas picks identify individual boundary images. Select rows here to edit all copies. '
+                             'Occ. % is occupancy, separate from transparency T %.')
         layout.addWidget(self.tree, 1)
 
         self.editor = QGroupBox('Atom appearance')
@@ -86,6 +89,11 @@ class AtomPanel(QWidget):
         self.target_label = QLabel('Select one or more atoms')
         self.target_label.setWordWrap(True)
         form.addRow(self.target_label)
+        self.all_images = QPushButton('Select all images of these atoms')
+        self.all_images.hide()
+        self.all_images.clicked.connect(lambda: self.selectionChanged.emit(self.selected_indices()))
+        self.all_images.setToolTip('Apply the following display edits to every copy of the selected source atoms.')
+        form.addRow(self.all_images)
         self.representation_combo = PanelComboBox()
         for mode in ATOM_REPRESENTATIONS:
             self.representation_combo.addItem('Use global style' if mode=='Global' else mode,mode)
@@ -144,7 +152,7 @@ class AtomPanel(QWidget):
         self.reset_button.clicked.connect(lambda: self.resetRequested.emit(self.selected_indices()))
         form.addRow(self.reset_button)
         layout.addWidget(self.editor)
-        note = QLabel('Current frame · display only · Ctrl+Z to undo')
+        note = QLabel('Canvas picks edit individual images. Table selections edit all copies. Ctrl+Z to undo.')
         note.setWordWrap(True)
         layout.addWidget(note)
         self.editor.setEnabled(False)
@@ -158,7 +166,10 @@ class AtomPanel(QWidget):
         rows = self.tree.selectionModel().selectedRows(0)
         return sorted({i for row in rows for i in self._item_indices(self.tree.itemFromIndex(row))})
 
-    def set_frame(self, frame, colors=(), selection=(), *, component_colors=None, element_colors=None, document_key=None):
+    def set_frame(self, frame, colors=(), selection=(), *, component_colors=None, element_colors=None,
+                  document_key=None, image_picks=()):
+        self._image_picks = tuple(image_picks)
+        self._image_row_ids.clear()
         from .site_occupancy import site_species,description,component_rows
         from .core import colour
         expanded, current_key, current_group = self._selection_context(document_key)
@@ -234,8 +245,9 @@ class AtomPanel(QWidget):
         current_group=current_symbol if current is not None and current.parent() is None else None
         return expanded, current_key, current_group
 
-    def set_selection(self, selection):
+    def set_selection(self, selection, *, image_picks=()):
         """Update the current group and editor without rewriting atom metadata."""
+        self._image_picks = tuple(image_picks)
         self._set_selection(selection, *self._selection_context(self._document_key))
 
     def _set_selection(self, selection, expanded, current_key, current_group):
@@ -282,6 +294,7 @@ class AtomPanel(QWidget):
                      if i in indices and (i,symbol) in self._component_items),None)
 
     def _selection_changed(self):
+        self._image_picks = ()
         self._sync_editor()
         self.selectionChanged.emit(self.selected_indices())
 
@@ -326,6 +339,11 @@ class AtomPanel(QWidget):
             return
         component=self._current_component(indices)
         initial=self._component_colors.get(component,self._colors[indices[0]])
+        if self._image_picks:
+            first = self._image_picks[0]
+            style = self._frame.image_appearance.get((first.index, first.shift))
+            if style and style.color:
+                initial = style.color
         color = QColorDialog.getColor(QColor(initial), self, 'Atom color')
         if color.isValid():
             self._emit_patch({'color': color.name()})
@@ -338,9 +356,41 @@ class AtomPanel(QWidget):
         elif column == 2:
             self.transparency_spin.setFocus()
 
+    def _sync_image_rows(self):
+        # Only the selected rows and the previous selection can have changed.
+        # Keep the source table at one row per atom, even for many replicas.
+        if self._frame is None or not (self._image_picks or self._image_row_ids):
+            return
+        from .site_occupancy import site_species
+        by_site = defaultdict(list)
+        for p in self._image_picks:
+            by_site[p.index].append(self._frame.image_appearance.get(
+                (p.index, p.shift), appearance(self._frame, p.index)))
+        with QSignalBlocker(self.tree):
+            for i in self._image_row_ids.union(by_site):
+                styles = by_site.get(i) or [appearance(self._frame, i)]
+                visible = {s.visible for s in styles}
+                check = (Qt.CheckState.PartiallyChecked if len(visible) > 1 else
+                         Qt.CheckState.Checked if True in visible else Qt.CheckState.Unchecked)
+                trans = {str(round((1 - s.opacity)*100)) for s in styles}
+                for symbol in site_species(self._frame, i):
+                    item = self._component_items.get((i, symbol))
+                    if item is None:
+                        continue
+                    base = self._component_colors.get((i, symbol), self._colors[i])
+                    colors = {s.color or base for s in styles}
+                    item.setCheckState(0, check)
+                    item.setForeground(0, QBrush(QColor('#303343' if True in visible else '#999999')))
+                    item.setText(2, next(iter(trans)) if len(trans) == 1 else '—')
+                    item.setData(1, Qt.ItemDataRole.DecorationRole,
+                                 QColor(next(iter(colors))) if len(colors) == 1 else None)
+        self._image_row_ids = set(by_site)
+
     def _sync_editor(self):
+        self._sync_image_rows()
         indices = self.selected_indices()
         self.editor.setEnabled(bool(indices))
+        self.all_images.setVisible(bool(self._image_picks and indices))
         if not indices or self._frame is None:
             self.target_label.setText('Select one or more atoms')
             styles, colors = [DEFAULT_APPEARANCE], set()
@@ -356,6 +406,15 @@ class AtomPanel(QWidget):
             styles = [appearance(self._frame, i) for i in indices]
             active_symbol = component[1] if component is not None else None
             colors = {self._component_colors.get((i, active_symbol), self._colors[i]) for i in indices}
+            if self._image_picks:
+                images = self._image_picks
+                target = ('Image [' + ', '.join(map(str, images[0].shift)) + ']'
+                          if len(images) == 1 else f'{len(images)} displayed images')
+                self.target_label.setText(self.target_label.text() + ' · ' + target)
+                styles = [self._frame.image_appearance.get((p.index, p.shift), appearance(self._frame, p.index))
+                          for p in images]
+                colors = {style.color or self._component_colors.get((p.index, active_symbol), self._colors[p.index])
+                          for p, style in zip(images, styles)}
         modes = {style.label_mode for style in styles}
         texts = {style.label_text for style in styles}
         values = {round((1 - style.opacity) * 100) for style in styles}

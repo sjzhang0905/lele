@@ -77,6 +77,8 @@ class Frame:
     # Independent dashed annotations; shifts refer to original coordinates.
     hbond_added: dict[tuple[int, int], tuple[int, int, int]] = field(default_factory=dict)
     hbond_removed: set[tuple[int, int]] = field(default_factory=set)
+    # Display only. The shift is measured from the unwrapped source position.
+    image_appearance: dict[tuple[int, tuple[int, int, int]], AtomAppearance] = field(default_factory=dict)
 
     def __post_init__(self):
         self.positions = np.asarray(self.positions, dtype=float).reshape(-1, 3)
@@ -97,6 +99,13 @@ class Frame:
         if any(i < 0 or i >= len(self.symbols) or not isinstance(style, AtomAppearance)
                for i, style in self.atom_appearance.items()):
             raise ValueError('Invalid atom display override')
+        self.image_appearance = dict(self.image_appearance)
+        for key, style in self.image_appearance.items():
+            if (not isinstance(key, tuple) or len(key) != 2 or not isinstance(key[0], int)
+                    or not 0 <= key[0] < len(self.symbols) or not isinstance(key[1], tuple)
+                    or len(key[1]) != 3 or not all(isinstance(x, int) for x in key[1])
+                    or not isinstance(style, AtomAppearance)):
+                raise ValueError('Invalid boundary image display override')
         if self.bond_snapshot is not None:
             self.bond_snapshot = frozenset(canonical_pair(i, j) for i, j in self.bond_snapshot)
             if any(i < 0 or j >= len(self.symbols) for i, j in self.bond_snapshot):
@@ -119,7 +128,7 @@ class Frame:
         return Frame(list(self.symbols), self.positions.copy(), self.cell.copy(), tuple(self.pbc),
                      self.energy_ev, dict(self.info), self.bond_added.copy(), self.bond_removed.copy(),
                      self.atom_appearance.copy(), self.bond_snapshot, self.periodic_bond_snapshot,
-                     self.hbond_added.copy(), self.hbond_removed.copy())
+                     self.hbond_added.copy(), self.hbond_removed.copy(), self.image_appearance.copy())
 
 
 @dataclass

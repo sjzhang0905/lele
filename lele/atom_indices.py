@@ -52,6 +52,7 @@ def reorder_atoms(frame,order):
     frame.positions=frame.positions[order].copy();frame.symbols=symbols;frame.info=info
     frame.bond_added={pair(p) for p in frame.bond_added};frame.bond_removed={pair(p) for p in frame.bond_removed}
     frame.atom_appearance={remap[i]:s for i,s in frame.atom_appearance.items()}
+    frame.image_appearance = {(int(remap[i]), t): s for (i, t), s in frame.image_appearance.items()}
     if frame.bond_snapshot is not None:frame.bond_snapshot=frozenset(pair(p) for p in frame.bond_snapshot)
     if frame.periodic_bond_snapshot is not None:frame.periodic_bond_snapshot=tuple(edge(i,j,s) for i,j,s in frame.periodic_bond_snapshot)
     frame.hbond_added={e[:2]:e[2] for (i,j),s in frame.hbond_added.items() for e in [edge(i,j,s)]}

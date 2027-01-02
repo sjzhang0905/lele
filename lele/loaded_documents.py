@@ -32,8 +32,8 @@ def remap_undo_after_unload(items, removed):
         elif row[0] in ('selection', 'appearance'):
             row[4] = vibration(row[4])
             if row[0] == 'appearance':
-                row[5] = [(kind, (shifted(key[0]), *key[1:]) if kind == 'preview' else key, styles)
-                          for kind, key, styles in row[5]]
+                row[-1] = [(kind, (shifted(key[0]), *key[1:]) if kind == 'preview' else key, styles)
+                          for kind, key, styles in row[-1]]
         elif row[0] == 'pair_rules':
             row[7] = vibration(row[7])
         result.append(tuple(row))

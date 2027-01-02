@@ -130,6 +130,13 @@ def boundary_view(frame,bounds,cutoff=1.0,*,preserve_origin=False):
                 pair=tuple(sorted((index,other)))
                 if pair[0]!=pair[1]:edges.add(pair)
     styles={i:frame.atom_appearance[source] for i,source in enumerate(sources) if source in frame.atom_appearance}
+    # image_map is keyed by displayed tile. For legacy wrapped displays a
+    # source outside the primary cell needs its original integer offset back.
+    for (i, shift), style in frame.image_appearance.items():
+        tile = shift if preserve_origin else tuple(np.asarray(shift) + floors[i])
+        display_index = image_map.get((i, tile))
+        if display_index is not None:
+            styles[display_index] = style
     from .site_occupancy import subset_info
     display=Frame([frame.symbols[i] for i in sources],positions,
                   frame.cell.copy(),(False,False,False),info=subset_info(frame.info,sources),atom_appearance=styles)

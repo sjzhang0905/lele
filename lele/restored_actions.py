@@ -336,10 +336,22 @@ class RestoredActions:
         a=vtk_display_from_qt(x1,y1,self.vtk.width(),self.vtk.height(),vw,vh)
         b=vtk_display_from_qt(x2,y2,self.vtk.width(),self.vtk.height(),vw,vh)
         lowx,highx=sorted((a[0],b[0]));lowy,highy=sorted((a[1],b[1]));indices={}
+        from .boundary_selection import displayed_image, selected_images, _set_images
+        boundary = self.renderer.boundary_display is not None
         for i,p in self.renderer.displayed_atoms():
-            if not atom_is_drawn(self.frame,i):continue
+            if not atom_is_drawn(*self.renderer.display_site(i, p)):continue
             self.scene.SetWorldPoint(*p,1.);self.scene.WorldToDisplay();x,y,z=self.scene.GetDisplayPoint()
-            if lowx<=x<=highx and lowy<=y<=highy and 0<=z<=1:indices[i] = None
+            if lowx<=x<=highx and lowy<=y<=highy and 0<=z<=1:
+                indices[displayed_image(self, i, p) if boundary else i] = None
+        if boundary:
+            old = selected_images(self)
+            records = list(dict.fromkeys([*old, *indices]))
+            if records != old:
+                self._record_selection_undo()
+                _set_images(self, records)
+                self._sync_selection_to_table(preserve_images=True)
+                self._refresh_selection_scene()
+            return
         selected=list(dict.fromkeys([*self.selection, *indices]))
         if selected!=self.selection:
             self._record_selection_undo()

@@ -243,6 +243,7 @@ class MoleculeRenderer(CrystalRendering):
                  tuple(tuple(x) for x in self.options.boundary_bounds),self.options.bond_cutoff,
                  self.options.boundary_preserve_origin,tuple(source.info.get('cell_origin_fractional',(0,0,0))),
                  source.info.get('bond_model', 'Chemcraft pair ranges'),
+                 tuple(sorted(source.image_appearance.items())),
                  tuple(sorted(source.atom_appearance.items())),tuple(sorted(source.bond_added)),tuple(sorted(source.bond_removed)),
                  source.bond_snapshot,source.periodic_bond_snapshot,
                  tuple(sorted(source.hbond_added.items())), tuple(sorted(source.hbond_removed)),
@@ -264,6 +265,14 @@ class MoleculeRenderer(CrystalRendering):
                     self.boundary_display = self.boundary_display.transformed(self.display_rotation, self.display_translation)
                 frame = self.boundary_display.frame
                 self.fixed_bonds = self.boundary_display.bonds
+        # Only allocate a lookup for scenes with independent image styles.
+        # Resolve rendered centers after display alignment, including boundaries
+        # containing multiple copies of the same source atom.
+        self._image_rows = {}
+        if boundary and source_frame.image_appearance:
+            ids = self.boundary_display.source_indices
+            self._image_rows = {(int(ids[row]), tuple(frame.positions[row].round(8))): row
+                                for row in frame.atom_appearance}
         self._prepare_crystal_geometry()
         report(1)
         polyhedral = self.options.style == 'Polyhedral'
@@ -994,6 +1003,14 @@ class MoleculeRenderer(CrystalRendering):
         from .surface_rendering import draw_volume
         draw_volume(self, volume, volume_surface_specs(self.options))
 
+    def display_site(self, index, position):
+        """Return the appearance-bearing frame and row for a displayed atom."""
+        if self.boundary_display is not None and getattr(self, '_image_rows', None):
+            row = self._image_rows.get((index, tuple(np.asarray(position).round(8))))
+            if row is not None:
+                return self.boundary_display.frame, row
+        return self.frame, index
+
     def _highlights(self):
         if self.frame is None:
             return
@@ -1015,17 +1032,19 @@ class MoleculeRenderer(CrystalRendering):
         for i,location in locations:
             if not (0 <= i < len(self.frame.symbols)):
                 continue
-            if not atom_is_drawn(self.frame, i):
+            local, row = self.display_site(i, location)
+            if not atom_is_drawn(local, row):
                 continue
             actor = vtkFollower();actor.SetCamera(self.renderer.GetActiveCamera())
             actor.SetMapper(self._selection_outline_mapper())
             actor.SetPosition(*[float(x) for x in location])
-            mode=self._atom_style(self.frame,i)
-            size=max(.12,self._atom_display_radius(self.frame,i)*1.15)
-            if mode=='Sticks':size=self._atom_display_radius(self.frame,i)*1.2
+            mode = self._atom_style(local, row)
+            size = max(.12, self._atom_display_radius(local, row) * 1.15)
+            if mode == 'Sticks':
+                size = self._atom_display_radius(local, row) * 1.2
             actor.SetScale(size)
             actor.GetProperty().SetColor(.08, .78, .27)
-            actor.GetProperty().SetOpacity(appearance(self.frame, i).opacity)
+            actor.GetProperty().SetOpacity(appearance(local, row).opacity)
             actor.GetProperty().SetLineWidth(9.0);actor.GetProperty().LightingOff()
             actor.PickableOff()
             self._add_actor(actor)
@@ -1088,8 +1107,8 @@ class MoleculeRenderer(CrystalRendering):
         matrix = camera.GetCompositeProjectionTransformMatrix(view.GetTiledAspectRatio(), 0., 1.)
         transform = np.array([[matrix.GetElement(i, j) for j in range(4)] for i in range(4)])
         frame = self.frame
-        if frame.atom_appearance:
-            radii = np.array([self._atom_display_radius(frame, i) for i, _ in atoms])
+        if frame.atom_appearance or getattr(self, '_image_rows', None):
+            radii = np.array([self._atom_display_radius(*self.display_site(i, p)) for i, p in atoms])
         else:
             radii_by_symbol = {s: self._atom_radius(s) for s in set(frame.symbols)}
             radii = np.array([radii_by_symbol[frame.symbols[i]] for i, _ in atoms])
@@ -1127,14 +1146,15 @@ class MoleculeRenderer(CrystalRendering):
         hits = []
         candidates = self._pick_candidates(display_x, display_y, right)
         for i, pos in candidates:
-            if not atom_is_drawn(frame, i):
+            local, row = self.display_site(i, pos)
+            if not atom_is_drawn(local, row):
                 continue
             p = np.asarray(pos, dtype=float)
             self.renderer.SetWorldPoint(*[float(x) for x in p], 1.)
             self.renderer.WorldToDisplay()
             sx, sy, sz = self.renderer.GetDisplayPoint()
-            mode=self._atom_style(frame,i)
-            rad = self._atom_display_radius(frame,i)
+            mode = self._atom_style(local, row)
+            rad = self._atom_display_radius(local, row)
             self.renderer.SetWorldPoint(*[float(x) for x in p + right * rad], 1.)
             self.renderer.WorldToDisplay()
             xx, yy, _ = self.renderer.GetDisplayPoint()

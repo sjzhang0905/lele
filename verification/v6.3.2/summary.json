@@ -1,0 +1,41 @@
+{
+  "package_version": "6.3.2",
+  "wheel": "lele_explorer-6.3.2-py3-none-any.whl",
+  "sha256": "ff2b25330ce7442acfaaf603013befbf1a72ecb9314508488cfea9823424bd7f",
+  "wheel_records": 345,
+  "repository": "https://github.com/sjzhang0905/lele",
+  "license": "MIT AND LicenseRef-LELE-Welcome-Music",
+  "regression": {
+    "passed": 3218,
+    "skipped": 20,
+    "failed": 0,
+    "errors": 0
+  },
+  "installed": {
+    "passed": 61,
+    "skipped": 0,
+    "failed": 0,
+    "errors": 0
+  },
+  "date": "2027-01-01",
+  "environment": {
+    "OS": "Linux x86_64",
+    "Python": "3.12.16",
+    "QtPlatform": "offscreen",
+    "vtk_backend": "EGL",
+    "PySide6": "6.12.1",
+    "numpy": "2.3.5",
+    "scipy": "1.17.0",
+    "matplotlib": "3.10.8",
+    "pytest": "9.2.0",
+    "ase": "3.30.0",
+    "vtk": "9.5.2"
+  },
+  "scope": [
+    "All 6.3.1 test IDs retained. Counts use distinct pytest cases, keeping the latest run and excluding nested subtests.",
+    "Tests of the installed wheel were run outside the source tree. They do not contribute to the source suite totals.",
+    "Optional external programs, data sets and Windows tests may be skipped. See pytest.xml for details. No Windows executable was built.",
+    "Validated wheel metadata, RECORD digest and file sizes. Verified all lele package files against the source tree."
+  ],
+  "additional_cases": 19
+}

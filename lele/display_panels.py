@@ -352,7 +352,7 @@ def build_view(w, outer):
     directions.addStretch()
     form.addRow('Look along axis', directions)
     fit = QHBoxLayout()
-    for action in (w.fit_action, w.isometric_action):
+    for action in (w.nearest_axis_action, w.fit_action, w.isometric_action):
         fit.addWidget(_command_button(action))
     fit.addStretch()
     form.addRow(fit)

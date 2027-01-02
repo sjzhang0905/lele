@@ -38,10 +38,23 @@ def selected_images(window):
     return list(records)
 
 
-def toggle_atom_image(window, index, world_position=None):
-    """Toggle the exact displayed copy while preserving source selections."""
-    frame = window.frame
+def appearance_images(window):
+    """Exact canvas picks, when a single source can have multiple visible copies."""
+    if not getattr(window, '_selected_atom_images', None):
+        return ()
     records = selected_images(window)
+    display = getattr(window.renderer, 'boundary_display', None)
+    if display is None or not window._selected_atom_images:
+        return ()
+    if (len(display.tiles) > 1 or len(display.source_indices) > len(window.frame.symbols)
+            or window.frame.image_appearance or any(any(item.shift) for item in records)
+            or not np.array_equal(window.render_options.boundary_bounds, ((0, 1),) * 3)):
+        return tuple(records)
+    return ()
+
+
+def displayed_image(window, index, world_position):
+    frame = window.frame
     shift = (0, 0, 0)
     if (world_position is not None and window.renderer.boundary_display is not None
             and any(frame.pbc)):
@@ -50,7 +63,13 @@ def toggle_atom_image(window, index, world_position=None):
                  @ renderer.display_rotation.T)
         fractions = lattice_coordinates(point - frame.positions[index], frame.cell, frame.pbc)
         shift = tuple(int(x) for x in np.rint(fractions))
-    item = AtomImage(int(index), shift)
+    return AtomImage(int(index), shift)
+
+
+def toggle_atom_image(window, index, world_position=None):
+    """Toggle the exact displayed copy while preserving source selections."""
+    records = selected_images(window)
+    item = displayed_image(window, index, world_position)
     if item in records:
         records.remove(item)
     else:

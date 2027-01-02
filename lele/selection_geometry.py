@@ -123,6 +123,8 @@ def delete_selected_atoms(frame: Frame, selection) -> int:
                               if i in new_index and j in new_index})
     frame.atom_appearance = {new_index[i]: style for i, style in frame.atom_appearance.items()
                              if i in new_index}
+    frame.image_appearance = {(int(new_index[i]), shift): style
+                              for (i, shift), style in frame.image_appearance.items() if i in new_index}
     frame.hbond_added = {(new_index[i], new_index[j]): shift for (i, j), shift in frame.hbond_added.items()
                          if i in new_index and j in new_index}
     frame.hbond_removed = {(new_index[i], new_index[j]) for i, j in frame.hbond_removed
