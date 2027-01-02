@@ -367,7 +367,10 @@ class LELEWindow(FrameSceneActions, LoadedDocumentActions, BatchExportActions, A
                             self.frame.info.pop(key,None)
                     self._refresh_frame_tree_label()
         self._refresh_coordinates()
-        self._sync_selection_to_table()
+        if getattr(self, '_selected_atom_image_frame', None) is self.frame and self.frame is not None:
+            self._sync_selection_to_table(preserve_images=True)
+        else:
+            self._sync_selection_to_table()
         self.tabs.setCurrentWidget(self.atom_table)
         if self.selection:
             row = self.atom_table.row_for(self.selection[0])
@@ -449,7 +452,9 @@ class LELEWindow(FrameSceneActions, LoadedDocumentActions, BatchExportActions, A
         element_colors = {s: self.renderer._display_color(s) for s in symbols}
         colors = [appearance(frame, i).color or element_colors[s] for i, s in enumerate(frame.symbols)]
         component_colors = {(i, s): appearance(frame, i).color or element_colors[s] for i, s in components}
-        self._atom_panel.set_frame(self.frame, colors, self.selection, component_colors=component_colors,
+        from .boundary_selection import appearance_images
+        self._atom_panel.set_frame(self.frame, colors, self.selection, image_picks=appearance_images(self),
+                                  component_colors=component_colors,
                                   element_colors=element_colors, document_key=id(self.doc))
 
     def _atom_panel_selected(self, indices):
@@ -468,7 +473,9 @@ class LELEWindow(FrameSceneActions, LoadedDocumentActions, BatchExportActions, A
         from .appearance_workflow import apply_appearance
         if apply_appearance(self, indices, values, reset):
             self.refresh_scene()
-            self.statusBar().showMessage('Display settings applied across matching frames in this file. Ctrl+Z to undo.',5000)
+            from .boundary_selection import appearance_images
+            scope = 'selected images' if appearance_images(self) else 'source sites'
+            self.statusBar().showMessage(f'Display applied to {scope} across matching frames. Ctrl+Z to undo.', 5000)
 
     def _reset_atom_appearance(self, indices):
         self._change_atom_appearance(indices, {}, reset=True)
@@ -690,7 +697,7 @@ class LELEWindow(FrameSceneActions, LoadedDocumentActions, BatchExportActions, A
         if self.frame is None or self._text_editor_active():
             return
         selected = list(range(len(self.frame.symbols)))
-        if self.selection != selected:
+        if self.selection != selected or self._selected_atom_images:
             self._record_selection_undo()
             self.selection = selected
             self._sync_selection_to_table()
@@ -698,7 +705,7 @@ class LELEWindow(FrameSceneActions, LoadedDocumentActions, BatchExportActions, A
 
     def _record_selection_undo(self):
         record_edit(self, ('selection', self.current_doc, self.frame_index,
-                           list(self.selection), self._active_vibration))
+                           list(self.selection), self._active_vibration, tuple(self._selected_atom_images or ())))
 
     def _delete_shortcut(self):
         """Keep Delete available to text and numeric editors while typing."""

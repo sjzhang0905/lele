@@ -89,10 +89,66 @@ def orient_camera_to_axis(camera, axis, frame=None, *, display_rotation=None):
     return direction, up
 
 
+def nearest_camera_basis(camera, frame, *, display_rotation=None):
+    """Return the closest signed direct axis and parallel-transported screen up."""
+    axes = rotation_lattice_axes(frame)
+    if not axes:
+        raise ValueError('No lattice directions are available.')
+    delta = np.subtract(camera.GetPosition(), camera.GetFocalPoint())
+    distance = np.linalg.norm(delta)
+    if not np.isfinite(distance) or distance < 1.e-12:
+        raise ValueError('Cannot determine the current viewing direction.')
+    current = delta / distance
+    up = np.asarray(camera.GetViewUp(), dtype=float)
+    up = up - (up @ current) * current
+    length = np.linalg.norm(up)
+    if not np.isfinite(length) or length < 1.e-12:
+        raise ValueError('The camera has no stable view-up direction.')
+    up /= length
+    basis = np.stack([axis_camera_basis(a, frame, display_rotation=display_rotation)[0]
+                      for a in axes])
+    cosines = basis @ current
+    k = int(np.argmax(np.abs(cosines)))
+    sign = -1 if cosines[k] < 0. else 1
+    target = sign * basis[k]
+    # Rodrigues in cross-product form. Choosing the nearer sign keeps the
+    # denominator >= 1 even for incomplete or highly oblique lattices.
+    v = np.cross(current, target)
+    turn = np.cross(v, up)
+    up = up + turn + np.cross(v, turn) / (1. + abs(cosines[k]))
+    up -= (up @ target) * target
+    up /= np.linalg.norm(up)
+    angle = np.degrees(np.arctan2(np.linalg.norm(v), abs(cosines[k])))
+    return ('+' if sign > 0 else '-') + axes[k], target, up, float(angle)
+
+
+def align_nearest_camera(window):
+    """Orbit about the existing focus. Do not reframe or change projection."""
+    if window.frame is None or window.scene is None:
+        return False
+    cam = window.scene.GetActiveCamera()
+    try:
+        axis, direction, up, angle = nearest_camera_basis(
+            cam, window.frame, display_rotation=getattr(window.renderer, 'display_rotation', None))
+    except ValueError as exc:
+        window.statusBar().showMessage(str(exc), 5000)
+        return False
+    focal = np.asarray(cam.GetFocalPoint())
+    cam.SetPosition(*(focal + direction * np.linalg.norm(cam.GetPosition() - focal)))
+    cam.SetViewUp(*up)
+    window.scene.ResetCameraClippingRange()
+    window.vtk.GetRenderWindow().Render()
+    window.statusBar().showMessage(f'View from {axis}  ·  rotated {angle:.4f}°', 5000)
+    return True
+
+
 def refresh_crystal_view_actions(window):
     """Call on every scene/frame/document change, including results-only pages."""
     enabled = has_crystal_axes(window.frame)
     available = rotation_lattice_axes(window.frame)
+    nearest = getattr(window, 'nearest_axis_action', None)
+    if nearest is not None:
+        nearest.setEnabled(bool(available))
     for axis in ('a', 'b', 'c'):
         action = getattr(window, 'axis_actions', {}).get(axis)
         if action is not None:

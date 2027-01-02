@@ -1,5 +1,11 @@
 # Release notes
 
+## 6.3.2
+
+- **Nearest axis** on the View tab rotates the current camera to the closest of ±a, ±b and ±c. It preserves the zoom and focal point and adds no roll.
+- In **Analysis → K-point mesh**, choosing explicit PBC directions keeps the full 3D reciprocal lengths and sets omitted counts to one. **From file** also supports cells with only one or two independent periodic vectors.
+- With **Boundaries**, select individual images on the canvas to edit their appearance. Moving a site updates all its copies. Project files keep the per-image settings.
+
 ## 6.3.1
 
 - Plain Cartesian Gaussian and ORCA inputs, CP2K inputs, POSCAR and fully occupied P1 CIF structures open faster. Extended syntax, symmetry and mixed occupancies retain the full readers.

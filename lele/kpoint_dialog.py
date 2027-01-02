@@ -9,7 +9,7 @@ from PySide6.QtWidgets import (QApplication, QComboBox, QDoubleSpinBox, QGridLay
                                QSpinBox, QVBoxLayout)
 
 from .dialog_policy import QDialog, QFileDialog, QMessageBox
-from .kpoint_mesh import reciprocal_vectors, mesh_choices, spacings, kpoints_text
+from .kpoint_mesh import mesh_vectors, mesh_choices, spacings, kpoints_text
 
 
 def _number(value):
@@ -84,7 +84,16 @@ class KPointDialog(QDialog):
         self.units.addItem('Å⁻¹', 1.)
         top.addWidget(self.units)
         top.addStretch(1)
-        top.addWidget(QLabel('Smaller Δk gives a finer mesh.'))
+        top.addWidget(QLabel('PBC'))
+        self.pbc = QComboBox()
+        self.pbc.setAccessibleName('K-point periodic directions')
+        self.pbc.addItem('From file', None)
+        for axes in ('xyz', 'xy', 'xz', 'yz', 'x', 'y', 'z'):
+            self.pbc.addItem(axes, axes)
+        self.pbc.setToolTip('x, y, z correspond to a, b, c. Explicit PBC keeps the full 3D '
+                            'reciprocal lengths and sets all unselected counts to 1.')
+        top.addWidget(self.pbc)
+        self.pbc.currentIndexChanged.connect(self._change_pbc)
         self.lattice, basis = _grid(layout, ['Vector', 'X', 'Y', 'Z', 'Length'])
         self.estimates, estimates = _grid(layout, ['Direction', 'Length / Δk', 'Floor N', 'Δk floor',
                                                    'Ceil N', 'Δk ceil'])
@@ -114,7 +123,8 @@ class KPointDialog(QDialog):
             self.counts.append(spin)
             self.values.append(_data_label())
             custom.addWidget(self.values[-1], 2, i)
-        layout.addWidget(QLabel('Δk = vector length / N. Non-periodic directions use N = 1 and have no spacing.'))
+        layout.addWidget(QLabel('Explicit PBC uses the 3D mesh. Omitted axes use N = 1. '
+                                'From file uses the original periodic subspace.'))
         bottom = QHBoxLayout()
         layout.addLayout(bottom)
         self.copy_button = _button(bottom, 'Copy mesh', self._copy)
@@ -131,25 +141,33 @@ class KPointDialog(QDialog):
         self._unit_changed()
         self.sync_kpoint_frame()
 
+    def _change_pbc(self):
+        # Never reuse a previous manual mesh as the new Ceil suggestion.
+        self.mode = 'upper'
+        self.sync_kpoint_frame()
+
     def sync_kpoint_frame(self):
         w = self.host
         f = w.frame
         valid = f is not None and bool(f.symbols) and any(f.pbc)
         key = (id(w.doc), w.frame_index, str(w.doc.path), tuple(f.pbc),
-               f.cell.tobytes()) if valid else ()
+               f.cell.tobytes(), self.pbc.currentData()) if valid else ()
         if self.key == key:
             return
         self.key = key
+        self.pbc.setEnabled(valid)
+        error = 'Select a structure with independent periodic cell vectors.'
         try:
-            self.vectors = reciprocal_vectors(f) if valid else None
-        except (ValueError, np.linalg.LinAlgError):
+            self.vectors = mesh_vectors(f, self.pbc.currentData()) if valid else None
+        except (ValueError, np.linalg.LinAlgError) as exc:
+            error = str(exc)
             self.vectors = None
         active = self.vectors is not None
         for widget in (self.lattice, self.estimates, self.custom, self.lower, self.upper,
                        self.target, self.units, self.centering, self.copy_button, self.vector_button, self.save_button):
             widget.setEnabled(active)
         if not active:
-            self.source.setText('Select a structure with independent periodic cell vectors.')
+            self.source.setText(error)
             for row in self.basis_rows + self.mesh_rows + [self.values]:
                 for label in row:
                     label.setText('—')
@@ -160,7 +178,7 @@ class KPointDialog(QDialog):
             self.upper.setText('Use ceil')
             return
         self.source.setText(f'{w.doc.path.name}  ·  Frame {w.frame_index+1}')
-        for spin, periodic in zip(self.counts, f.pbc):
+        for spin, periodic in zip(self.counts, self.vectors.any(axis=1)):
             spin.setEnabled(bool(periodic))
             if not periodic:
                 with QSignalBlocker(spin):

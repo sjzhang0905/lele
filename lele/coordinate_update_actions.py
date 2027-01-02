@@ -164,7 +164,7 @@ class CoordinateUpdateActions:
                 for key in ('saved_fragments', 'fragment_next_id'):
                     if key in source.info:
                         updated.frames[0].info[key] = deepcopy(source.info[key])
-                for key in ('atom_appearance', 'bond_added', 'bond_removed', 'bond_snapshot',
+                for key in ('atom_appearance', 'image_appearance', 'bond_added', 'bond_removed', 'bond_snapshot',
                             'periodic_bond_snapshot', 'hbond_added', 'hbond_removed'):
                     setattr(updated.frames[0], key, deepcopy(getattr(source, key)))
             # Text is a document decoration, not a parsed calculation result.

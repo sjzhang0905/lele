@@ -76,15 +76,23 @@ class EditHistoryActions:
         if kind in ('selection', 'appearance'):
             _, _, frame_index, old_selection, vibration = item[:5]
             inverse = (kind, index, frame_index, selection, vibration)
+            current_images = tuple(getattr(self, '_selected_atom_images', None) or ()) if active else ()
+            inverse += (current_images,)
+            images = item[5:-1] if kind == 'appearance' else item[5:]
             if kind == 'appearance':
                 from .appearance_workflow import restore_appearance
-                inverse += (restore_appearance(self, index, item[5]),)
+                inverse += (restore_appearance(self, index, item[-1]),)
             if vibration is not None:
                 self.select_vibration(*vibration, autoplay=False)
             else:
                 self.change_frame(frame_index, switch_doc=index)
             self.selection = list(old_selection)
-            self._sync_selection_to_table()
+            exact = bool(images and images[0] and self.frame is not None and
+                         list(dict.fromkeys(p.index for p in images[0])) == self.selection)
+            if exact:
+                from .boundary_selection import _set_images
+                _set_images(self, images[0])
+            self._sync_selection_to_table(preserve_images=exact)
             self.refresh_scene()
             return inverse
 

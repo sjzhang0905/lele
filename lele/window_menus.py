@@ -152,6 +152,14 @@ def _display_actions(w):
         w.projection_group.addAction(action)
         w.projection_actions[mode] = action
     w.projection_actions['Orthographic'].setChecked(True)
+    def nearest_axis():
+        from .camera_views import align_nearest_camera
+        return align_nearest_camera(w)
+
+    w.nearest_axis_action = _add(w, w, 'Nearest axis', nearest_axis)
+    w.nearest_axis_action.setToolTip(
+        'Snap to the closest of ±a, ±b, ±c with the shortest rotation. Keep focus, zoom and projection.')
+    w.nearest_axis_action.setEnabled(False)
     w.axis_actions = {}
     for axis in 'XYZabc':
         action = _add(w, w, axis, lambda a=axis: w.align_camera(a))

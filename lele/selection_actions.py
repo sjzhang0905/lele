@@ -13,7 +13,14 @@ class SelectionActions:
         except ValueError:return
         atom=self.renderer.pick_index(dx,dy,width,height)
         if atom is None:self._right_click_clear();return
-        if atom not in self.selection:
+        if self.renderer.boundary_display is not None:
+            from .boundary_selection import displayed_image, selected_images, _set_images
+            item = displayed_image(self, atom, self.renderer.last_pick_position)
+            if atom not in self.selection or item not in selected_images(self):
+                _set_images(self, [item])
+                self._sync_selection_to_table(preserve_images=True)
+                self._refresh_selection_scene()
+        elif atom not in self.selection:
             self.selection=[atom];self._sync_selection_to_table();self._refresh_selection_scene()
         from .structure_edit_dialogs import AtomIndexDialog
         editable=self._active_vibration is None and not self._alignment_enabled()

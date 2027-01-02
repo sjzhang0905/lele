@@ -138,7 +138,8 @@ class FrameSceneActions:
         self.vtk.GetRenderWindow().Render()
         self._refresh_measurement()
         if selection_only and self._atom_panel._frame is state.frame:
-            self._atom_panel.set_selection(state.selection)
+            from .boundary_selection import appearance_images
+            self._atom_panel.set_selection(state.selection, image_picks=appearance_images(self))
         else:
             self._refresh_atom_panel()
         current = self._scene_refresh_token is token and state.is_current(self)
